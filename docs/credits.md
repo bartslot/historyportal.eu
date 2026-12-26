@@ -52,3 +52,11 @@ which asks for credit and for changes to be indicated:
 The pack has no warning triangle, pause, undo, redo, zoom, eraser, clone stamp, brush, sparkle or
 sidebar, and its "text" is a clear-formatting mark: those icons are our own, on the same 24 px grid
 and stroke.
+
+## Bronzes of Rome (Quaternius)
+
+The horses, riders, drivers and Victories on Rome's monuments and the teams in the Circus
+(`resources/js/timemap/city/statues.json`, made by `scripts/city/statues/build_statues.py`) are cut down from two packs by
+**Quaternius**: Farm Animals (the horse, and the cow that became the bull) and the Universal Animation Library (the figure). Licence:
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), read in the packs' own licence files; it asks for nothing. Taken from the copy at
+`github.com/tilakpatell/tilakverse-assets`, commit 8506439. The cars, wings, cloaks and tunics are our own.

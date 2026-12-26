@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Historic cities preview</title>
+<style>html,body{margin:0;height:100%;background:#f6f1e4;font:14px system-ui}#m{position:absolute;inset:0}
+#bar{position:absolute;left:12px;bottom:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 48px)}
+button{font:inherit;padding:4px 10px}</style></head>
+<body><div id="m"></div><div id="bar"></div>
+<script type="module">
+// Preview only (not shipped): every historic city on the real lesson map. ?lookTest=street&city=venice opens one.
+import { renderLessonMap } from '../../resources/js/lesson-map.js'
+import catalogue from '../../resources/js/timemap/landmarks.json'
+const q = new URLSearchParams(location.search)
+const cities = catalogue.cities
+const first = cities.find((c) => c.id === q.get('city'))
+const mid = (c) => c.id === 'rome' ? [12.4923, 41.8903] : [(c.bbox[0] + c.bbox[2]) / 2, (c.bbox[1] + c.bbox[3]) / 2]
+const yearOf = (c) => c.year ?? 210
+const lm = renderLessonMap(document.getElementById('m'), { interactive: true, year: first ? yearOf(first) : 210, camera: first ? { center: mid(first), zoom: 10 } : { center: [24, 38], zoom: 3.6 } })
+window.lm = lm
+const bar = document.getElementById('bar')
+// the far map of this preview shows every city's sign at once; a lesson's map shows those of its own year
+let all = !first
+const allSigns = () => { all = true }
+setInterval(() => { if (all) lm.landmarks?.setYear(NaN) }, 1500)
+async function go(c) {
+  all = false
+  lm.setYear(yearOf(c))
+  lm.landmarks.flyToCity(c.id)   // the flight a lesson makes
+}
+const far = document.createElement('button'); far.textContent = 'Far'; far.onclick = () => { allSigns(); lm.map.flyTo({ center: [24, 38], zoom: 3.6, pitch: 0, bearing: 0, duration: 4000 }) }; bar.append(far)
+for (const c of cities) { const b = document.createElement('button'); b.textContent = `${c.name || c.id}${c.year ? ` ${c.year < 0 ? -c.year + ' BC' : c.year}` : ''}`; b.onclick = () => go(c); bar.append(b) }
+window.goCity = (id) => go(cities.find((c) => c.id === id))
+// a link to one city goes on to its start view: from the far map it shows only an icon
+if (first) { const t = setInterval(() => { if (lm.landmarks && lm.map?.loaded()) { clearInterval(t); go(first) } }, 300) }
+</script></body></html>

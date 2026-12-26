@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapTransform, modelMatrix, EARTH_RADIUS_M } from '../maplibre-compat.js'
+import { mapTransform, modelMatrix, offTheHorizon, EARTH_RADIUS_M } from '../maplibre-compat.js'
 
 /** Column-major 4x4 times a point. */
 const apply = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
@@ -59,5 +59,16 @@ describe('modelMatrix (MapLibre 5 transform.getMatrixForModel, removed in 6)', (
 
   it('accepts {lng, lat} as well as [lng, lat]', () => {
     expect(modelMatrix({ lng: 3, lat: 4 }, 5, true)).toEqual(modelMatrix([3, 4], 5, true))
+  })
+})
+
+describe('offTheHorizon', () => {
+  it('never leaves the top of the screen on the horizon, and leaves every other camera alone', () => {
+    for (const fov of [35, 36.87, 40, 44, 52]) {
+      expect(offTheHorizon({ pitch: 90 - fov / 2, fov }).pitch).toBeCloseTo(90 - fov / 2 - 0.05, 9)
+      expect(offTheHorizon({ pitch: 90 - fov / 2 + 0.01, fov }).pitch).toBeCloseTo(90 - fov / 2 + 0.05, 9)
+      expect(offTheHorizon({ pitch: 90 - fov / 2 + 0.5, fov })).toEqual({})
+      expect(offTheHorizon({ pitch: 0, fov })).toEqual({})
+    }
   })
 })

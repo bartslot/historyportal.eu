@@ -8,13 +8,14 @@
  *   const map = renderLessonMap(el, { qid: 'Q12544', year: 900, interactive: true })
  *   map.setYear(1200); map.destroy()
  */
+import { offTheHorizon } from './map/maplibre-compat.js'
 import maplibregl from './maplibre.js'
 import { mapLocale } from './map-locale.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { renderAnnotations, focusLabelLayout, cityKey, sanitizeFocus, CITY_REST } from './map-annotations.js'
 import { stopLabelLayout, stopLabelPaint, ensureStopDot, STOP_LABEL } from './map-place-label.js'
 import { mapTextProjector } from './map-text-projector.js'
-import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer, COARSE_COAST_LAYERS, detailCoastLayers, coarseHandover } from './map-chart.js'
+import { CHART, CHART_BASE, GEOJSON_TOLERANCE, chartSources, chartLayers, addChartImages, addChartPaper, chartTunerControls, riverPaint, regionLayers, routeLayer, COARSE_COAST_LAYERS, detailCoastLayers, HIDDEN_BY_DETAIL, detailFullZoom, coarseHandover } from './map-chart.js'
 import { detailCoastAvailable, detailCoastSource, DETAIL_SOURCE, DETAIL_ZOOM, DETAIL_MAX_ZOOM } from './map-detail-coast.js'
 import { mapGone } from './map-alive.js'
 import { boxView, openingView, labelsView } from './map-view.js'
@@ -191,7 +192,14 @@ export function renderLessonMap (el, opts = {}) {
   // 6 was as close as the chart's own coast holds up; with the real coast loaded (map-detail-coast.js) a
   // teacher can go down to a city's harbour (Bart 12-19: the chain across the Golden Horn).
   let detailCoast = false
-  const maxZoomFor = () => Math.max(detailCoast ? DETAIL_MAX_ZOOM : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
+  // The 3D landmarks layer (timemap/map-landmarks.js), added with the close-up coast.
+  let landmarks = null
+  // With them a teacher can come down to the building itself (the Colosseum is ~190 m: ~400 px here).
+  // ?lookTest=street (city builder look test) goes down among the roofs: zoom 20, and a pitch of up to 80
+  // so the sky shows over the city (the hero camera of the plan: zoom 19.2-19.6, pitch 74-77).
+  const STREET_LOOK = typeof location !== 'undefined' && /[?&]lookTest=street\b/.test(location.search)
+  const LANDMARK_MAX_ZOOM = STREET_LOOK ? 21 : 17
+  const maxZoomFor = () => Math.max(detailCoast ? (landmarks ? LANDMARK_MAX_ZOOM : DETAIL_MAX_ZOOM) : 6, labelsFit?.zoom ?? 0, fixedCamera?.zoom ?? 0)
 
   // The live chart config: the dev tuner edits this copy, never CHART itself.
   const chartCfg = { ...CHART }
@@ -199,12 +207,16 @@ export function renderLessonMap (el, opts = {}) {
 
   const map = new maplibregl.Map({
     container: el,
+    transformCameraUpdate: offTheHorizon,   // or the page freezes when the view is tilted level
     interactive,
     locale: mapLocale(),
     // MapLibre 6 slices vector tiles past their maxzoom instead of overscaling them, which moves labels.
     // Kept at the v5 behaviour so the upgrade changes nothing on screen.
     zoomLevelsToOverscale: undefined,
     attributionControl: false,
+    // Antialiased: the town's ink lines and roof edges stair-step and break up without it (the Mac GPU review,
+    // step 3: cured at about 120 fps).
+    canvasContextAttributes: { antialias: true },
     // Flat, always: a chart is read from above, and there is no relief left to lean over.
     pitch: 0,
     style: {
@@ -315,6 +327,7 @@ export function renderLessonMap (el, opts = {}) {
     pitch: opening.pitch ?? 0,
     // A labels fit (or the writer's camera) may frame a region closer than the atlas default (see LABELS_MAX_ZOOM).
     maxZoom: maxZoomFor(),
+    ...(STREET_LOOK ? { maxPitch: 80 } : {}),
     // A voyage revisits the same water on the way out and the way home, and the default cache is
     // small enough that a long crossing evicts the tiles the return leg is about to want — which
     // shows up as the sea reloading in a place the class has already been.
@@ -532,10 +545,20 @@ export function renderLessonMap (el, opts = {}) {
         for (const [id, paint] of Object.entries(coarseHandover(chartCfg, DETAIL_ZOOM))) {
           if (map.getLayer(id)) for (const [k, v] of Object.entries(paint)) map.setPaintProperty(id, k, v)
         }
+        for (const id of HIDDEN_BY_DETAIL) if (map.getLayer(id)) map.setLayerZoomRange(id, map.getLayer(id).minzoom ?? 0, detailFullZoom(DETAIL_ZOOM))
         detailCoast = true
         map.setMaxZoom(maxZoomFor())
       } catch (e) { console.warn('[lesson-map] detailed coast left out', e) }
     })
+  })
+  // The great cities' landmarks (map-landmarks.js): Rome's Colosseum is always on the map as the city's icon,
+  // a click flies down to it, and close in it is the real building on Rome's hills by the Tiber.
+  map.once('styledata', () => {
+    import('./timemap/map-landmarks.js').then(({ addMapLandmarks }) => {
+      if (mapGone(map) || landmarks) return
+      landmarks = addMapLandmarks(map, { beforeId: 'city-dots', year })
+      map.setMaxZoom(maxZoomFor())
+    }).catch((e) => console.warn('[lesson-map] landmarks left out', e))
   })
   const chartPaper = addChartPaper(el, chartCfg)
   const untune = window.__tune?.register('Chart', chartTunerControls(map, chartCfg, chartPaper), { tab: 'Map' })
@@ -744,6 +767,7 @@ export function renderLessonMap (el, opts = {}) {
     const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     if (next !== year && look.morph !== false && !calm) ink?.morphFromHere?.()
     year = next
+    landmarks?.setYear(year)
     updateLabel()
     if (!map.getLayer('boundaries-line')) return
     map.setFilter('boundaries-line', polityFilter(year))
@@ -866,6 +890,8 @@ export function renderLessonMap (el, opts = {}) {
   const api = {
     map,
     setYear,
+    /** The 3D landmarks layer once it is on the map (map-landmarks.js), or null. */
+    get landmarks () { return landmarks },
     /** The linked territory's look (config.territory), applied in place. */
     setTerritoryLook: (stored) => { look = territoryLook(stored); paintTerritory() },
     /** The timeline's Territory row at the playhead: { fill, border } 0..1, and/or { year }. */
@@ -1106,6 +1132,7 @@ export function renderLessonMap (el, opts = {}) {
       try { anno?.destroy() } catch (_) {}
       try { untune?.() } catch (_) {}
       try { chartPaper.remove() } catch (_) {}
+      try { landmarks?.destroy() } catch (_) {}
       try { ink?.destroy() } catch (_) {}
       try { label?.destroy() } catch (_) {}
       try { map.remove() } catch (_) {}

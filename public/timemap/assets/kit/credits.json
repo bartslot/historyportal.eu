@@ -1,0 +1,222 @@
+{
+  "kit-roman.glb": {
+    "amphora": {
+      "title": "03- Dressel Amphora",
+      "author": "chaspo",
+      "source": "https://sketchfab.com/3d-models/03-dressel-amphora-940c5278bbb44e8f9725c0228556e493",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; the plain inner jar left out, mouth closed.",
+      "source_triangles": 2424,
+      "triangles": [
+        260,
+        118,
+        50
+      ],
+      "outline_kept": [
+        0.968,
+        0.937,
+        0.872
+      ],
+      "size_m": [
+        0.381,
+        0.366,
+        1.05
+      ]
+    },
+    "dolium": {
+      "title": "Dolium",
+      "author": "Global Digital Heritage and GDH-Afrika",
+      "source": "https://sketchfab.com/3d-models/dolium-5b091bbe96bb4b61b106a0b64c34d3fa",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; set upright, the lower 22% with its modern stand cut off.",
+      "source_triangles": 126010,
+      "triangles": [
+        260,
+        110,
+        40
+      ],
+      "outline_kept": [
+        0.984,
+        0.98,
+        0.931
+      ],
+      "size_m": [
+        1.344,
+        1.333,
+        1.2
+      ]
+    },
+    "bowl": {
+      "title": "Roman Bowl",
+      "author": "marquestomas96",
+      "source": "https://sketchfab.com/3d-models/roman-bowl-38232c0c87d641ac8632d846de3821a7",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours.",
+      "source_triangles": 1398,
+      "triangles": [
+        160,
+        70,
+        36
+      ],
+      "outline_kept": [
+        0.985,
+        0.902,
+        0.867
+      ],
+      "size_m": [
+        0.417,
+        0.422,
+        0.12
+      ]
+    },
+    "basin": {
+      "title": "Old Roman basin",
+      "author": "chabychab",
+      "source": "https://sketchfab.com/3d-models/old-roman-basin-f274f6db048c4c439cd6e4dcf3796ae9",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; broken foot cut off, plain plinth added.",
+      "source_triangles": 105698,
+      "triangles": [
+        310,
+        140,
+        60
+      ],
+      "outline_kept": [
+        0.941,
+        0.924,
+        0.728
+      ],
+      "size_m": [
+        1.197,
+        1.229,
+        1.07
+      ]
+    },
+    "capital": {
+      "title": "Corinthian Capital Temple of Vespasian and Titus",
+      "author": "jojo.mingotto",
+      "source": "https://sketchfab.com/3d-models/corinthian-capital-temple-of-vespasian-and-titus-fd07cd2d306a48bcb3fc158f8ed06548",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours.",
+      "source_triangles": 2681300,
+      "triangles": [
+        800,
+        300,
+        100
+      ],
+      "outline_kept": [
+        0.936,
+        0.929,
+        0.888
+      ],
+      "size_m": [
+        1.11,
+        1.104,
+        1.0
+      ],
+      "note": "The original was made with AI tools, according to its author."
+    },
+    "statue": {
+      "title": "Augusto pontefice massimo / Augustus",
+      "author": "davide100",
+      "source": "https://sketchfab.com/3d-models/augusto-pontefice-massimo-augustus-88d06e2dff3f4d1daa7fd864fa0c5db1",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; scan leftovers above the head and the broken foot cut off, top of the head rounded, plain base added.",
+      "source_triangles": 583911,
+      "triangles": [
+        1110,
+        430,
+        150
+      ],
+      "outline_kept": [
+        0.941,
+        0.946,
+        0.921
+      ],
+      "size_m": [
+        0.95,
+        0.85,
+        3.2
+      ]
+    },
+    "antefix": {
+      "title": "Greek Terracotta Antefix",
+      "author": "andreagregorini",
+      "source": "https://sketchfab.com/3d-models/greek-terracotta-antefix-782d27c059d64d44bac81d7bdeff2ef9",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; the stub at the back cut off.",
+      "source_triangles": 448264,
+      "triangles": [
+        150,
+        70,
+        36
+      ],
+      "outline_kept": [
+        0.953,
+        0.881,
+        0.847
+      ],
+      "size_m": [
+        0.183,
+        0.09,
+        0.26
+      ]
+    },
+    "pine": {
+      "title": "Umbrella pine",
+      "author": "Alwoke",
+      "source": "https://sketchfab.com/3d-models/umbrella-pine-b263487bab864018a92b609882ce7989",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; ground and second tree left out, needles turned into solid clumps.",
+      "source_triangles": 36604,
+      "triangles": [
+        200,
+        104,
+        72
+      ],
+      "outline_kept": [
+        0.879,
+        0.874,
+        0.834
+      ],
+      "size_m": [
+        10.48,
+        10.382,
+        14.0
+      ]
+    },
+    "cypress": {
+      "title": "Slender Cypress Tree",
+      "author": "Stuffin3D.com",
+      "source": "https://sketchfab.com/3d-models/slender-cypress-tree-68ea3acde75945bd971f5955f621ab3a",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "Made low poly in Blender in three levels of detail; textures replaced by flat History Lines colours; made narrower, leaves turned into solid clumps.",
+      "source_triangles": 21128,
+      "triangles": [
+        200,
+        70,
+        36
+      ],
+      "outline_kept": [
+        0.911,
+        0.891,
+        0.873
+      ],
+      "size_m": [
+        3.084,
+        3.311,
+        12.0
+      ],
+      "note": "The original was made with AI tools, according to its author."
+    }
+  }
+}

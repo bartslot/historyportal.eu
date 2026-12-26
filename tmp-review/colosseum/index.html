@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Colosseum preview</title>
+<style>html,body{margin:0;height:100%;background:#f6f1e4;font:14px system-ui}#m{position:absolute;inset:0}
+#bar{position:absolute;left:12px;top:12px;z-index:5;background:#f6f1e4;border:1px solid #4e3a2a;padding:8px 10px;display:flex;gap:8px;align-items:center}
+button{font:inherit;padding:4px 10px}</style></head>
+<body><div id="m"></div>
+<div id="bar"><b>Year</b><input id="y" type="number" value="100" style="width:70px"> <button id="far">Far</button><button id="near">Fly to the Colosseum</button><button id="appia">Fly to the Via Appia</button><button id="circus">Fly to the Circus Maximus</button><button id="forum">Fly to the Forum</button><span id="z"></span></div>
+<script type="module">
+// Preview only (not shipped): the real lesson map with the Colosseum layer. Drag with right mouse / ctrl to tilt.
+import { renderLessonMap } from '../../resources/js/lesson-map.js'
+const lm = renderLessonMap(document.getElementById('m'), { interactive: true, year: 100, camera: { center: [12.4923, 41.8903], zoom: 6 } })
+window.lm = lm
+// ?lookTest shows the generated houses (a look test on today's footprints)
+const map = lm.map
+const zEl = document.getElementById('z')
+map.on('move', () => { zEl.textContent = `zoom ${map.getZoom().toFixed(1)}` })
+document.getElementById('y').addEventListener('change', (e) => lm.setYear(Number(e.target.value)))
+// ?lookTest=street: the button flies down into the traced district (its cameras come with the plan)
+const street = /[?&]lookTest=street\b/.test(location.search) ? await fetch('/map-cities/rome/plan.json').then((r) => r.json()) : null
+// the start camera among the roofs (plan.json views.start, the hero camera lifted so the Colosseum is in frame; ?view=hero
+// for the review loop's hero itself); ?view=lesson flies to the older, higher view instead
+const hero = street && !/[?&]view=lesson\b/.test(location.search)
+  ? (/[?&]view=hero\b/.test(location.search) ? street.views?.hero : street.views?.start || street.views?.hero) : null
+document.getElementById('near').onclick = () => street
+  ? (map.setVerticalFieldOfView((hero || street.view).fov ?? 36.87), map.flyTo({ ...(hero || street.view), duration: 7000 }))
+  : map.flyTo({ center: [12.4923, 41.8903], zoom: 16.6, pitch: 55, bearing: -20, duration: 6000 })
+// the Circus Maximus from above the Aventine, over its whole length to the palaces of the Palatine (plan.json views.circus)
+document.getElementById('circus').onclick = () => street?.views?.circus
+  && (map.setVerticalFieldOfView(street.views.circus.fov ?? 36.87), map.flyTo({ ...street.views.circus, duration: 8000 }))
+// the Forum Romanum from over its south-east end, up the square to the Capitoline (plan.json views.forum)
+document.getElementById('forum').onclick = () => street?.views?.forum
+  && (map.setVerticalFieldOfView(street.views.forum.fov ?? 36.87), map.flyTo({ ...street.views.forum, duration: 8000 }))
+// the Via Appia at the third mile, by the tomb of Caecilia Metella, looking on along the road (plan.json views.appia)
+document.getElementById('appia').onclick = () => street?.views?.appia
+  && (map.setVerticalFieldOfView(street.views.appia.fov ?? 36.87), map.flyTo({ ...street.views.appia, duration: 8000 }))
+document.getElementById('far').onclick = () => map.flyTo({ center: [12.4923, 41.8903], zoom: 6, pitch: 0, bearing: 0, duration: 4000 })
+</script></body></html>
