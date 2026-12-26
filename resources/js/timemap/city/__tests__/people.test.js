@@ -12,6 +12,8 @@ const raw = gunzipSync(readFileSync(resolve(root, 'people/people.bin')));
 const bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
 const cities = catalogue.cities.filter((c) => c.id !== 'rome' && c.plan);
 const clipsOf = (k) => (k.beast ? 2 : index.clips);
+// how much of their height is left: the sixth way to stand stoops, the eleventh and twelfth sit, the last leans on both hands
+const tall = (f) => ({ 5: 0.6, 10: 0.68, 11: 0.68, 12: 0.8 }[Math.floor(f / index.frames) - index.walks] ?? 0.9), sits = (f) => tall(f) === 0.68;
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
 describe('the bodies', () => {
@@ -22,7 +24,8 @@ describe('the bodies', () => {
       for (let f = 0; f < frames; f++) {
         const y = (n) => at[(f * many + index.joints.indexOf(n)) * 3 + 1] * index.unit_m;
         expect(y('Head')).toBeLessThan(k.height_m);
-        expect(y('Hips')).toBeGreaterThan(0.4 * k.height_m);
+        expect(y('Hips')).toBeGreaterThan((sits(f) ? 0.27 : 0.4) * k.height_m);
+        if (sits(f)) expect(y('Hips')).toBeLessThan(0.4 * k.height_m);
         expect(Math.min(y('LeftFoot'), y('RightFoot'))).toBeLessThan(0.2);
       }
     }
@@ -33,7 +36,7 @@ describe('the bodies', () => {
       let low = 9, high = -9;
       for (let v = 0; v < k.verts; v++) if (slot[v] === 0) { const y = pos[(f * k.verts + v) * 3 + 1] * index.unit_m; low = Math.min(low, y); high = Math.max(high, y); }
       expect(Math.abs(low)).toBeLessThan(0.03);
-      expect(high).toBeGreaterThan(k.height_m * (!k.beast && Math.floor(f / index.frames) === index.walks + 5 ? 0.6 : 0.9));      // that one stoops
+      expect(high).toBeGreaterThan(k.height_m * (k.beast ? 0.9 : tall(f)));
       expect(high).toBeLessThan(k.height_m * (k.beast ? 1.12 : 1.06));
     }
     for (const [at, n] of [[k.tri, k.near], [k.far_tri, k.far]]) expect(Math.max(...new Uint16Array(bin, at, n * 3))).toBeLessThan(k.verts);

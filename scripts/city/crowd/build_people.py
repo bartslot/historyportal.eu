@@ -20,10 +20,13 @@ MPFB = 'https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/refs/heads/m
 CMU = 'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/%s/%s.bvh'
 # three ways to walk, then ten to stand: listening, telling, haggling, calling out, waiting, stooping to pick something up (walks.py
 # gives these six), and four that people.js puts in their stead now and then: a hand at the brow, pointing, holding something out, busy hands
-WALKS, STANDS = ['35_01', '08_01', '07_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01', '13_09', '15_08', '79_14', '62_08']
+WALKS, STANDS = ['35_01', '08_01', '07_01'], ['18_08', '19_08', '18_10', '13_27', '40_10', '115_01', '13_09', '15_08', '79_14', '62_08', '18_12', '13_04', '22_18']
+# and three walks.py gives as well: on a stool and talking, on a stool with the chin in a hand, leaning on both hands. From where to where in the recording
+WHEN = {'18_12': (0, 1180), '13_04': (1400, 2150), '22_18': (130, 520)}
+SEATS = ('18_12', '13_04')
 UP = np.radians(-3)
-BOWED = [0.2, 0.2, 0.2, 0.35, 0.2, 0.8, 0.2, 0.2, 0.4, 0.4]      # how much of a bent head is left (looking_up): only who stoops looks down
-CALM = [0.55, 0.55, 0.55, 0.55, 1, 1, 0.9, 0.8, 1, 1]      # how much of the arms' gestures is left
+BOWED = [0.2, 0.2, 0.2, 0.35, 0.2, 0.8, 0.2, 0.2, 0.4, 0.4, 0.3, 0.45, 0.35]      # how much of a bent head is left (looking_up): only who stoops looks down
+CALM = [0.55, 0.55, 0.55, 0.55, 1, 1, 0.9, 0.8, 1, 1, 1, 1, 1]      # how much of the arms' gestures is left
 FRAMES = 16                       # per clip
 PARTS = ['skin', 'hair', 'tunic', 'mantle', 'head', 'legs', 'belt', 'shoes']
 P = {n: i for i, n in enumerate(PARTS)}
@@ -135,8 +138,9 @@ def clip(name, walk):
         near = lambda i, j: sum(np.abs(turn[i][k] - turn[j][k]).sum() for k in ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Head', 'Hips'))
         arms = np.array([np.concatenate([t[k].ravel() for k in ('LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Head')]) for t in turn])
         busy = lambda i, j: min(6.0, arms[i:j:step].std(0).sum())
-        for i in range(min(120, len(turn) // 10), max(121, len(turn) - 600), 24):
-            for j in range(i + 300, min(i + 540, len(turn) - 2), step):
+        first, last = WHEN.get(name, (min(120, len(turn) // 10), len(turn) - 2))
+        for i in range(first, max(first + 1, last - 300 if name in WHEN else len(turn) - 600), 24):
+            for j in range(i + 300 - 60 * (name == '22_18'), min(i + 540, last), step):
                 n = near(i, j) - 0.5 * busy(i, j)   # it closes, and something happens in it
                 if best is None or n < best[0]: best = (n, i, j)
         _, a, b = best
@@ -154,7 +158,7 @@ def clip(name, walk):
             before = int(max(0, a - (b - t)))
             pose = {k: slerpish(pose[k], turn[before][k], w * 0.5 if walk else w * 0.8) for k in pose}
         poses.append({k: back @ r for k, r in pose.items()})
-    if not walk:   # who stands, stands over their feet: the captured pair leaned towards each other, alone it looks like falling
+    if not walk and name not in WHEN:   # who stands, stands over their feet: the captured pair leaned towards each other, alone it looks like falling
         down = np.mean([p[f'{s}{b}'] @ np.array([0, -1.0, 0]) for p in poses for s in ('Left', 'Right') for b in ('UpLeg', 'Leg')], 0)
         upright = turn_to(down, np.array([0, -1.0, 0]))
         poses = [{k: r if 'Foot' in k or 'Toe' in k else upright @ r for k, r in p.items()} for p in poses]
@@ -308,25 +312,41 @@ def aslant(rings, share=0.2):
     return out
 
 
-def fall(points, levels, N, pad, folds=0.0, hang=0.97):
-    """Cloth let fall round the points (frames x n x 3) from the first level down: never narrower than what it hangs from."""
+LOWER = [None, 1.0]      # for every frame, how many metres lower than standing the hips are, and how high they are standing (person)
+
+
+def fall(points, levels, N, pad, folds=0.0, hang=0.97, waist=None):
+    """Cloth let fall round the points (frames x n x 3) from the first level down: never narrower than what it hangs from. On who sits
+    the levels are as much lower as the hips, and below those closer together;
+    `waist`: the points the first two levels go round there, and those of the legs: the third lies over the thighs, however high a knee is."""
     F = len(points)
-    C, R = np.zeros((F, len(levels), 2)), np.zeros((F, len(levels), N))
+    down, hip = LOWER
+    at = [[y - down[f] if y > hip else y * (hip - down[f]) / hip for y in levels] for f in range(F)]
+    C, R, lap = np.zeros((F, len(levels), 2)), np.zeros((F, len(levels), N)), np.zeros((F, N))
+    ways = np.arange(N) / N * 2 * np.pi
     for f in range(F):
-        for k, y in enumerate(levels):
-            near = points[f][np.abs(points[f][:, 1] - y) < 0.07]
-            if len(near) < 8: near = points[f][np.argsort(np.abs(points[f][:, 1] - y))[:40]]
+        for k, y in enumerate(at[f]):
+            all_ = points[f] if waist is None or k > 1 or down[f] < 0.2 else waist[0][f]
+            near = all_[np.abs(all_[:, 1] - y) < 0.07]
+            if len(near) < 8: near = all_[np.argsort(np.abs(all_[:, 1] - y))[:40]]
+            if waist is not None and k == 2 and down[f] >= 0.2: near = waist[1][f][waist[1][f][:, 1] > y - 0.3]
             C[f, k] = (near[:, [0, 2]].max(0) + near[:, [0, 2]].min(0)) / 2
             R[f, k] = around(near, C[f, k], N, pad[k] if np.ndim(pad) else pad)
+            if waist is not None and k == 2 and down[f] >= 0.2:
+                o = near[:, [0, 2]] - C[f, k]
+                far = o @ np.stack([np.sin(ways), np.cos(ways)])      # how far out in each direction
+                lap[f] = np.where(far > 0.55 * R[f, k], near[:, 1:2], 0).max(0) + 0.03
+                lap[f] = np.maximum(y, 0.5 * lap[f] + 0.25 * (np.roll(lap[f], 1) + np.roll(lap[f], -1)))
     for c in range(F // FRAMES):
         s = slice(c * FRAMES, (c + 1) * FRAMES)
+        lap[s] = smooth_round(lap[s], 2)
         C[s], R[s] = smooth_round(C[s], 2), smooth_round(R[s], 2)
     for k in range(1, len(levels)):
         C[:, k] = 0.45 * C[:, k] + 0.55 * C[:, k - 1]
         R[:, k] = np.maximum(R[:, k], R[:, k - 1] * (hang[k] if np.ndim(hang) else hang))
     a = np.arange(N) / N * 2 * np.pi
     for k in range(len(levels)): R[:, k] *= 1 + folds * (k / (len(levels) - 1)) * np.where(np.arange(N) % 2, 1, -1) * (0.7 + 0.3 * np.sin(3 * a))
-    return np.stack([np.stack([ring(C[f, k], R[f, k], levels[k], N) for k in range(len(levels))]) for f in range(F)])
+    return np.stack([np.stack([ring(C[f, k], R[f, k], lap[f] if k == 2 and lap[f, 0] else at[f][k], N) for k in range(len(levels))]) for f in range(F)])
 
 
 def calmer(poses, share):
@@ -368,6 +388,14 @@ def person(src, clips, kind):
     posed, heads = np.concatenate([g[0] for g in got]), [h for g in got for h in g[1]]
     q = Person(len(posed))
     q.joints = np.concatenate([g[2] for g in got])
+    hips, names = q.joints[:, JOINTS.index('Hips')], WALKS + STANDS
+    sits = np.repeat([n in SEATS for n in names], FRAMES)
+    LOWER[:] = [np.where(sits, b.head['Hips'][1] - hips[:, 1], 0), b.head['Hips'][1]]
+    # what they sit on: a block of wood, folded away inside the body of whoever stands
+    seat = np.where(sits, hips[:, 1] - 0.115, 0)[:, None, None]
+    block = np.array([[x, y, z] for y in (0, 1) for x, z in ((-0.17, -0.15), (0.17, -0.15), (0.17, 0.15), (-0.17, 0.15))], float)[None] * np.concatenate([np.ones_like(seat), seat, np.ones_like(seat)], 2)
+    block = np.where(sits[:, None, None], block + hips[:, None] * [1, 0, 1], hips[:, None])
+    q.add(block, np.array([[0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4], [4, 6, 5], [4, 7, 6]]), 'shoes')
     fb = b.bone[b.faces]
     is_ = lambda *n: np.all(np.isin(fb, n), 1)
     most = lambda *n: np.isin(fb, n).sum(1) >= 2
@@ -386,14 +414,15 @@ def person(src, clips, kind):
         if kind['clothes'] == 'short': q.shell(posed, b.faces[most(f'{s}Leg')], 0.006, 40, 'legs')
     trunk = np.unique(b.faces[most('Hips', 'Spine', 'Spine1', 'Spine2', *side('Shoulder'), *side('UpLeg'), *side('Leg'), *side('Foot'))])
     belt = 0.6 * H
+    waist = [posed[:, np.unique(b.faces[most(*n)])] for n in (('Hips', 'Spine', 'Spine1'), (*side('UpLeg'), *side('Leg')))]
     hem = {'short': 0.24, 'long': 0.05, 'wrap': 0.035}[kind['clothes']] * H
     if kind['clothes'] != 'wrap':
         n = 5 if kind['clothes'] == 'long' else 4
         levels = [belt + 0.015, belt - 0.02] + list(np.linspace(belt - 0.12, hem, n))
-        skirt = fall(posed[:, trunk], levels, 16, [0.022, 0.02] + [0.03] * n, folds=0.07, hang=1.0 if sex == 'female' else 0.985)
+        skirt = fall(posed[:, trunk], levels, 16, [0.022, 0.02] + [0.03] * n, folds=0.07, hang=1.0 if sex == 'female' else 0.985, waist=waist)
         if kind['clothes'] == 'long': skirt = aslant(skirt, 0.32)
         q.loft(skirt, 'tunic')
-        q.loft(fall(posed[:, trunk], [belt + 0.022, belt - 0.022], 12, 0.03, hang=0), 'belt')
+        q.loft(fall(posed[:, trunk], [belt + 0.022, belt - 0.022], 12, 0.03, hang=0, waist=waist), 'belt')
     # ---- on the head: the head's own skin a little wider, or a round of cloth wound about it
     hv = np.unique(b.faces[most('Head')])
     top, chin = v[hv, 1].max(), b.head['Head'][1]
@@ -533,7 +562,9 @@ def main():
         q = person(src, clips, kind)
         pos, tri = np.concatenate(q.pos, 1), np.concatenate(q.tri).astype(np.uint16)
         part, slot = np.array(q.part, np.uint8), np.array(q.slot, np.uint8)
-        far = simpler(pos[0], tri, part, slot, whole=[PARTS.index('belt')])      # half a belt was two red specks
+        stool = np.all(tri < 8, 1)      # the first eight corners (person)
+        far = simpler(pos[0], tri[~stool], part, slot, whole=[PARTS.index('belt')])      # half a belt was two red specks
+        far = np.concatenate([far, tri[stool]])
         leg = kind['height'] * 0.47
         index['kinds'][name] = {'height_m': kind['height'], 'verts': int(pos.shape[1]), 'near': int(len(tri)), 'far': int(len(far)),
                                 'round_m': [round(float(c[2] * leg * kind['step']), 3) for c in clips[:len(WALKS)]], 'round_s': [round(c[3], 2) for c in clips],
