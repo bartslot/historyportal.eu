@@ -10,7 +10,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from common import City, circle, colonnade, court_palace, polys, rect, shifted
+from common import City, column, circle, colonnade, court_palace, polys, rect, shifted
 
 C = City('carthage', 'Carthage', -150, (10.3252, 36.8495), pad=(0.0215, 0.0165), seed=61)
 C.terrain = dict(smooth_m=75)
@@ -74,10 +74,25 @@ for s in (-1, 1):
 # ---- the Byrsa: the temple of Eshmun over its stair, the citadel wall
 bx, by = C.m(10.32335, 36.85330)
 BB = math.degrees(math.atan2(hx - bx, hy - by)) % 360
-em = [dict(t='box', la=58, lb=40, y0=0, y1=6, c=PALE), dict(t='stairs', a=50, la=-42, lb=15, y0=0, y1=6, n=16, c=WHITE)]
-em += [dict(t='box', a=-6, la=34, lb=19, y0=6, y1=17, c=WHITE, merlon='step'), dict(t='box', a=-6, la=35.4, lb=20.4, y0=15.6, y1=17.2, c=RED, merlon='step'), dict(t='iwan', a=11.6, la=1.6, lb=17, y0=6, y1=15.6, w=4, h=7, shape='rect', face=[1], frame=RED, fw=0.7, c=WHITE)]
-em += [dict(t='cyl', a=17.5, b=s * 6.5, r=1.05, n=10, y0=6, y1=17.6, c=PALE) for s in (-1, 1)] + [dict(t='box', a=17.5, b=s * 6.5, la=2.7, lb=2.7, y0=17.6, y1=18.8, c=RED) for s in (-1, 1)]
-C.mark('Temple of Eshmun', (bx, by), BB, em, 19, c=WHITE, on='low')
+# Appian (Punic Wars 130) gives the stair of sixty steps up to the precinct, and nothing of how the temple looked. Its form is a guess after Punic and Phoenician shrines: a court with
+# porticoes, a cella behind a columned porch, two pillars standing free before it, a hollow Egyptian cornice with a winged sun, stepped teeth along the roof
+SUN = '#e2b458'
+em = [dict(t='box', la=74, lb=54, y0=0, y1=10, c=PALE, pilasters=dict(step=9, w=2, d=0.5)), dict(t='box', a=47, b=-13.5, la=20, lb=3, y0=0, y1=6, c=PALE), dict(t='box', a=47, b=13.5, la=20, lb=3, y0=0, y1=6, c=PALE),
+      dict(t='stairs', a=48, la=-22, lb=24, y0=0, y1=10, n=30, c=WHITE)]
+for sg in (-1, 1):                                      # the porticoes down both sides and behind, a low wall at their back
+    em += [colonnade(-33, sg * 20.5, 35, sg * 20.5, 15.4, 15, WHITE, 0.42, 10, 0.8), dict(t='box', b=sg * 26.4, la=74, lb=1, y0=10, y1=17.2, c=WHITE, merlon='step'), dict(t='box', a=1, b=sg * 23.1, la=70, lb=6, y0=16.2, y1=16.6, c=RED, marks=False)]
+    em += [dict(t='box', a=33.6, b=sg * 23.4, la=6.8, lb=7.2, y0=10, y1=19.4, c=WHITE, merlon='step'), dict(t='box', a=33.6, b=sg * 23.4, la=7.6, lb=8, y0=17.4, y1=18.2, c=RED, marks=False)]
+em += [colonnade(-31, -20.5, -31, 20.5, 15.4, 9, WHITE, 0.42, 10, 0.8), dict(t='box', a=-36.4, la=1, lb=52, y0=10, y1=17.2, c=WHITE, merlon='step'), dict(t='box', a=-33.4, la=6, lb=46, y0=16.2, y1=16.6, c=RED, marks=False)]
+em += [dict(t='box', a=-5, la=42, lb=24, y0=10, y1=11.4, c=PALE), dict(t='stairs', a=18.4, la=-4.8, lb=13, y0=10, y1=11.4, n=5, c=WHITE)]
+em += [dict(t='box', a=-9, la=32, lb=19, y0=11.4, y1=23, c=WHITE, pilasters=dict(step=5.2, w=1.1, d=0.3)), dict(t='iwan', a=7.3, la=0.8, lb=9, y0=11.4, y1=22, w=4.4, h=8.2, shape='rect', face=[1], frame=SUN, fw=0.7, c=WHITE)]
+for q in (-7.6, -2.9, 2.9, 7.6):
+    em += column(13.4, q, 0.72, 11.4, 22, WHITE, RED)
+em += [dict(t='box', a=-5, la=41, lb=20.4, y0=22, y1=23.2, c=WHITE, marks=False), dict(t='box', a=-5, la=41.6, lb=21, y0=23.2, y1=23.7, c=RED, marks=False), dict(t='box', a=-5, la=42.4, lb=21.8, y0=23.7, y1=24.4, c='#8fb0b4', marks=False), dict(t='box', a=-5, la=43.4, lb=22.8, y0=24.4, y1=25.1, c=WHITE, merlon='step')]
+em += [dict(t='plate', a=15.7, y=22.6, turn=90, d=0.3, c=SUN, pts=[[0, 0.1], [0.55, 0.5], [2.6, 0.35], [5.2, 1.05], [4.6, 1.45], [0.6, 1.5], [0, 1.9], [-0.6, 1.5], [-4.6, 1.45], [-5.2, 1.05], [-2.6, 0.35], [-0.55, 0.5]])]
+for sg in (-1, 1):                                      # the two pillars, and the altar with its fire between them
+    em += [dict(t='box', a=25, b=sg * 8, la=2.6, lb=2.6, y0=10, y1=11.6, c=PALE, marks=False), dict(t='turned', a=25, b=sg * 8, n=14, c=SUN, p=[[1.05, 11.6], [1.05, 12, 1], [0.8, 12.3], [0.72, 21.4], [1.2, 22.4, 1], [1.2, 22.9, 1], [0.5, 23.2], [0.05, 24.6]])]
+em += [dict(t='box', a=26, la=3, lb=3, y0=10, y1=12.2, c=PALE, marks=False), dict(t='box', a=26, la=3.6, lb=3.6, y0=12.2, y1=12.6, c=RED, marks=False)]
+C.mark('Temple of Eshmun', (bx, by), BB, em, 26, c=WHITE, on='low')
 C.wall_line('Byrsa wall', LineString([(bx + 128 * math.cos(math.radians(q)), by + 92 * math.sin(math.radians(q))) for q in range(-62, 243, 12)]), 11, 5, dict(every=44, size=11, h=16), 'step', seg=170, c=OCHRE)
 
 # ---- the sea wall

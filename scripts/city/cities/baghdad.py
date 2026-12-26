@@ -63,16 +63,27 @@ for name, g in gates.items():
 # the palace, the mosque and the guards' halls in the open middle
 b = 30
 half_p = 100
-parts = [dict(t='box', b=s * 92, la=200, lb=16, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
-parts += [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win=dict(w=1.6, h=3, step=9, y=6, shape='pointed')) for s in (-1, 1)]
-parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1], merlon='step'), dict(t='box', la=62, lb=62, y0=0, y1=14, merlon='step', win=dict(w=2, h=4, step=8, y=5, shape='pointed')),
-          dict(t='box', la=40, lb=40, y0=14, y1=25, c=PALE, win=dict(w=2, h=4, step=7, y=18, shape='pointed')),
-          dict(t='cyl', r=17.5, n=20, y0=25, y1=30, c=PALE, win=dict(w=1.6, h=2.6, step=9, y=25.8, shape='round')),
-          dict(t='dome', r=18, y0=30, h=14, n=20, m=6, ribs=10, c='#6fae7e'),
+# The medieval writers give the green dome (48 m to its top), the domed room of 30 feet square and before it an arched hall 30 feet wide and 45 high (Le Strange 1900). Four such halls in a
+# cross round the room, as K. Creswell read it after the governor's house at Merv; the courts, their arcades and the half towers are guesses after the palaces of the time (Ukhaidir)
+wn = dict(w=1.6, h=3, step=9, y=6, shape='pointed')
+GREEN, GLAZE = '#5fa57a', '#7fb8a4'
+parts = [dict(t='box', b=s * 92, la=200, lb=16, y0=0, y1=13, merlon='step', win=wn) for s in (-1, 1)] + [dict(t='box', a=s * 92, la=16, lb=168, y0=0, y1=13, merlon='step', win=wn) for s in (-1, 1)]
+for s in (-1, 1):                                       # an arcade along every side of the court, half towers along the outside
+    parts += [dict(t='arcade', a0=-83, b0=s * 82, a1=83, b1=s * 82, y0=0, y1=9.6, bays=26, d=3, oh=6.8, shape='pointed', c=PALE), dict(t='arcade', a0=s * 82, b0=-80, a1=s * 82, b1=80, y0=0, y1=9.6, bays=25, d=3, oh=6.8, shape='pointed', c=PALE)]
+    for k in range(-4, 5):
+        parts += [dict(t='cyl', a=k * 24.6, b=s * 100, r=2.6, n=10, y0=0, y1=14.4, merlon='step')] + ([dict(t='cyl', a=s * 100, b=k * 24.6, r=2.6, n=10, y0=0, y1=14.4, merlon='step')] if k or s < 0 else [])
+parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1, 3], frame=GLAZE, fw=1.4, merlon='step')] + [dict(t='cyl', a=104, b=q * 17, r=3.2, n=12, y0=0, y1=24, merlon='step') for q in (-1, 1)]
+parts += [dict(t='box', la=70, lb=70, y0=0, y1=1.6, c=PALE), dict(t='box', la=52, lb=52, y0=1.6, y1=14, merlon='step', win=dict(w=1.5, h=3, step=6, y=[3.4, 9], shape='pointed'), pilasters=dict(step=8.4, w=1.4, d=0.5))]
+for g in range(4):                                      # the four halls
+    ca, cb_ = round(math.cos(g * math.pi / 2)), round(math.sin(g * math.pi / 2))
+    parts += [dict(t='iwan', a=ca * 26, b=cb_ * 26, turn=g * 90, la=12, lb=19, y0=1.6, y1=21, w=9.2, h=14, face=[1], frame=GLAZE, fw=1.3, merlon='step', c=PALE)]
+    parts += [dict(t='stairs', a=ca * 37.4, b=0, la=-ca * 4.8, lb=14, y0=0, y1=1.6, n=6, c=PALE)] if ca else []
+parts += [dict(t='box', la=36, lb=36, y0=14, y1=25, c=PALE, merlon='step', win=dict(w=1.8, h=4, step=6, y=17.6, shape='pointed')), dict(t='cyl', r=16.4, n=20, y0=25, y1=30.4, c=PALE, win=dict(w=1.6, h=3, step=9, y=26, shape='pointed')),
+          dict(t='cyl', r=17, n=20, y0=30.4, y1=31, c=GLAZE), dict(t='dome', r=16.8, y0=31, h=15, n=20, m=7, ribs=20, c=GREEN),
           # the horseman on top, with his lance: the tale has him turn by himself, so he stands sideways to the road from the Kufa Gate, where one sees what he is
-          dict(t='cyl', r=1.5, n=10, y0=43.6, y1=44.6, c='#6fae7e'), dict(t='model', m='horse', a=0, b=0, y0=44.6, k=2.6, turn=90, c='#8a6a45'), dict(t='model', m='rider', a=0, b=-0.32, y0=48.43, k=2.6, turn=90, c='#8a6a45'),
-          dict(t='rope', a0=-0.8, b0=-0.6, y0=48.2, a1=-0.8, b1=1.7, y1=54.5, cls='eave')]
-C.mark('Golden Gate palace', (0, 0), 45, parts, 42, c=BRICK, on='low')
+          dict(t='cyl', r=1.5, n=10, y0=45.6, y1=46.6, c=GREEN), dict(t='model', m='horse', a=0, b=0, y0=46.6, k=2.6, turn=90, c='#8a6a45'), dict(t='model', m='rider', a=0, b=-0.32, y0=50.43, k=2.6, turn=90, c='#8a6a45'),
+          dict(t='rope', a0=-0.8, b0=-0.6, y0=50.2, a1=-0.8, b1=1.7, y1=56.5, cls='eave')]
+C.mark('Golden Gate palace', (0, 0), 45, parts, 52, c=BRICK, on='low')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),
       dict(t='box', a=-24, b=-46, la=36, lb=8, y0=0, y1=11), dict(t='box', a=-24, b=46, la=36, lb=8, y0=0, y1=11),
       dict(t='arcade', a0=-41, b0=-42, a1=-41, b1=42, y0=0, y1=10, bays=12, shape='pointed'), dict(t='arcade', a0=-7, b0=-42, a1=-7, b1=42, y0=0, y1=10, bays=12, shape='pointed')]

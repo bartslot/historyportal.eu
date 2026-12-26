@@ -530,7 +530,8 @@ def build(fc, proj, seed, paved=True):
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     if late_marks:   # their shadows fall on the open ground too (make_shadows keeps to the streets and the houses)
         houses = unary_union([houses] + [p for p, _ in late_marks] + [p for p, _ in opened])
-    shadow = cg.make_shadows(lots, trees + late_trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g) if (lots or landmarks) else MultiPolygon()
+    shadow = cg.make_shadows(lots, trees + late_trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g,
+                             {i: (*proj.to_m(pr['at']), pr['cast']) for i, (_, pr) in enumerate(marks) if pr.get('cast')}) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
         # the tombs' are drawn by the map (ground-style.js), not stored: as polygons they were 200 KB

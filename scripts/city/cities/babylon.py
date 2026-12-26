@@ -74,6 +74,30 @@ for a, h, s, bb in ((16, 20, 9, 9.5), (-10, 29, 12, 12)):
         ish.append(dict(t='box', a=a, b=sg * bb, la=s, lb=s, y0=0, y1=h, c=BLUE, merlon='step', bands=band[0]))
     ish.append(dict(t='iwan', a=a, la=s * 0.7, lb=2 * bb - s + 0.2, y0=0, y1=h * 0.78, w=5, h=h * 0.5, shape='round', face=[1, 3], frame=GOLD, fw=0.6, oc='#4a4038', c=BLUE, merlon='step'))
 ish += [dict(t='box', a=3, b=sg * 11, la=17, lb=4, y0=0, y1=15, c=BLUE, merlon='step') for sg in (-1, 1)]
+# Koldewey: rows of bulls and dragons by turns, one over the other, in white and yellow on the blue, each some 1.1 m high; five of the rows are drawn on the low gate and
+# those that rise over it on the high one, half as large again and fewer to a row, or they were lost from the street (our choice)
+DRAGON = [[-0.56, 0], [-0.46, 0], [-0.4, 0.24], [-0.3, 0.34], [-0.3, 0], [-0.2, 0], [-0.2, 0.3], [-0.14, 0.4], [0.1, 0.4], [0.1, 0], [0.2, 0], [0.2, 0.34], [0.26, 0.36], [0.34, 0], [0.44, 0], [0.36, 0.42], [0.34, 0.56], [0.42, 0.8], [0.5, 0.92], [0.7, 0.9], [0.72, 0.97], [0.54, 1.06], [0.5, 1.2], [0.45, 1.06], [0.36, 0.96], [0.26, 0.72], [0.16, 0.58], [-0.3, 0.56], [-0.42, 0.62], [-0.5, 0.8], [-0.5, 1.02], [-0.58, 1.08], [-0.58, 0.76], [-0.5, 0.5], [-0.46, 0.3]]
+WHITE_, YEL = '#fdf3da', '#efc566'
+
+
+def beasts(a, b, turn, along, ys, face, k=1.65):
+    """Rows of beasts on a wall: its middle, the way they walk, where they stand along it, the rows' feet."""
+    t = math.radians(turn)
+    for i, y in enumerate(ys):
+        for s in along:
+            x, z = round(a + math.cos(t) * s, 2), round(b + math.sin(t) * s, 2)
+            if i % 2:
+                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.24, c=WHITE_ if face else YEL, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in DRAGON]))
+            else:
+                ish.append(dict(t='model', m='bull', a=x, b=z, y0=y, k=k * 1.15, turn=turn, c=YEL if face else WHITE_, press=0.3))
+
+
+rows = [1.6 + 3.4 * k for k in range(5)]
+for sg in (-1, 1):
+    beasts(20.6, sg * 9.5, -sg * 90, (-2.4, 2.4), rows, 1)                       # the low gate's front, walking to the way through
+    beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [21.4, 24.6], 0)             # the high gate over it
+    beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [18.6, 21.9], 0)     # and the side to the town
+    beasts(16, sg * 4.9, 0, (-2.2, 2.2), rows, 1)
 C.mark('Ishtar Gate', at(207, 800), T, ish, 29, c=BLUE, on='low')
 for sg in (-1, 1):
     C.wall_line('Processional wall', LineString([at(207 + sg * 13, 828), at(207 + sg * 13, 1010)]), 9, 5, dict(every=26, size=7, h=10.5), 'step', seg=200, c=BLUE, bands=dict(step=3.4, h=0.5, c=GOLD))

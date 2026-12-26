@@ -364,3 +364,20 @@ A city goes through three steps: a **reference picture** laid on the map, a **2D
   with `assertNoOverlap(footprints, cityIndex(plan, {monuments}), {origin})` (throws, naming each) or `findOverlaps`.
   Checks: `city/__tests__/no-overlap.test.js` (the real Rome plan, the far town, roofs, balconies, trees, the market's stalls)
   and `python3 -m pytest scripts/city/test_no_overlap.py`.
+
+## The great monuments (round 36, December 2026)
+
+Asked of each: is it really a nice monument? A shaft is one smooth body (`turned`), never a stack of bricks; a column has a base, garlands or drums
+and a proper head (`capital`); bronze is cast in one piece. Known from sources, and what we filled in ourselves:
+
+| Monument | Known | Our guess |
+|---|---|---|
+| Column of Constantine, 565 | [The Byzantine Legacy](https://www.thebyzantinelegacy.com/constantine-column): seven porphyry drums 2.9 m thick with laurel wreaths over the joints, five steps, a marble pedestal with Victories (Lorck 1561); a bronze emperor with a crown of rays and a globe, facing east. The spear fell in 557, the arches round the pedestal are later: both left out | his cloak and stance; the form of the head |
+| Forum of Constantine | A. Kaldellis, "The Forum of Constantine in Constantinople", GRBS 56 (2016): round, colonnades of two storeys, two marble arches on the Mese, the Senate house to the north with four porphyry columns, a bronze Athena, many old statues | 140 m across; which statues, and where; the Senate house after the fire of 465 |
+| Justinian's column | [The Byzantine Legacy](https://www.thebyzantinelegacy.com/justinian-column), Procopius, Buildings 1.2: brick cased in bronze plates and garlands, the rider with a plumed helmet, globe in the left hand, the right stretched to the east; three kings before him | heights; the kings' size and pose |
+| Temple of Eshmun, Carthage | Appian: sixty steps up to it | everything else, after Punic shrines |
+| Palace of the Golden Gate, Baghdad | [height 48 m, a domed room, before it an arched hall 9 m wide and 14 high, the horseman](https://en.wikipedia.org/wiki/Palace_of_the_Golden_Gate) | four halls in a cross (Creswell's reading), courts, arcades |
+| Serapeum, Alexandria | [a platform on the one hill, a walled court with colonnades, a hundred steps from the east, a pool](https://www.roger-pearse.com/weblog/2015/11/09/what-did-the-serapeum-in-alexandria-actually-look-like/) | sizes, number of columns, the gate, the obelisks |
+| Pharos | [three storeys, white stone, Tritons on the first, a god on top, a high door](https://ostia-antica.org/portus/lighthouse-alexandria.htm) | the court round its foot; king and queen before the door |
+| Ishtar Gate | [Koldewey](https://donsmaps.com/ishtar.html): rows of bulls and dragons by turns, white and yellow on blue | beasts drawn half as large again, fewer to a row |
+| Saint Mark's, 1500 | [five porches, marble columns in two rows, gilded crests with statues, the bronze horses, the great window](https://en.wikipedia.org/wiki/St_Mark%27s_Basilica); Gentile Bellini 1496 | the figures in the mosaics |

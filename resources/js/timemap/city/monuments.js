@@ -18,6 +18,11 @@ import statues from './statues.json';
 //   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
 //            [tile: glazed] [courses: a vault of brick laid in rings]
 //   cone     a b r y0 h [n]
+//   plate    a b y [turn] pts [[s,y]..] [d] [pen]      a flat shape standing upright, cut to an outline: a gable's crest, a relief on a wall; s runs along `turn`
+//   pane     pts [[a,b,y]..]                          one slope of a tiled roof, pts[0] and pts[1] its eave (a curved roof is a row of them)
+//   turned   a b p: [[r, y, pen?]..] [n]     a smooth round body from its outline, foot first: a polished shaft, a base's rolls (pen 1: a line round it there) [flutes: strokes down it]
+//   wreath   a b r y [h] [n]                 a garland of laurel round a shaft
+//   capital  a b r y0 y1 [n]                 a Corinthian head on a shaft of radius r: two rows of leaves, scrolls under the corners of its slab
 //   pishtaq  a b la lb y0 y1 w h d [c] [vc]   a Persian portal, its front towards -a: a tiled face round a pointed recess d deep, w wide and h high,
 //            a band of writing round the face, the recess closed by rows of little arches (muqarnas), a door at its back
 //   arcade   a0 b0 a1 b1 y0 y1 bays [w] [shape] [open] [d]  a wall on a line, its bays painted openings on both sides
@@ -29,7 +34,7 @@ import statues from './statues.json';
 //   stairs   a b la lb y0 y1 [n]                           rises along a
 //   awning   a b la lb y [turn] [c] [kind: clothUv's]            a trader's roof: a cloth over a ridge on thin poles, its ends hanging
 //   flat     a b la lb y                                   a paved terrace top
-//   model    m a b y0 [k: times life size] [turn] [lite: the coarser one close by too]          a bronze of statues.json, looking along a (free models: scripts/city/statues)
+//   model    m a b y0 [k: times life size] [turn] [lite: the coarser one close by too] [deep, press: pressed flat, a relief: facing out, or seen from the side]          a bronze of statues.json, looking along a (free models: scripts/city/statues)
 // glazed tile, on a box, a cyl or a dome: tile: true (its own field, a lattice on a cyl; 'scrolls' there: as a dome); frieze: [{y h [c] [kind]}]: bands of writing round a box or a cyl
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
 // win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
@@ -276,6 +281,59 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         if (o.r > 2 && (clay(o.c) || slate(o.c))) { const fr = slopeFrame(a, b, t); S.fan([a, b, t], hint, o.c, 0, MAT.roof, [a, b, t].map((p) => { const q = fr.uv(p); return [q[0] + i * fr.len, q[1]]; })); }   // look2/roofs: a tower's cap in tile or slate
         else S.tri(a, b, t, hint, o.c, 0, MAT.stone); S.ink(a, b, 'side'); if (n <= 8 || i % 3 === 0) S.ink(a, t, 'fine'); }
     },
+    plate(o) {
+      const t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t), h = (o.d ?? 0.3) / 2, y0 = o.y ?? 0, n = o.pts.length;
+      const Q = ([s, y], v) => P(o.a + s * ct - v * st, o.b + s * st + v * ct, y0 + y), dir = (x, z) => [fa[0] * x + fb[0] * z, 0, fa[1] * x + fb[1] * z];
+      const V = o.pts.map(([x, y]) => new THREE.Vector2(x, y)), F = THREE.ShapeUtils.triangulateShape(V, []), cw = THREE.ShapeUtils.isClockWise(V) ? -1 : 1;
+      for (const e of [-1, 1]) { const out = dir(-st * e, ct * e); for (const f of F) S.tri(...f.map((i) => Q(o.pts[i], e * h)), out, o.c, 0, MAT.tomb, f.map((i) => o.pts[i])); if (detail) S.loop(o.pts.map((q) => Q(q, e * (h + 0.01))), o.pen ?? 'fine'); }
+      if (h > 0.05) for (let i = 0; i < n; i++) { const p = o.pts[i], q = o.pts[(i + 1) % n], x = (q[1] - p[1]) * cw, y = -(q[0] - p[0]) * cw, d = dir(ct * x, st * x); S.quad(Q(p, -h), Q(q, -h), Q(q, h), Q(p, h), [d[0], y, d[2]], o.c, 0.1, MAT.tomb, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+    },
+    pane(o) { slope(o.pts.map((p) => P(...p)), o.c); },
+    turned(o) {
+      // its normals run round it (MAT.tombRound): one shaft in one light, no courses and no line at every face
+      const n = detail ? o.n ?? 20 : 8, rings = o.p.map(([r, y]) => circle(o.a, o.b, r, n).map((q) => P(q[0], q[1], y <= 0.01 ? foot(y) : y))), c0 = P2(o.a, o.b);
+      const round = (p) => { const x = p[0] - c0[0], z = p[2] - c0[1], l = Math.hypot(x, z) || 1; return [x / l, 0, z / l]; };
+      for (let k = 0; k + 1 < rings.length; k++) {
+        const [r0, y0] = o.p[k], [r1, y1] = o.p[k + 1];
+        if (!detail && Math.abs(y1 - y0) < 0.35) continue;
+        const level = Math.abs(y1 - y0) < 0.02, m = (TAU * Math.max(r0, r1)) / n;
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n, a = rings[k][i], b = rings[k][j], c = rings[k + 1][j], d = rings[k + 1][i], hint = round([(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]);
+          if (level) S.quad(a, b, c, d, r1 < r0 ? UP : DOWN, o.c, 0, MAT.stone);
+          else S.quad(a, b, c, d, hint, o.c, 0, MAT.tombRound, [[i * m, y0], [(i + 1) * m, y0], [(i + 1) * m, y1], [i * m, y1]], round);
+        }
+      }
+      for (const [k, q] of o.p.entries()) if (q[2] && (detail || q[2] > 1)) for (let i = 0; i < n; i++) S.ink(rings[k][i], rings[k][(i + 1) % n], q[2] > 1 ? 'side' : 'fine');
+      const last = o.p.length - 1;
+      if (o.flutes && detail) for (let k = 0; k < last; k++) if (o.p[k + 1][1] - o.p[k][1] > 2) for (let i = 0; i < o.flutes; i++) { const t = ((i + 0.5) * TAU) / o.flutes, at = ([r, y]) => P(o.a + Math.cos(t) * (r + 0.01), o.b + Math.sin(t) * (r + 0.01), y); S.ink(at(o.p[k]), at(o.p[k + 1]), 'hair'); }
+      if (o.p[last][0] > 0.05) S.fan(rings[last], UP, dim(o.c, 1.03), 0, MAT.stone);
+    },
+    wreath(o) {
+      const h = (o.h ?? 0.7) / 2, n = o.n ?? 20, out = h * 0.55;
+      make.turned({ a: o.a, b: o.b, c: o.c, n, p: [[o.r, o.y - h, 1], [o.r + out, o.y - h * 0.45], [o.r + out, o.y + h * 0.45], [o.r, o.y + h, 1]] });
+      if (!detail) return;
+      // its leaves: strokes that all lean one way round, two to a face
+      const at = (t, r, y) => P(o.a + Math.cos(t) * r, o.b + Math.sin(t) * r, y), step = TAU / (n * 1.5);
+      for (let i = 0; i < n * 1.5; i++) { const t = i * step; S.ink(at(t, o.r + out + 0.02, o.y - h * 0.5), at(t + step * 0.8, o.r + out + 0.02, o.y), 'hair'); S.ink(at(t, o.r + out + 0.02, o.y + h * 0.5), at(t + step * 0.8, o.r + out + 0.02, o.y), 'hair'); }
+    },
+    capital(o) {
+      const H = o.y1 - o.y0, slab = H * 0.14, top = o.y1 - slab, wide = o.r * 1.32, n = o.n ?? 16;
+      make.turned({ a: o.a, b: o.b, c: o.c, n, p: [[o.r * 1.1, o.y0, 1], [o.r * 1.1, o.y0 + H * 0.06, 1], [o.r * 0.98, o.y0 + H * 0.08], [o.r * 1.02, o.y0 + H * 0.5], [o.r * 1.22, top]] });
+      make.box({ a: o.a, b: o.b, la: wide * 2, lb: wide * 2, turn: 0, y0: top, y1: o.y1, c: o.c, marks: false, noCorner: true, pen: 'side' });
+      if (!detail) return;
+      const at = (t, r, y) => P(o.a + Math.cos(t) * r, o.b + Math.sin(t) * r, y);
+      // two rows of leaves, each bent out at its tip, the upper row between the lower
+      for (const [row, y0, y1, bend] of [[0, 0.07, 0.42, 0.3], [1, 0.1, 0.7, 0.36]]) for (let i = 0; i < 8; i++) {
+        const t = ((i + row / 2) * TAU) / 8, g = TAU / 21, r0 = o.r * (row ? 1.03 : 1.06), ya = o.y0 + H * y0, yb = o.y0 + H * y1, ym = ya + (yb - ya) * 0.72;
+        const a = at(t - g, r0, ya), b = at(t + g, r0, ya), c = at(t + g * 0.8, r0 + o.r * 0.1, ym), d = at(t - g * 0.8, r0 + o.r * 0.1, ym), tip = at(t, r0 + o.r * bend, yb), drop = at(t, r0 + o.r * (bend + 0.08), yb - H * 0.09);
+        const hint = [tip[0] - at(t, 0, 0)[0], 0.2, tip[2] - at(t, 0, 0)[2]];
+        S.quad(a, b, c, d, hint, o.c, 0, MAT.tomb, [[0, 0], [g * o.r, 0], [g * o.r, 1], [0, 1]]); S.tri(d, c, tip, hint, o.c, 0, MAT.tomb); S.tri(d, c, drop, hint, dim(o.c, 0.86), 0.3, MAT.tomb);
+        if (o.r < 0.8) { S.ink(a, tip, 'hair'); continue; }   // a small head: every leaf in full was a black knot
+        S.ink(a, d, 'fine'); S.ink(b, c, 'fine'); S.ink(d, tip, 'fine'); S.ink(c, tip, 'fine'); S.ink(at(t, r0 + 0.03, ya), at(t, r0 + o.r * 0.12, ym), 'hair');
+      }
+      // the scrolls: a stalk from between the leaves to each corner of the slab
+      for (let i = 0; i < 4; i++) { const t = TAU / 8 + (i * TAU) / 4, r = wide * 1.3, y = top - H * 0.1; for (const e of [-1, 1]) { const p = at(t + e * 0.42, o.r * 1.12, o.y0 + H * 0.6), q = at(t + e * 0.05, r, y), u = at(t, r * 0.98, y - H * 0.1); S.tri(p, q, u, [q[0] - at(t, 0, 0)[0], 0.1, q[2] - at(t, 0, 0)[2]], o.c, 0, MAT.tomb); if (o.r < 0.8) continue; S.ink(p, q, 'fine'); S.ink(p, u, 'fine'); S.ink(q, u, 'fine'); } }
+    },
     arcade(o) {
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, d = (o.d ?? 1.2) / 2;
       const ring = [[o.a0 - uz * d, o.b0 + ux * d], [o.a1 - uz * d, o.b1 + ux * d], [o.a1 + uz * d, o.b1 - ux * d], [o.a0 + uz * d, o.b0 - ux * d]];
@@ -287,9 +345,10 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       for (let i = 0; i < n; i++) {
         const t = n > 1 ? i / (n - 1) : 0, a = o.a0 + (o.a1 - o.a0) * t, b = o.b0 + (o.b1 - o.b0) * t, k = detail ? 7 : 4;
         const lo = circle(a, b, r, k), hi = circle(a, b, r * 0.86, k), c0 = P2(a, b);
-        for (let j = 0; j < k; j++) { const q = (j + 1) % k, w = wallFrame(P2(...lo[j]), P2(...lo[q]), c0); S.quad(P(lo[j][0], lo[j][1], foot(o.y0)), P(lo[q][0], lo[q][1], foot(o.y0)), P(hi[q][0], hi[q][1], o.y1), P(hi[j][0], hi[j][1], o.y1), w.out, o.c, 0, MAT.stone); }
-        S.ink(P(lo[0][0], lo[0][1], o.y0), P(hi[0][0], hi[0][1], o.y1), 'fine');
-        S.ink(P(lo[k >> 1][0], lo[k >> 1][1], o.y0), P(hi[k >> 1][0], hi[k >> 1][1], o.y1), 'fine');
+        // one smooth body in one light, the pen down its silhouette (MAT.tombRound): with a face and a joint at every side they read as brick posts
+        const round = (p) => { const x = p[0] - c0[0], z = p[2] - c0[1], l = Math.hypot(x, z) || 1; return [x / l, 0, z / l]; }, m = (TAU * r) / k;
+        for (let j = 0; j < k; j++) { const q = (j + 1) % k, w = wallFrame(P2(...lo[j]), P2(...lo[q]), c0); S.quad(P(lo[j][0], lo[j][1], foot(o.y0)), P(lo[q][0], lo[q][1], foot(o.y0)), P(hi[q][0], hi[q][1], o.y1), P(hi[j][0], hi[j][1], o.y1), w.out, o.c, 0, MAT.tombRound, [[j * m, 0], [(j + 1) * m, 0], [(j + 1) * m, 1], [j * m, 1]], round); }
+        for (const j of detail ? [] : [0, k >> 1]) S.ink(P(lo[j][0], lo[j][1], o.y0), P(hi[j][0], hi[j][1], o.y1), 'fine');
       }
       // a wider head on each: a bare shaft read as a post (no foot: on a sloping street it lies under the paving)
       if (detail && o.order !== false && r > 0.3) for (let i = 0; i < n; i++) {
@@ -620,12 +679,12 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   };
   make.model = (o) => {
     const M = statues.models[o.m], m = detail && !o.lite ? M : M.far, k = (o.k ?? 1) / 100, t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t);
-    const v = (i) => { const x = m.p[i * 3] * k, z = m.p[i * 3 + 2] * k; return P(o.a + x * ct - z * st, o.b + x * st + z * ct, o.y0 + m.p[i * 3 + 1] * k); };
+    const v = (i) => { const x = m.p[i * 3] * k * (o.deep ?? 1), z = m.p[i * 3 + 2] * k * (o.press ?? 1); return P(o.a + x * ct - z * st, o.b + x * st + z * ct, o.y0 + m.p[i * 3 + 1] * k); };
     for (let i = 0; i < m.f.length; i += 3) {
       const a = v(m.f[i]), b = v(m.f[i + 1]), c = v(m.f[i + 2]);
       // its own face, not a hint: the light on a bronze is the whole of its drawing (from the north-west and above, as the plan's sun)
       const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])], l = Math.hypot(...n) || 1;
-      S.tri(a, b, c, n, dim(o.c, 0.8 + 0.34 * Math.max(0, (-0.45 * n[0] + 0.77 * n[1] - 0.45 * n[2]) / l)), 0, MAT.stone);
+      S.tri(a, b, c, n, dim(o.c, 0.8 + 0.34 * Math.max(0, (-0.45 * n[0] + 0.77 * n[1] - 0.45 * n[2]) / l)), 0, MAT.tomb, [a, b, c].map((q) => [q[0] * 0.8 + q[2] * 0.6, q[1]]));   // cast in one piece: as MAT.stone it was laid in courses
     }
     for (let i = 0; i < m.e.length; i += 2) S.ink(v(m.e[i]), v(m.e[i + 1]), 'hair');
   };
@@ -638,4 +697,4 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
 }
 
 /** The parts a monument may be made of (for scripts/city checks). */
-export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model'];
+export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model', 'plate', 'pane', 'turned', 'wreath', 'capital'];

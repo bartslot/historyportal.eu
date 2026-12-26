@@ -38,7 +38,41 @@ C.mark('Procuratie Vecchie', F(0, 0), PB, [dict(t='arcade', a0=-PL / 2, b0=hw - 
 BB = PB
 dm = lambda a, b, r, y: [dict(t='cyl', a=a, b=b, r=r, n=16, y0=y - 4, y1=y, c=STONE, win=dict(w=0.9, h=2, step=9, y=y - 3)), dict(t='dome', a=a, b=b, r=r * 1.06, y0=y, h=r * 1.35, n=16, m=5, shape='bulb', ribs=8, c=LEAD, finial=3.4)]
 bas = [dict(t='box', la=70, lb=36, y0=0, y1=20, c=STONE, rc=LEAD, win=dict(w=2.4, h=4, step=7, y=13)), dict(t='box', a=6, la=28, lb=62, y0=0, y1=20, c=STONE, rc=LEAD, win=dict(w=2.4, h=4, step=7, y=13)),
-       dict(t='arcade', a0=-37, b0=-26, a1=-37, b1=26, y0=0, y1=13, bays=5, d=5, w=6.6, oh=10.5, oc='#b58f63', frame='#e9c777', c=STONE), dict(t='arcade', a0=-34.6, b0=-24, a1=-34.6, b1=24, y0=13, y1=21, bays=5, d=2, w=6.4, oh=6.2, oc='#9db4c4', frame='#e9c777', c=STONE, merlon='swallow')]
+       dict(t='box', a=-31, la=8, lb=52, y0=0, y1=13, c=STONE), dict(t='box', a=-31.4, la=5, lb=50, y0=13, y1=21.4, c=STONE)]
+# the front as Gentile Bellini painted it in 1496 and as it stands: five deep porches between two rows of dark marble columns, gold mosaic in every arch, over the terrace the four bronze
+# horses before the great window, and over each upper arch a gilded crest that ends in a point with a statue on it, slender canopies between them
+GOLDEN, GILT, MARBLE = '#eec25c', '#dcae4a', ('#8fa79b', '#c98f7c', '#e9dfc8')
+bays = [(-20.6, 7.2), (-10.9, 7.2), (0, 9.4), (10.9, 7.2), (20.6, 7.2)]
+for q, w in bays:
+    big = w > 8
+    H_ = 13 if not big else 14.2
+    bas += [dict(t='arch', a0=-37.2, b0=q - w / 2 - 1.2, a1=-37.2, b1=q + w / 2 + 1.2, y1=H_, w=w, hs=H_ - w / 2 - 1.7, d=4.4, c='#fdf3e2', oc=GOLDEN)]
+    top = H_ - 1.9
+    bas += [dict(t='box', a=-35.3, b=q, la=0.6, lb=w, y0=0, y1=6.2, c='#e3cfae', win=dict(w=2.4, h=4.4, step=9, y=0.1, n=1, c='#7a5a40', edge=0.3)), dict(t='plate', a=-35.4, b=q, y=6.2, turn=90, d=0.5, c=GOLDEN, pts=[[w / 2, 0], [w / 2, round(top - 6.2, 2)], [-w / 2, round(top - 6.2, 2)], [-w / 2, 0]])]
+    # the saints of the mosaics, flat on their gold (which stood where is only known from Bellini's picture: ours are just figures)
+    bas += [dict(t='model', m='goddess', lite=1, a=-35.75, b=round(q + e, 2), y0=6.5, k=2 if e == 0 else 1.6, turn=180, deep=0.08, c=c) for e, c in ((0, '#6f8fb0'), (-w * 0.24, '#c4796a'), (w * 0.24, '#7f9a7c'))]
+    if not big:
+        bas += [dict(t='model', m='goddess', lite=1, a=-36.4, b=round(q + e, 2), y0=13.6, k=2.6 if e == 0 else 1.9, turn=180, deep=0.08, c=c) for e, c in ((0, '#c4796a'), (-w * 0.27, '#6f8fb0'), (w * 0.27, '#b99a6a'))]
+    # the upper arch: a gold mosaic (the great window in the middle), its crest a curve that sweeps up into a point
+    r, y = w / 2 + 0.6, 14.2 if big else 13.2
+    ux = -35.6
+    arc = [[round(r * math.cos(math.pi * k / 10), 2), round(3.4 + r * math.sin(math.pi * k / 10), 2)] for k in range(11)]
+    bas += [dict(t='plate', a=ux - 0.45, b=q, y=y, turn=90, d=0.5, c='#7f8f96' if big else GOLDEN, pts=[[r * 1.0, 0]] + arc + [[-r * 1.0, 0]], pen='side')]
+    tip = 3.4 + r * 1.62
+    crest = [[r + 0.7, 3.2], [r + 0.75, 4.2], [r * 0.86, 3.4 + r * 0.72], [r * 0.45, 3.4 + r * 1.08], [r * 0.14, 3.4 + r * 1.3], [0, tip], [-r * 0.14, 3.4 + r * 1.3], [-r * 0.45, 3.4 + r * 1.08], [-r * 0.86, 3.4 + r * 0.72], [-r - 0.7, 4.2], [-r - 0.7, 3.2]]
+    bas += [dict(t='plate', a=ux, b=q, y=y, turn=90, d=0.5, c=GILT, pts=[[round(u, 2), round(v, 2)] for u, v in crest], pen='side')]
+    bas += [dict(t='model', m='driver' if big else 'goddess', a=ux, b=q, y0=round(y + tip - 0.15, 2), k=1.5 if big else 1.15, turn=180, c='#f6ecd6')]
+    if big:                                             # panes of the window
+        bas += [dict(t='box', a=ux - 0.75, b=q + u, la=0.12, lb=0.3, y0=y, y1=round(y + 3.2 + math.sqrt(max(0, r * r - u * u)), 2), c=STONE, marks=False, noCorner=True) for u in (-3, -1, 1, 3)]
+for q in (-25.6, -15.8, -5.7, 5.7, 15.8, 25.6):         # the piers: columns of coloured marble in two rows, over them a canopy with its spire
+    for k, e in enumerate((-0.75, 0.75)):
+        for y0, y1 in ((0.7, 5.4), (6.1, 10.2)):
+            bas += [dict(t='turned', a=-39.7, b=q + e, n=8, c=MARBLE[(k + int(y0)) % 3], p=[[0.42, y0], [0.42, y0 + 0.25, 1], [0.3, y0 + 0.35], [0.28, y1 - 0.5], [0.44, y1 - 0.1, 1], [0.44, y1]])]
+    bas += [dict(t='box', a=-39.5, b=q, la=1.6, lb=2.9, y0=y, y1=y + 0.7, c='#fdf3e2', marks=False) for y in (0, 5.4, 10.2)]
+    bas += [dict(t='box', a=-36, b=q, la=1.7, lb=1.7, y0=13, y1=18.4, c='#fdf3e2', marks=False, win=dict(w=0.9, h=3.4, step=3, y=14, n=1, edge=0.2, shape='pointed')), dict(t='cone', a=-36, b=q, r=1.25, y0=18.4, h=6.4, n=6, c='#f3e4c4'), dict(t='model', m='goddess', a=-36, b=q, y0=24.6, k=0.8, turn=180, c='#f6ecd6')]
+bas += [dict(t='box', a=-39.1, b=e * 15.2, la=0.3, lb=21, y0=13, y1=14.1, c='#fdf3e2', marks=False) for e in (-1, 1)]
+bas += [dict(t='box', a=-38, la=2.6, lb=8.4, y0=14.2, y1=14.8, c='#fdf3e2', marks=False)]
+bas += [dict(t='model', m='horse', a=-38.2, b=q, y0=14.8, k=1.05, turn=180, c='#c99b45') for q in (-3.1, -1.1, 1.1, 3.1)]
 for a, b, r, y in ((6, 0, 6.8, 25), (-17, 0, 6.6, 24.4), (27, 0, 6, 23.6), (6, -21, 5.8, 23.6), (6, 21, 5.8, 23.6)):
     bas += dm(a, b, r, y)
 C.mark("Saint Mark's Basilica", (bx, by), BB, bas, 43, c=STONE, on='low')

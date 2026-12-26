@@ -625,6 +625,14 @@ def church(L, W, h, c, rc, tower=None, aisle=0.0, apse=True, front=1, win=None, 
     return parts
 
 
+def column(a, b, r, y0, y1, c, head=None, n=12, **kw):
+    """One tall column by itself: a square plinth, its base, the shaft, a Corinthian head."""
+    k = r * 2.1
+    return [dict(t='box', a=a, b=b, la=round(r * 3, 2), lb=round(r * 3, 2), y0=y0, y1=round(y0 + r * 0.5, 2), c=c, marks=False),
+            dict(t='turned', a=a, b=b, n=n, c=c, p=[[round(r * 1.35, 2), round(y0 + r * 0.5, 2)], [round(r * 1.35, 2), round(y0 + r * 0.8, 2), 1], [r, round(y0 + r * 1.05, 2)], [round(r * 0.87, 2), round(y1 - k, 2)]], **kw),
+            dict(t='capital', a=a, b=b, r=round(r * 0.87, 2), y0=round(y1 - k, 2), y1=y1, n=n, c=head or c)]
+
+
 def temple(L, W, h, c, rc, base=2.0, n=(6, 11), r=0.7):
     """A columned temple on steps, its front at +a."""
     a, b = L / 2 - r * 1.5, W / 2 - r * 1.5

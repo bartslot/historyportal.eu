@@ -6,8 +6,8 @@ triangles each and written as whole centimetres to resources/js/timemap/city/sta
     python3 scripts/city/statues/build_statues.py <folder with the repository>   (needs numpy)
 
 The folder holds a shallow clone of
-  github.com/tilakpatell/tilakverse-assets  quaternius/farm-animals (Horse.obj) and quaternius/universal-animation-library (UAL1.glb): CC0 1.0, by Quaternius
-Frame: x the way it looks, y up from its foot, z to its right. Our own: the emperor's seat (the library has no rider: a sitting figure whose
+  github.com/tilakpatell/tilakverse-assets  quaternius/farm-animals (Horse.obj, Cow.obj) and quaternius/universal-animation-library (UAL1.glb): CC0 1.0, by Quaternius
+Frame: x the way it looks, y up from its foot, z to its right. Our own: the crowns, globes and plumes, the emperor's seat (the library has no rider: a sitting figure whose
 thighs are opened), the skirts of the tunics, the wings and the car of the chariot.
 """
 import heapq
@@ -82,6 +82,7 @@ class Figure:
                     world[i][:3, :3] = r @ world[i][:3, :3]
             return world[i]
 
+        self.at = {n.get('name'): wm(i)[:3, 3] for i, n in enumerate(j['nodes'])}   # where the bones came to lie
         node = next(n for n in j['nodes'] if 'mesh' in n and 'skin' in n)
         skin = j['skins'][node['skin']]
         inv = accessor(j, b, skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
@@ -226,6 +227,33 @@ def wings():
     return join(*out)
 
 
+def spikes(at, r, long, n, spread, x=0.0, wide=0.05):
+    """Rays or plumes from a head: n narrow leaves in a fan over it, `spread` degrees to either side of straight up, both sides."""
+    V, F = [], []
+    for i in range(n):
+        t = math.radians(-spread + 2 * spread * i / (n - 1))
+        u, w = np.array([x, math.cos(t), math.sin(t)]), np.array([0, -math.sin(t), math.cos(t)])
+        k = len(V)
+        V += [at + u * r - w * wide, at + u * r + w * wide, at + u * (r + long * 0.7) + w * wide * 1.3, at + u * (r + long), at + u * (r + long * 0.7) - w * wide * 1.3]
+        F += [(k, k + 1, k + 2), (k, k + 2, k + 4), (k + 4, k + 2, k + 3)]
+    return np.array(V), np.array(F + [(a, c, b) for a, b, c in F])
+
+
+def ball(at, r, n=8, cross=0.0):
+    """A globe in a hand, with a cross on it for a Christian emperor."""
+    m = max(3, n // 2)
+    V = [at + r * np.array([math.sin(math.pi * i / m) * math.cos(2 * math.pi * k / n), math.cos(math.pi * i / m), math.sin(math.pi * i / m) * math.sin(2 * math.pi * k / n)]) for i in range(m + 1) for k in range(n)]
+    F = [f for i in range(m) for k in range(n) for f in ((i * n + k, i * n + (k + 1) % n, (i + 1) * n + k), (i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))]
+    parts = [(np.array(V), np.array(F))]
+    if cross:
+        for u, w in (((0, 1, 0), (0, 0, 1)), ((0, 0, 1), (0, 1, 0))):
+            u, w = np.array(u, float), np.array(w, float)
+            c = at + np.array([0, r + cross * 0.6, 0])
+            q = [c - u * cross * 0.6 - w * 0.03, c - u * cross * 0.6 + w * 0.03, c + u * cross * 0.6 + w * 0.03, c + u * cross * 0.6 - w * 0.03]
+            parts.append((np.array(q), np.array([(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)])))
+    return join(*parts)
+
+
 def car(d=1):
     """The triumphal car: a rounded front as high as the driver's hip, a floor and two wheels with spokes (far: one skin and two rims)."""
     n = 6 if d else 4
@@ -311,6 +339,17 @@ def main(folder):
         print(name, len(out['models'][name]['f']) // 3, len(out['models'][name]['far']['f']) // 3)
 
     add('horse', lambda d: cut(H, np.array(F), 380 if d else 104))
+    C, G = [], []
+    for ln in open(os.path.join(q, 'farm-animals', 'OBJ', 'Cow.obj')):
+        t = ln.split()
+        if t[:1] == ['v']:
+            C.append([float(c) for c in t[1:4]])
+        elif t[:1] == ['f']:
+            ix = [int(c.split('/')[0]) - 1 for c in t[1:]]
+            G += [(ix[0], ix[i], ix[i + 1]) for i in range(1, len(ix) - 1)]
+    C = facing(np.array(C))
+    C = (C - [(C[:, 0].min() + C[:, 0].max()) / 2, C[:, 1].min(), 0]) / np.ptp(C[:, 0])   # one metre long: the bull of the Ishtar Gate's reliefs
+    add('bull', lambda d: cut(C, np.array(G), 150 if d else 60))
     man = lambda clip, at, n, turn=None: (lambda v, f: (facing(v), f))(*cut(*fig.pose(clip, at, turn), n))  # noqa: E731
     add('driver', lambda d: join(man('Idle_Torch_Loop', 0.4, 270 if d else 84), skirt(0.55, 1.08, 0.3, 0.17, 9 if d else 5), cloak(0.35, 1.5, 0.75, 0.42, -0.35, -0.13)))
     open_ = {'thigh_l': rot((0, 0, 1), 38) @ rot((1, 0, 0), 38), 'thigh_r': rot((0, 0, 1), -38) @ rot((1, 0, 0), 38), 'calf_l': rot((1, 0, 0), 24), 'calf_r': rot((1, 0, 0), 24)}
@@ -325,6 +364,29 @@ def main(folder):
     add('rider', rider)
     add('victory', lambda d: join(man('Idle_Torch_Loop', 0.4, 210 if d else 80), skirt(0.02, 1.1, 0.34, 0.16, 9 if d else 5), wings()))
     add('car', lambda d: car(d))
+    # Constantine as the sun god on his column: a crown of rays, a globe in his left hand (Kaldellis 2016; his cloak and stance are our guess)
+    ours = lambda p: np.array([p[2], p[1], -p[0]])  # noqa: E731
+
+    def sun(d):
+        body = man('Idle_Loop', 0.2, 280 if d else 90, {'upperarm_l': rot((1, 0, 0), -14), 'lowerarm_l': rot((1, 0, 0), -74), 'upperarm_r': rot((0, 0, 1), -46) @ rot((1, 0, 0), -30), 'lowerarm_r': rot((1, 0, 0), -34)})
+        head, hand = ours(fig.at['Head']), ours(fig.at['hand_l'])
+        return join(body, skirt(0.62, 1.08, 0.27, 0.17, 9 if d else 5), cloak(0.12, 1.52, 0.95, 0.44, -0.4, -0.13), ball(hand + [0.1, 0.17, 0], 0.14, 8 if d else 5), spikes(head + [0, 0.1, 0], 0.15, 0.42, 7 if d else 5, 78, 0.04, 0.035))
+
+    add('sun', sun)
+    # a goddess in a long robe with a crested helmet: the bronze Athena before the Senate house
+    add('goddess', lambda d: (lambda b: join(b, skirt(0.02, 1.16, 0.32, 0.17, 11 if d else 6), cloak(0.3, 1.5, 0.7, 0.42, -0.34, -0.13), spikes(ours(fig.at['Head']) + [-0.05, 0.1, 0], 0.1, 0.24, 5 if d else 3, 26, -0.25, 0.06)))(
+        man('Idle_Loop', 0.2, 250 if d else 90, {'upperarm_r': rot((1, 0, 0), -60), 'lowerarm_r': rot((1, 0, 0), -20)})))
+
+    def emperor(d):
+        # Justinian (Procopius, Buildings 1.2): a breastplate, a helmet of swaying plumes, the globe with its cross in his left hand, his right hand held out to the east
+        v, f = man('Sitting_Talking_Loop', 0.9, 280 if d else 110, dict(turn, upperarm_l=rot((1, 0, 0), -20), lowerarm_l=rot((1, 0, 0), -30), upperarm_r=rot((1, 0, 0), -58), lowerarm_r=rot((1, 0, 0), -30)))
+        low = np.array([0, v[:, 1].max() - 0.86, 0])
+        head, hand = ours(fig.at['Head']) - low, ours(fig.at['hand_l']) - low
+        return join((v - low, f), skirt(-0.18, 0.2, 0.36, 0.17, 9 if d else 5, 0.05, 1.1), cloak(-0.1, 0.62, 0.8, 0.42, -0.55, -0.14), ball(hand + [0.08, 0.16, 0], 0.13, 8 if d else 5, 0.2), spikes(head + [0, 0.08, 0], 0.12, 0.34, 7 if d else 5, 42, -0.1, 0.045))
+
+    add('emperor', emperor)
+    # a king of the barbarians on his knee, holding out his tribute
+    add('king', lambda d: man('Fixing_Kneeling', 0.6, 230 if d else 80))
     out['credits'] = 'Bronzes: horse and figures by Quaternius (CC0 1.0)'
     json.dump(out, open(OUT, 'w'), separators=(',', ':'))
     print(os.path.getsize(OUT))

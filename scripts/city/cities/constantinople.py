@@ -41,13 +41,42 @@ he = basilica(58, 32, 19, 0, STONE, LEAD, win=dict(w=2, h=4, step=6, y=[5, 12]),
 he += [dict(t='box', a=8, la=22, lb=22, y0=19, y1=26, c=STONE), dict(t='cyl', a=8, r=9.5, n=16, y0=26, y1=30, c=PALE, win=dict(w=1.4, h=2.8, step=9, y=26.6)), dict(t='dome', a=8, r=9.4, y0=30, h=6, n=16, m=5, ribs=8, c=LEAD, finial=2)]
 C.mark('Hagia Eirene', C.m(28.98105, 41.00975), 131, he, 38, c=STONE, on='low')
 
+# ---- the two great columns: a shaft with garlands at its joints, on a base of rolls, under a Corinthian head
+PORPHYRY, WREATH, BRONZE, BRASS = '#b0696c', '#c98f86', '#a9853f', '#d2a85a'
+
+
+def steps(k, wide, rise, tread):
+    return [dict(t='box', la=round(wide - 2 * tread * i, 2), lb=round(wide - 2 * tread * i, 2), y0=round(rise * i, 2), y1=round(rise * (i + 1), 2), noCorner=True) for i in range(k)]
+
+
+def pedestal(w, y0, y1):
+    """A square pedestal: a plinth, the die, a cornice that steps out twice."""
+    return [dict(t='box', la=w + 0.9, lb=w + 0.9, y0=y0, y1=y0 + 0.7, marks=False), dict(t='box', la=w + 0.45, lb=w + 0.45, y0=y0 + 0.7, y1=y0 + 1.0, marks=False), dict(t='box', la=w, lb=w, y0=y0 + 1.0, y1=y1 - 0.8, c=PALE, marks=False),
+            dict(t='box', la=w + 0.6, lb=w + 0.6, y0=y1 - 0.8, y1=y1 - 0.4, marks=False), dict(t='box', la=w + 1.2, lb=w + 1.2, y0=y1 - 0.4, y1=y1, marks=False)]
+
+
+def shaft(r, r1, y0, y1, drums, c, cw, base=PALE, head=PALE, cap=3.2):
+    """An Attic base, the shaft in its drums with a garland over every joint, and the head: from y0 to y1 (the head's top)."""
+    b, t = y0 + r * 0.95, y1 - cap
+    roll = [[1.42, 0, 1], [1.5, 0.12], [1.5, 0.3], [1.42, 0.42, 1], [1.2, 0.5], [1.16, 0.62], [1.24, 0.7, 1], [1.3, 0.78], [1.3, 0.88], [1.22, 0.95, 1], [1.08, 1.0]]
+    at = lambda y: r + (r1 - r) * (y - b) / (t - b)  # noqa: E731
+    ys = [b + (t - b) * k / drums for k in range(drums + 1)]
+    return [dict(t='box', la=round(r * 3.1, 2), lb=round(r * 3.1, 2), y0=y0 - 0.02, y1=y0 + 0.35, c=base, marks=False)] + [
+        dict(t='turned', c=base, p=[[round(q[0] * r, 2), round(y0 + 0.35 + q[1] * (r * 0.95 - 0.35), 2)] + q[2:] for q in roll]),
+        dict(t='turned', c=c, p=[[round(at(y), 2), round(y, 2)] for y in ys])] + [
+        dict(t='wreath', r=round(at(y), 2), y=round(y, 2), h=0.8, c=cw) for y in ys[1:-1]] + [dict(t='capital', r=r1, y0=t, y1=y1, c=head)]
+
+
 # ---- the Augustaion, Justinian's column with the rider, the Milion
-col = [dict(t='box', la=16 - 1.7 * k, lb=16 - 1.7 * k, y0=0.6 * k, y1=0.6 * k + 0.6) for k in range(5)]   # seven steps in the sources, five drawn
-col += [dict(t='box', la=7, lb=7, y0=3, y1=8.5), dict(t='box', la=7.8, lb=7.8, y0=8.5, y1=9.2), dict(t='cyl', r=2.9, n=10, y0=9.2, y1=10), dict(t='cyl', r=2.3, r1=2.0, n=10, y0=10, y1=33), dict(t='box', la=6, lb=6, y0=33, y1=35.5)]
+# Procopius (Buildings 1.2): seven steps, a shaft of stone cased in brass panels and garlands, the emperor in bronze looking east; three kings kneel before him
+col = steps(7, 15.4, 0.42, 0.62) + pedestal(5.2, 2.94, 9.2) + shaft(2.05, 1.8, 9.2, 34.6, 6, BRASS, '#b98d3f', cap=3.4)
+col += [dict(t='box', la=6.6, lb=3.4, y0=34.6, y1=35.5, marks=False)]
 jx, jy = C.m(28.97868, 41.00798)
 # the emperor on his horse, in bronze: the free models Rome's statues use (statues/build_statues.py)
-col += [dict(t='model', m='horse', a=0, b=0, y0=35.5, k=2.8, turn=0, c='#94713c'), dict(t='model', m='rider', a=-0.34, b=0, y0=39.62, k=2.8, turn=0, c='#94713c')]
-C.mark("Justinian's column", (jx, jy), 105, col, 42, c=PALE, on='low')
+col += [dict(t='model', m='horse', a=0, b=0, y0=35.5, k=2.8, turn=0, c=BRONZE), dict(t='model', m='emperor', a=-0.34, b=0, y0=39.62, k=2.8, turn=0, c=BRONZE)]
+for q in (-5.2, 0, 5.2):   # the kings on their own low pedestals (Buondelmonti and the Russian pilgrims saw them), their size a guess
+    col += [dict(t='box', a=11.6, b=q, la=2.2, lb=2.2, y0=0, y1=2.4, c=PALE, marks=False), dict(t='box', a=11.6, b=q, la=2.6, lb=2.6, y0=2.4, y1=2.7, c=PALE, marks=False), dict(t='model', m='king', a=11.6, b=q, y0=2.7, k=1.7, turn=180, c=BRONZE)]
+C.mark("Justinian's column", (jx, jy), 105, col, 43, c=PALE, on='low', outline=rect(jx, jy, 28, 16, 105), cast=[[7, 0, 2.9], [3, 2.9, 9.2], [2, 9.2, 31], [2.6, 31, 35.5], [2, 35.5, 42]])
 MX, MY = C.m(28.97797, 41.00808)
 mil = [dict(t='arch', a0=-8.3, b0=q * 7.1, a1=8.3, b1=q * 7.1, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for q in (-1, 1)]
 mil += [dict(t='arch', a0=s * 7.1, b0=-5.9, a1=s * 7.1, b1=5.9, y1=12.5, w=8, hs=5.6, d=2.4, c=STONE) for s in (-1, 1)]
@@ -108,13 +137,51 @@ while d - seg > 6:
         C.mark(f'Mese portico {k + 1}', (p.x + n[0] * s * 11.2, p.y + n[1] * s * 11.2), BR, portico(seg, s, PALE, TILE, 5.4, 5.4, r=0.48, shops='#f0d9b8'), 8.5, c=PALE, on='low')
         k += 1
     d -= seg + gap
-forum = circle(FX, FY, 66)
+forum = circle(FX, FY, 76)   # its paving runs on under the porticoes and the arches
 C.square(forum, 'Forum of Constantine')
-C.mark('Column of Constantine', (FX, FY), 0, [dict(t='box', la=9, lb=9, y0=0, y1=2.4), dict(t='box', la=6, lb=6, y0=0, y1=7, c=PALE), dict(t='cyl', r=1.9, r1=1.7, n=10, y0=7, y1=33, c='#d99b86'), dict(t='box', la=4.4, lb=4.4, y0=33, y1=35, c=PALE), dict(t='cyl', r=0.9, n=6, y0=35, y1=40, c='#c9a36b')], 40, c=PALE, on='low')
-for h, (a0, a1) in enumerate(((8, 82), (98, 172), (188, 262), (278, 352))):
-    pts = [(FX + 70 * math.sin(math.radians(a0 + (a1 - a0) * i / 7)), FY + 70 * math.cos(math.radians(a0 + (a1 - a0) * i / 7))) for i in range(8)]
-    parts = [dict(t='arcade', a0=round(p[1] - FY, 2), b0=round(p[0] - FX, 2), a1=round(q[1] - FY, 2), b1=round(q[0] - FX, 2), y0=0, y1=9, bays=3, d=4, oh=6.4) for p, q in zip(pts, pts[1:])]
-    C.mark(f'Forum portico {h + 1}', (FX, FY), 0, parts, 9, c=PALE, on='low', outline=LineString(pts).buffer(2.6, cap_style=2))
+# The column (Mango; thebyzantinelegacy.com/constantine-column): five steps 11.25 m wide, a marble pedestal with Victories (as M. Lorck drew it in 1561), seven drums of
+# porphyry 2.9 m thick with garlands over their joints, some 37 m to the top of its head; on it the emperor as the sun god in bronze, a crown of rays, a globe in
+# his left hand, looking east. His spear fell in the earthquake of 557, so he has none. The arches round the pedestal are of the 12th century: left out.
+cc = steps(5, 11.25, 0.4, 0.62) + pedestal(4.7, 2.0, 9.4) + shaft(1.45, 1.32, 9.4, 36.4, 7, PORPHYRY, WREATH) + [dict(t='turned', c=PALE, p=[[1.35, 36.4], [1.35, 37.1, 1], [1.2, 37.3]])]
+cc += [dict(t='model', m='sun', y0=37.3, k=3.5, c='#dcab4c')]
+ring = lambda r, t: (FX + r * math.sin(math.radians(t)), FY + r * math.cos(math.radians(t)))  # noqa: E731
+for q in range(4):   # two Victories on each face, carved in the marble
+    for e in (-1, 1):
+        t = math.radians(q * 90)
+        cc.append(dict(t='model', m='victory', a=round(2.36 * math.cos(t) - e * 1.05 * math.sin(t), 2), b=round(2.36 * math.sin(t) + e * 1.05 * math.cos(t), 2), y0=3.5, k=2.05, turn=q * 90, deep=0.32, c='#f3e3c8'))
+C.mark('Column of Constantine', (FX, FY), 90, cc, 44, c=PALE, on='low', cast=[[5, 0, 2], [2.8, 2, 9.4], [1.45, 9.4, 33.5], [2, 33.5, 37.3], [0.9, 37.3, 43]])
+# old statues of bronze and marble stood all round it (Kaldellis): which, and where, is our guess
+for k, t in enumerate((24, 38, 52, 66, 114, 130, 146, 162, 198, 214, 230, 246, 294, 308, 322, 336)):
+    (sx, sy), m, bz = ring(62.5, t), ('sun', 'goddess', 'driver')[(k * 7) % 3], k % 5 not in (1, 3)
+    C.mark(f'Statue on the forum {k + 1}', (sx, sy), (t + 180) % 360, [dict(t='box', la=1.9, lb=1.9, y0=0, y1=0.4, c=PALE, marks=False), dict(t='box', la=1.35, lb=1.35, y0=0.4, y1=2.0, c=PALE, marks=False), dict(t='box', la=1.7, lb=1.7, y0=2.0, y1=2.3, c=PALE, marks=False),
+           dict(t='model', m=m, y0=2.3, k=1.45, c=BRONZE if bz else '#f1e2c8')], 5, c=PALE, on='low')
+# Round the square a colonnade of two storeys (Zosimos 2.30), white columns before a wall; it opens in two arches of white marble for the Mese (Kaldellis, GRBS 56, 2016)
+# and to the north for the Senate house. How wide the square was is not known: 140 m is a guess.
+ab = lambda p: (round(p[1] - FY, 2), round(p[0] - FX, 2))  # noqa: E731
+for h, (a0, a1, n) in enumerate(((17, 80.5, 6), (99.5, 180, 7), (180, 260.5, 7), (279.5, 343, 6))):
+    parts = []
+    for i in range(n):
+        t0, t1 = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        (p0, q0), (p1, q1), (w0, v0), (w1, v1) = ab(ring(68, t0)), ab(ring(68, t1)), ab(ring(74, t0)), ab(ring(74, t1))
+        parts += [colonnade(p0, q0, p1, q1, 6.8, 5, '#fffaf0', 0.46, 0.0, 0.9), colonnade(p0, q0, p1, q1, 12.4, 5, '#fffaf0', 0.36, 7.7, 0.8),
+                  dict(t='arcade', a0=w0, b0=v0, a1=w1, b1=v1, y0=0, y1=13.2, bays=4, d=0.8, w=1.9, oh=3.4, c='#f3dfc0')]
+        (g0, k0), (g1, k1), (e0, f0), (e1, f1), (s0, z0), (s1, z1) = (ab(ring(r, t)) for r in (67.2, 74.2, 66.9) for t in (t0, t1))
+        parts += [dict(t='poly', pts=[(g0, k0), (g1, k1), (e1, f1), (e0, f0)], y0=6.85, y1=7.7, c=PALE, noCorner=True, marks=False), dict(t='poly', pts=[(g0, k0), (g1, k1), (e1, f1), (e0, f0)], y0=13.2, y1=13.5, c=PALE, noCorner=True, marks=False),
+                  dict(t='pane', pts=[(s0, z0, 13.45), (s1, z1, 13.45), (e1, f1, 15.6), (e0, f0, 15.6)], c=TILE)]
+    C.mark(f'Forum portico {h + 1}', (FX, FY), 0, parts, 15.5, c=PALE, on='low', outline=LineString([ring(71, a0 + (a1 - a0) * i / 14) for i in range(15)]).buffer(3.6, cap_style=2))
+for side, x in (('east', 1), ('west', -1)):
+    g = [dict(t='arch', a0=0, b0=-9.6, a1=0, b1=9.6, y1=13.4, w=7.4, hs=6.6, d=5, c='#fffaf0'), dict(t='box', la=6.2, lb=20.6, y0=13.4, y1=14.3, c=PALE, marks=False), dict(t='box', la=4.8, lb=18.6, y0=14.3, y1=17.4, c='#fffaf0'), dict(t='box', la=5.6, lb=19.4, y0=17.4, y1=18.0, c=PALE, marks=False)]
+    for e in (-1, 1):
+        for q in (-8.4, -5.1, 5.1, 8.4):
+            g += [dict(t='box', a=e * 3.3, b=q, la=1.5, lb=1.5, y0=0, y1=1.7, c=PALE, marks=False), dict(t='turned', a=e * 3.3, b=q, n=10, c='#fffaf0', flutes=9, p=[[0.68, 1.7], [0.68, 1.95, 1], [0.52, 2.1], [0.44, 11.9]]), dict(t='capital', a=e * 3.3, b=q, r=0.44, y0=11.9, y1=13.4, n=8, c=PALE)]
+    C.mark(f'Arch of the forum, {side}', ring(70, 90 * x), 90, g, 18, c=PALE, on='low')
+# the Senate house (burnt in 465, its later form not known): a porch of four porphyry columns to the south, the bronze Athena some 9 m high to the left of it
+SX, SY = ring(88, 0)
+sen = [dict(t='box', a=-3, la=28, lb=27, y0=0.9, y1=14, c=STONE, roof='gable', rise=5.4, rc=TILE, over=0.5, win=dict(w=1.6, h=3.4, step=5.4, y=8.4)), dict(t='box', a=0, la=36, lb=29, y0=0, y1=0.9, c=PALE), dict(t='box', a=14.6, la=8, lb=20, y0=12.0, y1=13.0, c=PALE, roof='gable', rise=3.4, rc=TILE, over=0.4)]
+for q in (-8.4, -2.8, 2.8, 8.4):
+    sen += [dict(t='box', a=17, b=q, la=2, lb=2, y0=0.9, y1=1.3, c=PALE, marks=False), dict(t='turned', a=17, b=q, n=12, c=PORPHYRY, p=[[0.9, 1.3], [0.9, 1.6, 1], [0.72, 1.8], [0.62, 10.6]]), dict(t='capital', a=17, b=q, r=0.62, y0=10.6, y1=12.0, n=10, c=PALE)]
+C.mark('Senate house on the forum', (SX, SY), 180, sen, 22, c=STONE, on='low')
+C.mark('Athena in bronze', (FX - 21, FY + 58), 180, [dict(t='box', la=4.2, lb=4.2, y0=0, y1=0.6, c=PALE, marks=False), dict(t='box', la=3, lb=3, y0=0.6, y1=3, c=PALE, marks=False), dict(t='box', la=3.6, lb=3.6, y0=3, y1=3.4, c=PALE, marks=False), dict(t='model', m='goddess', y0=3.4, k=4.6, c=BRONZE)], 12.5, c=PALE, on='low')
 
 # ---- the sea walls
 land = C.frame.difference(C.sea.buffer(1))
@@ -143,6 +210,7 @@ C.trees = dict(cypress=5, broadleaf=4, plane=1)
 C.ships = [dict(model='dromon', at=C.ll(p), bearing=b) for p, b in (((330, -640), 215), ((560, -330), 30), ((-240, -860), 262), ((640, 420), 340), ((130, 900), 300))]
 p = way.interpolate(88)
 C.view((p.x, p.y), None, bearing=round(BR, 1) % 360, zoom=19.35, pitch=78.5, name='hero')
+C.eye((FX - 46, FY - 30), 7, 58, pitch=80, fov=62, name='constantine')   # in Constantine's forum: the column, the Senate house to the left, the way to Hagia Sophia behind it
 C.view((60, -90), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('constantinople-hagia-sophia', 'Hagia Sophia', HS, 123, [p for p in hs if p['t'] not in ('arcade',) and abs(p.get('b', 0)) < 40], 80, 537, None, c=STONE)
 C.stands = (548, 1204)

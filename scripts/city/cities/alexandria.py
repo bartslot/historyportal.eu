@@ -11,7 +11,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from common import City, basilica, circle, colonnade, court_palace, polys, portico, rect, temple
+from common import City, column, basilica, circle, colonnade, court_palace, polys, portico, rect, temple
 
 C = City('alexandria', 'Alexandria', 100, (29.8960, 31.2010), pad=(0.0345, 0.0245), seed=53)
 C.terrain = dict(smooth_m=110, level=5, keep=0.55)
@@ -44,17 +44,27 @@ C.sea = unary_union([p for p in polys(C.sea) if p.area > 90000]).buffer(0)
 F = C.m(29.88542, 31.21375)
 pw = dict(w=1.6, h=2.8, step=6, y=[14, 26, 38], shape='rect')
 ROCK, LIGHT, DEEP = '#c4a679', '#eecb90', '#e3bb7e'   # stronger than the houses: it stands two kilometres off and has to hold against the sky
-pha = [dict(t='cyl', a=4, b=-6, r=88, r1=76, n=13, y0=0, y1=2.2, c=ROCK), dict(t='cyl', a=34, b=30, r=44, r1=34, n=9, y0=0, y1=4, c=ROCK), dict(t='box', la=104, lb=104, y0=0, y1=7, c=WARM, merlon='square'), dict(t='box', la=31, lb=31, y0=7, y1=61, c=LIGHT, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=DEEP, merlon='square'),
+pha = [dict(t='cyl', a=4, b=-6, r=88, r1=76, n=13, y0=0, y1=2.2, c=ROCK), dict(t='cyl', a=34, b=30, r=44, r1=34, n=9, y0=0, y1=4, c=ROCK), dict(t='box', la=31, lb=31, y0=7, y1=61, c=LIGHT, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=DEEP, merlon='square'),
        dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=LIGHT, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=DEEP),
        dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=LIGHT)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
-pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='cyl', r=0.9, n=6, y0=110, y1=115.4, c='#c9a35c')]
+pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='model', m='driver', y0=110.2, k=3.2, c='#c9a35c')]   # a saviour god with his sceptre (coins; Zeus Soter most likely)
 pha += [dict(t='stairs', a=0, b=0, la=0.1, lb=0.1, y0=0, y1=0.1)][:0]
 # a dark course under each storey's edge, and the corners in the shade: the pen has faded out at this distance
-EDGE = '#8a6646'
-pha += [dict(t='box', la=q, lb=q, y0=y, y1=y + 1.5, c=EDGE) for q, y in ((105, 6), (32.4, 60.6))]
+EDGE = '#9c7c62'
+pha += [dict(t='box', la=q, lb=q, y0=y, y1=y + 1.5, c=EDGE) for q, y in ((32.4, 60.6),)]
 pha += [dict(t='box', a=i * 15.4, b=j * 15.4, la=1.5, lb=1.5, y0=7, y1=60.6, c=EDGE) for i in (-1, 1) for j in (-1, 1)]
 pha += [dict(t='cyl', r=10.1, n=8, y0=89.6, y1=91, c=EDGE)]
-C.mark('The Pharos', F, D - 90, pha, 115, c=PALE, on='high')
+# round its foot a court with halls on all sides (Thiersch; how it looked is not known), white stone; the high door in the front, Tritons blowing their horns at the corners of the
+# first storey, as on the coins; before the door the king and the queen as giants (their pieces lie in the sea before Qaitbay's fort, J.-Y. Empereur)
+foot = [dict(t='box', la=104, lb=104, y0=0, y1=4, c=WARM)]
+for q in (-1, 1):
+    foot += [dict(t='box', a=q * 47, la=10, lb=104, y0=4, y1=10, c=WARM, merlon='square', win=dict(w=1.4, h=2.2, step=6.5, y=5.6, shape='rect')), dict(t='box', b=q * 47, la=84, lb=10, y0=4, y1=10, c=WARM, merlon='square', win=dict(w=1.4, h=2.2, step=6.5, y=5.6, shape='rect'))]
+    foot += [dict(t='box', a=q * 47, b=p, la=13, lb=13, y0=4, y1=14, c=LIGHT, merlon='square') for p in (-47, 47)]
+    foot += [colonnade(q * 40.5, -40, q * 40.5, 40, 8.8, 17, PALE, 0.5, 4, 0.9), colonnade(-40, q * 40.5, 40, q * 40.5, 8.8, 17, PALE, 0.5, 4, 0.9)]
+    foot += [dict(t='box', a=q * 15.8, la=0.8, lb=8, y0=7, y1=19, c=PALE, win=dict(w=4, h=9.6, step=8, y=8, n=1, shape='rect', edge=1)), dict(t='stairs', a=q * 20.5, la=-q * 8, lb=9, y0=4, y1=8, n=8, c=PALE)]
+    foot += [dict(t='box', a=q * 24, b=p * 7.4, la=3.4, lb=3.4, y0=4, y1=6.4, c=PALE, marks=False) for p in (-1, 1)] + [dict(t='model', m=m, a=q * 24, b=p, y0=6.4, k=6.2, turn=0 if q > 0 else 180, c='#e2b39a') for m, p in (('driver', 7.4), ('goddess', -7.4))]
+    foot += [dict(t='model', m='driver', a=q * 14, b=p * 14, y0=63, k=3, turn=(0 if q > 0 else 180) + p * q * 45, c='#b08a4c') for p in (-1, 1)]
+C.mark('The Pharos', F, D - 90, pha + foot, 116, c=PALE, on='high')
 
 # ---- the harbour front: the Caesareum and its obelisks
 cb = D - 90
@@ -93,7 +103,23 @@ C.mark('Theatre of the harbour', at(-190, 270), cb, [dict(t='cyl', a=0, r=44, n=
 px, py = C.m(29.90385, 31.19540)
 C.mark('Hill of Pan', (px, py), 0, [dict(t='cone', r=34, y0=0, h=19, n=14, c='#e3d3a4'), dict(t='cyl', r=6, n=12, y0=16, y1=22, c=PALE), dict(t='cone', r=6.6, y0=22, h=3, n=12, c=TILE)], 25, c='#e3d3a4', on='low')
 sx, sy = C.m(29.89650, 31.18250)
-C.mark('Serapeum', (sx, sy), cb, [dict(t='box', la=164, lb=78, y0=0, y1=8, c=WARM)] + [dict(q, y0=q.get('y0', 0) + 8, y1=q['y1'] + 8) for q in temple(44, 22, 12, PALE, TILE, 2.4, (6, 11), 0.9)] + [colonnade(-78, s * 36, 78, s * 36, 15, 34, PALE, 0.5, 8, 1) for s in (-1, 1)], 30, c=PALE, on='low')
+# The Serapeum in its Roman form (begun after the fire of 181 AD, but its Ptolemaic court stood on the same lines: McKenzie, Gibson and Reyes, JRS 94, 2004): on the town's one hill, a court walled round with
+# porticoes, a stair of a hundred steps from the east, a pool inside it, the temple of Serapis to the north. Number of columns and the gate's form are guesses
+ser = [dict(t='box', la=164, lb=78, y0=0, y1=10, c=WARM, pilasters=dict(step=11, w=2.2, d=0.5)), dict(t='stairs', a=-30, b=51, la=24, lb=24, turn=0, y0=0, y1=0.1, n=1, c=PALE)][:1]
+for q in (-1, 1):
+    ser += [colonnade(-78, q * 32.4, 78, q * 32.4, 16.6, 36, PALE, 0.48, 10, 0.9), dict(t='box', b=q * 38.4, la=164, lb=1.2, y0=10, y1=18.4, c=STONE), dict(t='box', b=q * 35.3, la=164, lb=6.6, turn=0 if q > 0 else 180, y0=17.5, y1=17.8, c=PALE, roof='lean', rise=1.9, rc=TILE, over=0.3),
+            colonnade(q * 75.4, -32, q * 75.4, 32, 16.6, 15, PALE, 0.48, 10, 0.9), dict(t='box', a=q * 81.4, la=1.2, lb=78, y0=10, y1=18.4, c=STONE), dict(t='box', a=q * 78.4, la=65, lb=6.4, turn=-90 if q > 0 else 90, y0=17.5, y1=17.8, c=PALE, roof='lean', rise=1.9, rc=TILE, over=0.3)]
+ser += [dict(dict(q, a=q.get('a', 0) + 38) if q['t'] != 'cols' else dict(q, a0=q['a0'] * -1 + 38, a1=q['a1'] * -1 + 38), y0=q.get('y0', 0) + 10, y1=q['y1'] + 10) for q in temple(50, 30, 14, '#fffaf0', TILE, 3, (6, 10), 1.0)]
+ser += [dict(t='stairs', a=8, la=8, lb=20, y0=10, y1=13, n=8, c=PALE)]
+# the gate at the head of the stair: four columns under a gable, on a tongue of the platform
+ser += [dict(t='box', a=-34, b=43, la=26, lb=10, y0=0, y1=10, c=WARM), dict(t='box', a=-34, b=38.6, la=16, lb=1.6, y0=10, y1=20, c='#fffaf0', win=dict(w=5, h=7.6, step=16, y=10.1, n=1, shape='rect')), dict(t='box', a=-34, b=42.4, la=9.4, lb=19, turn=90, y0=20, y1=21.6, c='#fffaf0', roof='gable', rise=4, rc=TILE, over=0.4)]
+for q in (-8.2, -2.9, 2.9, 8.2):
+    ser += column(-34 + q, 46.2, 0.72, 10, 20, '#fffaf0')
+ser += [dict(t='box', a=-34, b=48 + k * 1.05, la=22, lb=1.05, y0=0, y1=round(10 - (k + 1) * 0.48, 2), c=PALE, noCorner=True, marks=False) for k in range(20)]
+ser += [dict(t='flat', a=-34, b=0, la=18, lb=12, y=10.06, c='#8fc0c8'), dict(t='box', a=-34, b=20, la=3, lb=3, y0=10, y1=12.4, c=PALE, marks=False), dict(t='model', m='bull', a=-34, b=20, y0=12.4, k=3.4, turn=90, c='#8d6d58')]   # the Apis bull (one of black stone was found here)
+for q in (-1, 1):
+    ser += [dict(t='box', a=1, b=q * 14, la=3, lb=3, y0=10, y1=11.6, c=PALE, marks=False), dict(t='cyl', a=1, b=q * 14, r=1.35, r1=0.9, n=4, turn=45, y0=11.6, y1=24, c='#e0a78c'), dict(t='cone', a=1, b=q * 14, r=0.9, y0=24, h=1.7, n=4, c='#e0a78c')]
+C.mark('Serapeum', (sx, sy), cb, ser, 34, c=PALE, on='low')
 C.grid(town, D, 74, 92, w=6.5, off=at(CAN, 0), jitter=0)
 C.quarters(town, 3400, w=3.6, tilt=1.5, dead_ends=0)
 C.add(town, kind='extent')

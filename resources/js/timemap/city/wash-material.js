@@ -527,7 +527,7 @@ ${roofField(MAT)}
     // the pen down a drum's silhouette, where it turns from the eye (as the crowns' outline), a line of about two pixels
     float facingT = abs(dot(fn, normalize(uEye - vWorld)));
     float fwT = max(fwidth(facingT), 1e-3);
-    float penT = 1.0 - smoothstep(2.0 * fwT, 3.6 * fwT, facingT);   // some three pixels
+    float penT = (1.0 - smoothstep(2.0 * fwT, 3.6 * fwT, facingT)) * (1.0 - 0.75 * smoothstep(0.1, 0.26, fwT));   // some three pixels, lighter down a column that is only a few wide: it went black
     col = mix(col, vec3(0.13, 0.10, 0.07), 0.9 * penT * (1.0 - smoothstep(400.0, 900.0, dist)));
   }
 

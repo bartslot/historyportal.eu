@@ -789,12 +789,17 @@ def infill_yards(yard_parts, lots, trees, rng, houses, min_area=220.0, share=0.2
     return len(added)
 
 
-def make_shadows(lots, trees, landmarks, street, houses, open_under=(), water=None):
+def make_shadows(lots, trees, landmarks, street, houses, open_under=(), water=None, casts=None):
     """Ground shadows of lots, landmarks [(polygon, height_m)] and trees, footprints cut out (not those of `open_under`:
-    a bridge on piles, whose shadow lies on the water under it)."""
+    a bridge on piles, whose shadow lies on the water under it). casts {landmark: (x, y, [[r, y0, y1]..])}: a column's shadow, stage by
+    stage (r half its width there): swept from its steps' outline it was a plate as wide as the steps and as long as the column."""
     parts = [sweep(Polygon(l['ring']), l['h']) for l in lots]
     for i, (poly, h) in enumerate(landmarks):
-        s = sweep(poly, h)
+        if casts and i in casts:
+            x, y, stages = casts[i]
+            s = unary_union([affinity.translate(sweep(Point(x, y).buffer(r, 6), y1 - y0), SHADOW_DIR[0] * y0 * SHADOW_K, SHADOW_DIR[1] * y0 * SHADOW_K) for r, y0, y1 in stages])
+        else:
+            s = sweep(poly, h)
         parts.append(s.intersection(water) if i in open_under and water is not None else s)   # and none on the shore at its foot, where it lies on the ground
     for t in trees:
         o = t['height_m'] * SHADOW_K
