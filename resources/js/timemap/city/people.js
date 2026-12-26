@@ -18,7 +18,7 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 /** Animals, carts and stalls have no flat figure: they keep their light body this far, and shrink out of sight at the end of it. */
 export const BEAST_M = 280;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. Of the light bodies `beasts` are kept for the animals, carts and stalls. */
-export const MOST = { near: 13, light: 92, beasts: 36, flat: 600 };
+export const MOST = { near: 13, light: 90, beasts: 36, flat: 600 };
 /** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
 export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
@@ -431,6 +431,9 @@ void main() {
   if (sack < 0.0 && ahead > 0.2 && (on || head <= 0.0)) sack = 1.0;   // from the front one sees it only past the shoulder
   float px = 1.8 / max(vWicker.w, 1.0);                                  // a pixel, in metres
   float d = min(min(head, min(min(gown, cape), min(legs, min(arms, hands)))), min(sack, min(basket, bundle)));
+  // who sits, sits on a block of wood
+  bool block = d > 0.0 && hips.y < 0.7;
+  if (block) d = max(abs(q.x - hips.x) - 0.18, max(-q.y, q.y - hips.y + 0.1));
   if (d > 0.0) discard;
   // round the body: how far from its front this spot is. The mantle hangs down the back and over the shoulders, the face is before the hair
   float round_ = asin(clamp(o.x / max(t > 0.0 ? wide : 0.2, 0.05), -1.0, 1.0)) - vQ.z, from = cos(round_);
@@ -447,6 +450,7 @@ void main() {
   float face = cos(asin(clamp((q.x - vHead.x) / 0.115, -1.0, 1.0)) - vQ.z);
   vec3 col = basket <= 0.0 ? vWicker.rgb : bundle <= 0.0 || sack <= 0.0 ? vOver.rgb : hands <= 0.0 ? vSkin.rgb : draped ? vTop.rgb : arms <= 0.0 ? cloth
     : head <= 0.0 ? (q.y < vHead.y + 0.045 && face > 0.3 ? vSkin.rgb : vTop.rgb) : on ? (over ? vOver.rgb : cloth) : cape <= 0.0 ? vOver.rgb : q.y < 0.1 ? vWicker.rgb : vLegs.rgb;
+  if (block) col = vWicker.rgb * 0.7;
   // the arm before the body, by its own line, where it is large enough to see
   if (arms <= 0.0 && on) col = mix(col, col * 0.62, smoothstep(-0.9 * px, -0.2 * px, arms) * smoothstep(24.0, 44.0, vWicker.w));
   col = mix(col, col * vec3(0.66, 0.6, 0.62), 0.8 * step(0.05, (q.x - mix(hips.x, vHead.x, clamp(t, 0.0, 1.0))) * vOver.w));
@@ -497,7 +501,7 @@ const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.im
 export const KINDS = ['stall', 'cart', 'horse', 'mule', 'camel'];
 
 /** What somebody may do instead of what walks.py has them do (LISTEN, TELL, HAGGLE, CALL, WAIT), by build_people.py STANDS. */
-const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]], ALONE = [4, 0, 6];
+const INSTEAD = [[0, 0, 4, 9, 6], [1, 1, 8, 7], [2, 2, 8, 1], [3, 7, 8, 6], [4, 4, 9, 0, 6]], ALONE = [4, 0, 6], SEATED = 10;
 
 /** Everyone in a town, and the animals, carts and stalls among them: who they are and which way they go. Local metres; no graphics. `looks`: the people's, then beastLooks. */
 export function peopleOf(...given) {
@@ -571,6 +575,7 @@ export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () 
   people.forEach((p, i) => {
     // who goes looks aside a little, two who go together at each other: with the shoulders square to the road they were tin soldiers
     if (p.round) { p.turn = 8 + (p.aside > 0 || (!p.aside && i % 2) ? -1 : 1) * (2 + Math.floor(((i * 0.7548776662) % 1) * 4)); return; }
+    if (p.clip >= walkClips + SEATED) { p.turn = 8; return; }      // who sits or leans does what walks.py says, with a straight back
     p.turn = Math.floor(((i * 0.7548776662) % 1) * 16);
     // who stands alone looks up and about, but for a seller who calls: telling nobody, bent over busy hands or over nothing at all there was nobody to see
     const alone = !company.some((o) => o !== p && Math.abs(o.x - p.x) < 2 && Math.abs(o.z - p.z) < 2);
@@ -611,7 +616,7 @@ export function whereIs(p, t, out) {
 
 /**
  * Who is drawn for this eye, the nearest first: those ahead of it, and of those further off only a share (shareAt). Who is
- * left out is each one's own (p.rare), so nobody comes and goes while the view stands still; as one nears they grow into sight.
+ * left out is each one's own (p.rare), so nobody comes and goes while the view stands still. Animals grow into sight as one nears.
  * @param {number[]|null} seen the picture's matrix, local metres to the screen: who stands outside the picture is left out. Without it
  *   the full bodies went to the crowd just under its lower edge, and the first people one saw were flat figures
  * @returns {Array<{p: Object, d: number, grown: number}>}
@@ -629,7 +634,7 @@ export function inView(people, eye, up, forward, now, seen = null) {
     }
     if (p.beast) { out.push({ p, d, grown: Math.min(1, (BEAST_M - d) / 20) }); continue; }
     const share = shareAt(d, up);
-    if (p.rare < share) out.push({ p, d, grown: share < 1 ? Math.min(1, (share - p.rare) / (0.1 * share)) : 1 });
+    if (p.rare < share) out.push({ p, d, grown: 1 });      // at once and whole: grown into sight, whoever stood at the edge of it was knee-high for as long as the view stood still
   }
   return out.sort((a, b) => a.d - b.d);
 }
