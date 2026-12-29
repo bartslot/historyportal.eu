@@ -79,9 +79,9 @@ const YARD_ROOM = 3.4, SLIM_LEAST = 0.6;
  *  33 degrees, so a view up to 80 degrees wide never sees one missing. */
 const TREE_CONE = 0.26;
 /** ... and so are trees further than this from the eye: a few pixels each, hundreds of them. */
-export const TREE_FAR = 510;
+export const TREE_FAR = 650;
 /** ... and past this many metres only one tree in three (but every tree set by hand). */
-export const TREE_THIN = 260;
+export const TREE_THIN = 400;
 /** In a view from high up: past this many metres from the eye one tree in two that is not set by hand stands, a little bigger, and no
  *  shrub of a court is drawn; counted again once the eye has moved HIGH_STEP. */
 export const HIGH_THIN = 620;
@@ -1084,10 +1084,13 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const back = new Map(), e = uniforms.uEye.value;
     treeView = { eye: view ? [...view.eye] : null, forward: view ? [...view.forward] : null, behind: view?.behind ?? 0, reach: view?.reach ?? 1, y: e.y };
     going = going.filter((g) => g.s.at(now) > 0);
+    let later = 0;
     for (const g of going) back.set(`${g.i} ${g.of.key}`, g);
     for (let i = 0; i < placed.length; i++) {
       const was = standing[i], of = treeFor(i, view, was?.of ?? null);
       if (was && of && of.key === was.of.key) { was.of = of; continue; }
+      // still coming in: its next drawing waits until this one is whole, or the wall behind it showed through the two of them
+      if (was && of && !atOnce && was.s.at(now) < 1) { later = Math.max(later, was.s.t + FADE_S); continue; }
       // not all in the same moment where many change together: each within a third of a second of its own
       const wait = 0.35 * ((i * 0.6180) % 1), quick = atOnce || of === false || was === false;
       if (was) { was.s.turn(false, time, wait, quick); if (was.s.at(now) > 0) { const g = { i, of: was.of, s: was.s }; going.push(g); } }
@@ -1101,7 +1104,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const put = (i, of, s) => { const l = lists[of.key], rec = []; putTree(rec, i, of); l.recs.push(rec); l.codes.push(s.code); };
     standing.forEach((w, i) => { if (w) put(i, w.of, w.s); });
     for (const g of going) put(g.i, g.of, g.s);
-    treesEnd = going.length ? Math.max(...going.map((g) => g.s.t)) + FADE_S : 0;
+    treesEnd = Math.max(later, going.length ? Math.max(...going.map((g) => g.s.t)) + FADE_S : 0);
+    if (later) time.until = Math.max(time.until, later);
     for (const key of Object.keys(lists)) treePools[key].fill(lists[key].recs, lists[key].codes);
   };
   /** The trees (and the bushes of the courts further off) asked again, where the eye has moved or turned enough, or the last of the going have gone. */

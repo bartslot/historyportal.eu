@@ -1014,7 +1014,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
         const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(centreM * Math.cos(pitch), pitch, tanHalf, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8, fade: FADE_S,
-          reach: 1 + 1.2 * (1 - smoothstep(NEAR_RING_ZOOM, NEAR_RING_ZOOM + 1, zoom)) };   // just inside the ring's zoom the trees stand as far out as they did from above, and thin a few at a time further down
+          reach: 1 + 0.55 * (1 - smoothstep(NEAR_RING_ZOOM, NEAR_RING_ZOOM + 1, zoom)) };   // just inside the ring's zoom the trees stand as far out as they did from above, and thin a few at a time further down
         // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
         // back from it by a length that halves with each zoom step)
         if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {
