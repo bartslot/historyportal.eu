@@ -358,7 +358,10 @@ void main() {
   vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
   int worn = int(w8.x) + 256 * int(w8.y);
   vec3 to = uEye - iAt.xyz; float far = length(to);
-  vec2 here = normalize(to.xz + vec2(1e-5)), side = vec2(here.y, -here.x);
+  // which way they turn to the eye. Under the eye that has no meaning, and they swung round as the view tilted: so from above they all turn to the foot of
+  // the picture, by so much that nobody in it (a third of the eye's height behind it at the most) comes to stand where it flips
+  mat4 seen = projectionMatrix * modelViewMatrix;
+  vec2 here = normalize(to.xz - normalize(vec2(seen[0][1], seen[2][1]) + vec2(1e-9)) * 0.7 * max(to.y, 0.0) + vec2(1e-5)), side = vec2(here.y, -here.x);
   float c = cos(iAt.w), s = sin(iAt.w), broad = 1.0 + iLook.z - float(look);
   vec2 across = vec2(c, -s), ahead = vec2(s, c);
   // their own left and ahead, on the picture and towards the eye
