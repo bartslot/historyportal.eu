@@ -18,6 +18,7 @@ import statues from './statues.json';
 //   dome     a b r y0 h [n] [turn] [shape: round|pointed|bulb] [ribs] [ribc ribw: stone ribs] [half: turn] [rc]   half: a half dome, open side towards turn
 //            [tile: glazed] [courses: a vault of brick laid in rings]
 //   cone     a b r y0 h [n]
+//   ramp     a b la lb [turn] y0 y1    a slope of planks, from y0 at -la/2 to y1 at +la/2
 //   plate    a b y [turn] pts [[s,y]..] [d] [pen] [face]   (face: 1 or -1, one side only: painted on a wall) a flat shape standing upright, cut to an outline: a gable's crest, a relief on a wall; s runs along `turn`
 //   pane     pts [[a,b,y]..]                          one slope of a tiled roof, pts[0] and pts[1] its eave (a curved roof is a row of them)
 //   turned   a b p: [[r, y, pen?]..] [n]     a smooth round body from its outline, foot first: a polished shaft, a base's rolls (pen 1: a line round it there) [flutes: strokes down it]
@@ -223,6 +224,13 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, o);
       roofOver(o, o.y1, o.c);
     },
+    ramp(o) {   // a slip of planks: along a from y0 to y1
+      const t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t), h = o.la / 2, w = o.lb / 2, d = o.d ?? 0.35;
+      const Q = (s, v, y) => P(o.a + s * ct - v * st, o.b + s * st + v * ct, y), c0 = P2(o.a, o.b);
+      const top = [Q(-h, -w, o.y0), Q(h, -w, o.y1), Q(h, w, o.y1), Q(-h, w, o.y0)];
+      S.quad(...top, UP, o.c, 0, stuff(o.c)); S.loop(top, 'fine');
+      for (const [i, j] of [[0, 1], [2, 3], [1, 2]]) { const p = top[i], q = top[j], lo = (r) => [r[0], r[1] - d, r[2]], f = wallFrame([p[0], p[2]], [q[0], q[2]], c0); S.quad(lo(p), lo(q), q, p, f.out, dim(o.c, 0.9), 0.3, stuff(o.c)); }
+    },
     poly(o) { block(o.pts, o.y0, o.y1, o.c, o); },
     cyl(o) {
       const n = o.n ?? 12, r1 = o.r1 ?? o.r, turn = ((o.turn ?? (180 / n)) * Math.PI) / 180;
@@ -245,7 +253,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         if (o.win && (o.every ? i % o.every === 0 : true)) windows(w, o.win, o.y1);
         if (o.merlon) merlons(wallFrame(P2(...hi[i]), P2(...hi[j]), c0), groundY + o.y1, o.merlon === true ? 'square' : o.merlon, dim(o.c, 1.02), 0.4);
       }
-      S.fan(hi.map((p) => P(p[0], p[1], o.y1)), UP, dim(o.c, 1.03), 0, MAT.stone);
+      S.fan(hi.map((p) => P(p[0], p[1], o.y1)), UP, dim(o.c, o.merlon && o.r > 4 ? 0.86 : 1.03), 0, MAT.stone);   // the floor behind the teeth lies in their shade: lighter than they are, it read as white stripes
     },
     dome(o) {
       const n = o.n ?? 16, m = o.m ?? 5, pr = profile(o.shape ?? 'round', o.r, o.h, m);
@@ -361,7 +369,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     wall(o) {
       const pts = o.pts, n = pts.length, h = o.h, hw = o.w / 2, m = o.closed ? n : n - 1;
       const T = o.tower;
-      let run = T ? (T.every ?? 50) / 2 : 0;
+      let run = T && !T.joints ? (T.every ?? 50) / 2 : 0;   // joints: a tower at every bend of the wall, so that it hides the bend
       // mitred corners, so the walk along the top has no gaps
       const nrm = (i) => { const p = pts[i], q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; };
       const side = pts.map((p, i) => {
@@ -380,16 +388,17 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           if (o.bands) for (let y2 = o.bands.step; y2 < h - 0.4; y2 += o.bands.step) S.quad(w.at(0, groundY + y2, 0.03), w.at(w.len, groundY + y2, 0.03), w.at(w.len, groundY + y2 + o.bands.h, 0.03), w.at(0, groundY + y2 + o.bands.h, 0.03), w.out, o.bands.c, 0);
           if (o.merlon) merlons(w, groundY + h, o.merlon === true ? 'big' : o.merlon, dim(o.c, 1.02), 0.7);
         }
-        S.fan(ring.map((r) => P(r[0], r[1], h)), UP, dim(o.c, 1.04), 0, MAT.stone);
+        S.fan(ring.map((r) => P(r[0], r[1], h)), UP, dim(o.c, o.merlon ? 0.88 : 1.04), 0, MAT.stone);
         if (T) {
           const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nn = nrm(i), sg = T.side ?? 1;
-          for (; run < L; run += T.every ?? 50) {
+          if (T.joints) run = 0;
+          for (; run < L; run += T.joints ? L + 1 : T.every ?? 50) {
             const t = run / L, a = p[0] + (q[0] - p[0]) * t + nn[0] * sg * hw * 0.8, b = p[1] + (q[1] - p[1]) * t + nn[1] * sg * hw * 0.8;
             if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, along: Math.atan2(q[1] - p[1], q[0] - p[0]), merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
             else make.box({ a, b, la: T.size, lb: T.size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
             if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
           }
-          run -= L;
+          if (!T.joints) run -= L;
         }
       }
     },
@@ -698,4 +707,4 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
 }
 
 /** The parts a monument may be made of (for scripts/city checks). */
-export const PART_KINDS = ['box', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model', 'plate', 'pane', 'turned', 'wreath', 'capital'];
+export const PART_KINDS = ['box', 'ramp', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model', 'plate', 'pane', 'turned', 'wreath', 'capital'];

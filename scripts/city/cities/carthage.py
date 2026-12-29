@@ -44,7 +44,7 @@ def sheds(name, r0, r1, a0, a1, n, out):
             parts.append(dict(t='cyl', a=round((e + (1 if out else -1)) * math.cos(q), 2), b=round((e + (1 if out else -1)) * math.sin(q), 2), r=0.75, r1=0.6, n=7, y0=0, y1=4.4, c=WHITE))
         q = t + (a1 - a0) / n * 0.5                       # the stone wall between two bays, and the timber slip down into the water
         parts.append(dict(t='box', a=round(m * math.cos(math.radians(q)), 2), b=round(m * math.sin(math.radians(q)), 2), la=round(abs(r1 - r0) - 1.5, 2), lb=0.9, turn=round(q, 2), y0=0, y1=4.5, c=OCHRE, marks=False))
-        parts.append(dict(t='box', a=round((e + (-4 if out else 4)) * x, 2), b=round((e + (-4 if out else 4)) * y, 2), la=11, lb=round(w * 0.42, 2), turn=round(t, 2), y0=0, y1=0.5, c='#b98f66', marks=False))
+        parts.append(dict(t='ramp', a=round((e + (-4 if out else 4)) * x, 2), b=round((e + (-4 if out else 4)) * y, 2), la=13, lb=round(w * 0.42, 2), turn=round(t + (0 if out else 180), 2), y0=-0.6, y1=0.55, c='#b98f66'))
         b = r1 if out else r0 + 1
         parts.append(dict(t='box', a=round((b - 0.6) * x, 2), b=round((b - 0.6) * y, 2), la=1.2, lb=round(math.radians((a1 - a0) / n) * b, 2), turn=round(t, 2), y0=0, y1=4.6, c=OCHRE))
     ring = lambda r, x0, x1, z=14: [(hx + math.sin(math.radians(x0 + (x1 - x0) * i / z)) * r, hy + math.cos(math.radians(x0 + (x1 - x0) * i / z)) * r) for i in range(z + 1)]
@@ -117,7 +117,7 @@ ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
 dice, lane = random.Random(146), LineString([top, (foot[0] + ux * 90, foot[1] + uy * 90)])
 heaps = [Point(foot[0] - 20 + dice.uniform(-42, 42), foot[1] + 34 + dice.uniform(-42, 42)) for _ in range(300)]
 C.cargo([p for p in heaps if sq.buffer(-7).contains(p) and p.distance(Point(hx, hy)) > R + 56 and p.distance(lane) > 5], None, 9, clear=top)
-C.cargo([Point(beside(r, 3.4)) for r in (143, 131, 116, 103, 87, 76)], None, 6, clear=d(R + 3, HB + 181), kinds=('bale', 'jar'))     # naval stores (what lay there is a guess)
+C.cargo([Point(beside(r, 2.7)) for r in (143, 131, 116, 103, 87, 76)], None, 6, clear=d(R + 3, HB + 181), kinds=('bale', 'jar'))     # naval stores (what lay there is a guess)
 ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
 for i in range(int(ring.length / 12)):
     p = ring.interpolate(i * 12 + 4)

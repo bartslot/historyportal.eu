@@ -430,3 +430,12 @@ Round 46: Baghdad opens on the bank of the moat, where the double wall bends awa
 |---|---|---|
 | Baghdad, the moat and the double wall | a round town with a moat, two rings of wall and four gates (Le Strange, see above) | the width of the moat, the palms along it, the boats on it |
 | Carthage, the causeway | see round 45 | the cart way on one side and goods along the other |
+
+Round 47:
+
+| View | Known | Our guess |
+|---|---|---|
+| Hormuz, the ships | [Varthema, early sixteenth century: three hundred ships of various types](https://www.kazima.org/en/pages/topics/alhyah-fy-hrmz-fy-alaswr-alwsta-6257.php) | where each lay; we draw some fifty |
+| Hormuz, the market on the beach | [a busy market town](https://iranicaonline.org/articles/hormuz-ii); linen shades over the merchants (Barbosa, 1518, same source as the ships) | that a market stood on this beach, and its form |
+| Baghdad, the walls | towers along the outer wall (Le Strange) | a tower at every bend; the boats |
+| Carthage, the slips | ship sheds with slips down to the water (Hurst, see the head of carthage.py) | their slope and their boards |

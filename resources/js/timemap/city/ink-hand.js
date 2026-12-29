@@ -77,6 +77,12 @@ export const HAND_VERT_MAIN = /* glsl */`
       float dropS = (wt >= 1.7 ? 0.35 : 0.7) * (whole ? 0.7 : 1.0) * smoothstep(whole ? 500.0 : 380.0, whole ? 1400.0 : 1200.0, dm);   // the eaves and the landmarks' outline stay longest
       // the big shapes keep their line: a stroke long on the screen (a tower, a dome's drum, a palace's roofline) is not dropped
       float drop = (inner * dropI + crease * dropC + sil * dropS) * (1.0 - smoothstep(22.0, 60.0, len));
+      // where the rows of roofs lie so flat before the eye that they close up (some 10 m of depth in a few pixels), their lines ran
+      // together into one black band that flickered: there half of them go, long or not, and the rest go finer (Mac check 46, Baghdad)
+      float rowPx = abs((projectionMatrix * modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y) / max(0.5 * (a.w + b.w), 1e-6) * 0.5 * uResolution.y * 10.0 * max(uEye.y - 0.5 * (s0.y + s1.y), 0.0) / max(dm, 1.0);
+      float crowd = landmark ? 0.0 : min(uInkAir.z, 1.0) * smoothstep(150.0, 280.0, dm) * (1.0 - smoothstep(2.0, 6.5, rowPx));
+      drop = max(drop, (sil > 0.5 ? 0.55 : 0.8) * crowd);
+      width *= 1.0 - 0.35 * crowd;
       handKeep = mix(1.0, smoothstep(drop - 0.12, drop + 0.12, r1), uInkHand.w);
       // the accents that stay are a touch firmer, as the inker's few far strokes are
       width *= mix(1.0, 1.0 + 0.15 * crease * dropC, uInkHand.w);

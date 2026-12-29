@@ -12,7 +12,7 @@ import random
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
-from common import City, court_palace, minaret, polys, rect
+from common import City, circle, court_palace, minaret, polys, rect
 
 C = City('hormuz', 'Hormuz', 1500, (56.4600, 27.0940), pad=(0.030, 0.0265), seed=71)
 C.terrain = dict(smooth_m=40)
@@ -79,6 +79,8 @@ C.street([d(20, -330), d(20, -110)], 'street', 9)
 C.street([d(14, -104), d(14, 300)], 'street', 9)
 C.street([d(12, -2), d(130, 4), d(250, -10), d(420, -40)], 'main', 7)
 C.street([d(118, -330), d(124, -90), d(108, 10), d(170, 120), d(190, 290)], 'street', 5)
+# the market on the beach, where the goods come ashore: trodden sand with linen shades over the merchants (the shades are Barbosa's, of 1518; the place is a guess)
+C.square(unary_union([circle(*d(q, b), r) for q, b, r in ((15, -64, 7), (17, -52, 9.5), (18, -38, 11), (18, -22, 12), (17, -8, 9))]).difference(C.sea.buffer(5)), 'Beach market')
 C.quarters(town, 2300, w=3.2, tilt=10, dead_ends=0.35)
 C.add(town, kind='extent')
 C.block(LineString([d(12, -330), d(12, 300)]).buffer(44), floors_min=2, floors_max=3, shops=True)
@@ -101,6 +103,10 @@ C.ships = [tied('The long pier', -3, 9.6, 24, 0, BIG, 'furled'), tied('The long 
            tied('The customs pier', 40, 5.6, 12, 0, *ROW(0)), tied('The customs pier', 40, -5.6, 18, 180, *ROW(1)), tied('The customs pier', 40, 5.6, 22, 180, SMALL, 'bare')]   # lying at the piers
 C.ships += [sh(26, -40, 70, TRADER, 'set'), sh(34, 12, 60, COASTER, 'set'), sh(30, 60, 75, SAMBUK, 'set'), sh(80, 80, 200, BIG, 'set'), sh(120, -90, 150, TRADER, 'furled'), sh(150, 30, 10, SAMBUK, 'set'),
             sh(210, 120, 240, COASTER, 'one'), sh(260, -60, 330, BIG, 'furled'), sh(380, 40, 80, TRADER, 'set'), sh(520, -160, 190, COASTER, 'set')]
+# Varthema (about 1504) counted three hundred ships of all kinds here: the road before the beach lies full, the small ones in, the big ones out
+C.ships += [sh(a, b, r, *HOW_) for a, b, r, HOW_ in ((52, -62, 95, (SMALL, 'furled')), (62, -14, 80, (SAMBUK, 'furled')), (58, 92, 70, (COASTER, 'set')), (74, 38, 255, (TRADER, 'furled')), (96, 4, 60, (COASTER, 'set')), (100, 118, 85, (TRADER, 'set')),
+            (118, 58, 100, (SAMBUK, 'furled')), (132, 96, 75, (BIG, 'furled')), (142, 150, 250, (COASTER, 'set')), (160, 78, 65, (TRADER, 'set')), (168, 190, 90, (SAMBUK, 'furled')), (186, 130, 110, (BIG, 'set')), (66, 150, 80, (SMALL, 'set')), (84, 196, 70, (TRADER, 'furled')), (110, 240, 95, (SAMBUK, 'set')), (205, 230, 60, (TRADER, 'furled')))]
+C.ships += [sh(a, b, r, *ROW(k % 3)) for k, (a, b, r) in enumerate(((14, 16, 60), (20, 78, 100), (12, 110, 85), (24, 132, 40), (44, -28, 20)))]
 ex, ey = C.m(56.45765, 27.09240)                       # and a fleet in the strait beyond the town, as the town view sees it
 HOW = [(SAMBUK, 'set'), (SMALL, 'set'), (BIG, 'set'), (TRADER, 'furled'), (COASTER, 'set')]
 for k, (f, r, b) in enumerate(((300, 170, 300), (360, 150, 70), (380, 235, 285), (450, 190, 95), (470, 290, 310), (560, 215, 60), (600, 330, 290), (700, 260, 80), (760, 120, 300))):
@@ -111,11 +117,11 @@ C.ships.append(ship((56.45798, 27.09338), 25, SMALL, 'set'))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
 C.ships += [ship(a, b, *ROW(k % 3)) for k, (a, b) in enumerate((((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30)))]
 # and some lie drawn up on the sand, as in the picture
-C.ships += [dict(ship(C.ll(d(a, b)), V + r, *ROW(k)), dry=True) for k, (a, b, r) in enumerate(((18, -65, 118), (27, -58, 98)))]
+C.ships += [dict(ship(C.ll(d(a, b)), V + r, *ROW(k)), dry=True) for k, (a, b, r) in enumerate(((18, -65, 118), (33, -62, 98)))]
 print('ships', len(C.ships))
 # the goods of the ships put down on the sand: bales, jars and baskets under the eyes of their owners (what the town lived by; where each pile lay is a guess)
 dice = random.Random(1507)
-C.cargo([Point(*d(dice.uniform(2, 24), dice.uniform(-104, 96))) for _ in range(400)], C.sea, 26, clear=d(7, -84))
+C.cargo([Point(*d(dice.uniform(2, 24), dice.uniform(-104, 96))) for _ in range(400)], C.sea, 36, clear=d(7, -84))
 C.eye(d(7, -84), 14, V + side * 10, pitch=78.5, fov=54, name='hero')   # over the beach: ships and piers on one side, the houses with their wind towers and the minaret on the other
 C.eye(d(-62, 14), 15, IN + 14, pitch=79, fov=52, name='pier')   # as from a masthead at the end of the long pier: ships on both sides, the beach, the custom house, the main street and the minaret
 C.eye(C.m(56.45765, 27.09240), 19, 326, pitch=79, fov=52, name='town')   # over a lane between wind towers, past the minaret to the strait
