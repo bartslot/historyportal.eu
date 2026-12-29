@@ -94,6 +94,8 @@ export const settleGround = (map) => {
     const c = map.getCenter(), now = [c.lng, c.lat, map.getZoom(), map.getPitch(), map.getBearing(), mapTransform(map)?.elevation].join()
     if (now !== last) { last = now; map.triggerRepaint() }
   }
+  const moved = () => { last = '' }   // also when a move ends where the last one did
   map.on('idle', again)
-  return () => map.off('idle', again)
+  map.on('movestart', moved)
+  return () => { map.off('idle', again); map.off('movestart', moved) }
 }

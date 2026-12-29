@@ -7,6 +7,7 @@ kept in domed cisterns and water came by boat. Of all this only cisterns and the
 rule (sources: Encyclopaedia Iranica, "Hormuz ii"). The Portuguese fort (1507/1515) is not there yet. Marco Polo's Hormuz of
 1272 was the older town on the mainland near Minab, not this one."""
 import math
+import random
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
@@ -110,8 +111,11 @@ C.ships.append(ship((56.45798, 27.09338), 25, SMALL, 'set'))
 # the big ships lie off the shore; rowing boats bring the goods through the shallows to the beach by the custom house
 C.ships += [ship(a, b, *ROW(k % 3)) for k, (a, b) in enumerate((((56.45764, 27.09369), 318), ((56.4577, 27.093905), 262), ((56.457668, 27.09405), 236), ((56.457245, 27.094425), 212), ((56.4578, 27.09396), 80), ((56.4574, 27.09429), 30)))]
 # and some lie drawn up on the sand, as in the picture
-C.ships += [dict(ship(C.ll(d(a, b)), V + r, *ROW(k)), dry=True) for k, (a, b, r) in enumerate(((18, -65, 118), (27, -58, 98), (31, -46, 285)))]
+C.ships += [dict(ship(C.ll(d(a, b)), V + r, *ROW(k)), dry=True) for k, (a, b, r) in enumerate(((18, -65, 118), (27, -58, 98)))]
 print('ships', len(C.ships))
+# the goods of the ships put down on the sand: bales, jars and baskets under the eyes of their owners (what the town lived by; where each pile lay is a guess)
+dice = random.Random(1507)
+C.cargo([Point(*d(dice.uniform(2, 24), dice.uniform(-104, 96))) for _ in range(400)], C.sea, 26, clear=d(7, -84))
 C.eye(d(7, -84), 14, V + side * 10, pitch=78.5, fov=54, name='hero')   # over the beach: ships and piers on one side, the houses with their wind towers and the minaret on the other
 C.eye(d(-62, 14), 15, IN + 14, pitch=79, fov=52, name='pier')   # as from a masthead at the end of the long pier: ships on both sides, the beach, the custom house, the main street and the minaret
 C.eye(C.m(56.45765, 27.09240), 19, 326, pitch=79, fov=52, name='town')   # over a lane between wind towers, past the minaret to the strait

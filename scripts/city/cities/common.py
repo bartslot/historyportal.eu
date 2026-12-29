@@ -276,6 +276,29 @@ class City:
         zoom = math.log2(360 / math.tan(math.radians(fov / 2)) * 78271.517 * math.cos(math.radians(lat)) / far)
         return self.view((at[0] + math.sin(b) * d, at[1] + math.cos(b) * d), None, zoom=round(zoom, 2), pitch=min(pitch, 80), bearing=bearing, name=name, fov=fov, wide=1)   # the map tips no further than 80 (lesson-map.js maxPitch)
 
+    def cargo(self, spots, water, most, clear, kinds=('jar', 'bale', 'basket'), near=(3.5, 12)):
+        """Goods of the ships, put down on the strand at the first `most` of the `spots` that are free, `near` the water (if there is any), and not under the eye at `clear`."""
+        r, laid = random.Random(17), []         # (its own dice: the houses fall as they did)
+        for p in spots:
+            if len(laid) == most:
+                break
+            if water and not near[0] < p.distance(water) < near[1] or any(p.distance(q) < (4 if len(laid) % 3 else 9) for q in laid) or any(p.distance(g) < 3.2 for g in self.taken) or any(math.dist((p.x, p.y), self.m(*s['at'])) < 8 for s in self.ships) or math.dist((p.x, p.y), clear) < 16:
+                continue
+            out = []
+            for _ in range(r.randint(6, 11)):
+                a, b, kind = round(r.gauss(0, 1.1), 2), round(r.gauss(0, 0.75), 2), r.choice(kinds)
+                if kind == 'jar':
+                    out.append(dict(t='turned', a=a, b=b, n=8, c=r.choice(['#c98f62', '#d8b27c', '#b9774f']), p=[[0.16, 0], [0.33, 0.35], [0.36, 0.62], [0.17, 0.95], [0.21, 1.05, 1]]))
+                elif kind == 'cask':
+                    out.append(dict(t='turned', a=a, b=b, n=9, c=r.choice(['#b98a5a', '#c99c68', '#a97b4e']), p=[[0.3, 0], [0.38, 0.3], [0.4, 0.5, 1], [0.38, 0.7], [0.3, 1.0, 1]]))
+                elif kind == 'bale':
+                    out.append(dict(t='box', a=a, b=b, la=1.05, lb=0.62, turn=round(r.uniform(-30, 30)), y0=0, y1=r.choice([0.5, 0.55, 1.05]), c=r.choice(['#e8d6ae', '#c9836a', '#7fa3ab', '#d9b98a', '#a8695a']), marks=False, pen='hair', noCorner=True))
+                else:
+                    out.append(dict(t='turned', a=a, b=b, n=9, c='#c9a063', p=[[0.3, 0], [0.38, 0.25], [0.42, 0.5, 1], [0.34, 0.6]]))
+            self.mark(f'Cargo {len(laid) + 1}', (p.x, p.y), r.uniform(0, 180), out, 1.2, c='#c9a27a', loose=True)     # loose: no worn band of earth round it, as round a wall
+            laid.append(p)
+        print('cargo', len(laid))
+
     # ---- open data
     def features(self, name, within=None):
         out = []
@@ -529,6 +552,8 @@ def footprint(parts, at, bearing):
             g = Polygon([(p.get('a', 0) + i * la * math.cos(tr) - j * lb * math.sin(tr), p.get('b', 0) + i * la * math.sin(tr) + j * lb * math.cos(tr)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
         elif t in ('cyl', 'dome', 'cone'):
             g = Point(p.get('a', 0), p.get('b', 0)).buffer(p['r'])
+        elif t == 'turned':
+            g = Point(p.get('a', 0), p.get('b', 0)).buffer(max(q[0] for q in p['p']))
         elif t == 'poly':
             g = Polygon(p['pts'])
         elif t == 'wall':

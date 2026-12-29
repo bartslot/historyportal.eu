@@ -38,6 +38,7 @@ HALF = {CART: (0.85, 1.2), HORSE: (0.45, 1.2), MULE: (0.38, 0.95), CAMEL: (0.55,
 LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                                      # from the middle of one that goes to the next behind it
 #          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
 QUIET = {'baghdad': {'Golden Gate palace': 108}}   # where nobody sells: within so many metres of a monument (the caliph's own garden)
+FULL = {'baghdad': 8, 'carthage': 15, 'hormuz': 5}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
 MARKET = {
     'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
     'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
@@ -45,13 +46,13 @@ MARKET = {
     'paris': (44, 6, 9, [[HORSE]] * 7 + [[HORSE, CART]] * 7 + [[MULE]] * 3),
     'alexandria': (36, 3, 9, [[MULE]] * 8 + [[CAMEL]] * 2 + [[HORSE, CART]] * 3 + [[MULE, MULE]] * 2),
     'cairo': (66, 0, 14, [[CAMEL]] * 5 + [[CAMEL, CAMEL]] * 4 + [[MULE]] * 8 + [[HORSE]] * 3),
-    'carthage': (34, 3, 8, [[MULE]] * 7 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
-    'baghdad': (52, 0, 12, [[CAMEL]] * 4 + [[CAMEL, CAMEL]] * 4 + [[MULE]] * 8 + [[HORSE]] * 3),
+    'carthage': (50, 3, 8, [[MULE]] * 7 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
+    'baghdad': (58, 0, 12, [[CAMEL]] * 4 + [[CAMEL, CAMEL]] * 4 + [[MULE]] * 8 + [[HORSE]] * 3),
     'babylon': (36, 0, 9, [[MULE]] * 10 + [[MULE, MULE]] * 3 + [[CAMEL]] * 2),
     'isfahan': (70, 0, 14, [[CAMEL]] * 4 + [[CAMEL, CAMEL, CAMEL]] * 3 + [[HORSE]] * 6 + [[MULE]] * 6),
     'venice': (36, 0, 0, []),
     'florence': (38, 4, 7, [[MULE]] * 7 + [[HORSE]] * 4 + [[HORSE, CART]] * 3),
-    'hormuz': (32, 0, 12, [[HORSE]] * 4 + [[MULE]] * 4 + [[CAMEL]] * 2),
+    'hormuz': (38, 0, 12, [[HORSE]] * 4 + [[MULE]] * 4 + [[CAMEL]] * 2),
 }
 
 
@@ -121,6 +122,10 @@ def part(city, number, west_, north_, east_, south_, crowd):
         for o in plan['open_ground']:
             if o['name'] == OPEN[city, number]: fill(o['geometry'], 1)
         for m in plan['palaces']: fill({'type': 'Polygon', 'coordinates': [m['polygon']]}, 0)
+    for b in dry_boats(city):        # no stall in a boat on the sand
+        (x, z), way = local(b['at']), math.radians(b['bearing'])
+        n, w = (5.6 * (b.get('size') or [1])[0], 3.4 * (b.get("size") or [1, 1])[1])
+        pen.polygon([((x + math.sin(way) * i * n + math.cos(way) * j * w - x0) / CELL, (z - math.cos(way) * i * n + math.sin(way) * j * w - z0) / CELL) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=0)
     for m in plan['landmarks']:      # the cloth of a tent hangs out over its foot
         if m.get('polygon') and any(o['t'] in ('cone', 'awning') for o in m.get('parts', [])):
             ring = [((x - x0) / CELL, (z - z0) / CELL) for x, z in Polygon([local(p) for p in m['polygon']]).buffer(0.6).exterior.coords]
@@ -384,7 +389,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if min(0.55, 0.94 - 5.5 / e[7]) * e[5] < ahead < 1.13 * e[5] + 1.5 and abs(aside) < half_at(e, ahead) * WIDEST + 1.5: return True
         return False
     n, tries, rows, put_ = 0, 0, [], []
-    LEAST, views_ = 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
+    least, views_ = lambda k: FULL.get(city, 2) if k == 0 else 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
     quiet = [(*local(l['center']), QUIET[city][l['name']]) for l in plan['landmarks'] if l['name'] in QUIET.get(city, {})]
     hush = lambda x, z: any(math.dist((x, z), q[:2]) < q[2] for q in quiet)  # noqa: E731
     views_ = [k for k in views_ if not all(hush(*q) for q in looks_of[k])]
@@ -439,7 +444,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             left(k, x, z, way); break
     while n < stalls * crowd and tries < 60000:
         tries += 1
-        short = [k for k in views_ if sum(close_to(k, *q[1:3]) for q in stood) < LEAST] if tries < 20000 else []
+        short = [k for k in views_ if sum(close_to(k, *q[1:3]) for q in stood) < least(k)] if tries < 20000 else []
         # a stall draws the next: they stand in rows along a wall, or on a square
         if rows and not short and rnd.random() < 0.2:
             x, z, way = rnd.choice(rows[-4:])
@@ -838,11 +843,16 @@ def edge_strip(e):
     return (e[5] * max(0.3, 0.94 - 4.2 / e[7]), e[5] * 1.07) if e[5] >= 1 and e[2] <= 60 else (0, 0)
 
 
+def dry_boats(city):
+    """The boats drawn up on the sand (landmarks.json ships with `dry`)."""
+    town = next((c for c in json.load(open(os.path.join(ROOT, 'resources/js/timemap/landmarks.json')))['cities'] if c['id'] == city), {})
+    return [s for s in town.get('ships', []) if s.get('dry')]
+
+
 def beach(city, plan, local, rnd, houses, walks, stands, acts, who, eyes, from_eye, things, in_line):
     """Where boats lie drawn up on the sand (landmarks.json ships with `dry`): somebody bent over the side, somebody with a basket, a
     family that looks on, and carriers from one boat to the next."""
-    town = next((c for c in json.load(open(os.path.join(ROOT, 'resources/js/timemap/landmarks.json')))['cities'] if c['id'] == city), {})
-    boats = [(*local(s['at']), math.radians(s['bearing'])) for s in town.get('ships', []) if s.get('dry')]
+    boats = [(*local(s['at']), math.radians(s['bearing'])) for s in dry_boats(city)]
     if not boats: return
     near = Point(boats[0][:2]).buffer(400)
     sea, land = [], []

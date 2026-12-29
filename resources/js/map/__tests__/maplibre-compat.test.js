@@ -75,17 +75,19 @@ describe('offTheHorizon', () => {
 
 describe('settleGround', () => {
   it('asks for one more frame per resting camera on hills, and then lets the map rest', () => {
-    let idle, asked = 0
-    const map = { terrain: {}, zoom: 19, on: (_, f) => { idle = f }, off: () => { idle = null }, getCenter: () => ({ lng: 10, lat: 36 }), getZoom: () => map.zoom, getPitch: () => 80, getBearing: () => 0, transform: { elevation: 0 }, triggerRepaint: () => { asked++ } }
+    let idle, start, asked = 0
+    const map = { terrain: {}, zoom: 19, on: (e, f) => { if (e === 'idle') idle = f; else start = f }, off: (e) => { if (e === 'idle') idle = null }, getCenter: () => ({ lng: 10, lat: 36 }), getZoom: () => map.zoom, getPitch: () => 80, getBearing: () => 0, transform: { elevation: 0 }, triggerRepaint: () => { asked++ } }
     const stop = settleGround(map)
     idle(); idle(); idle()
     expect(asked).toBe(1)
     map.transform.elevation = 48   // the camera was lifted by that frame: the tiles are picked once more
     idle(); idle()
     expect(asked).toBe(2)
+    start(); idle(); idle()        // moved, and back on the very same spot
+    expect(asked).toBe(3)
     map.zoom = 18; map.terrain = null
     idle()
-    expect(asked).toBe(2)
+    expect(asked).toBe(3)
     stop()
     expect(idle).toBeNull()
   })

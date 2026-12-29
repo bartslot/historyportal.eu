@@ -162,7 +162,7 @@ export function* streetFieldSteps(plan, local, raised, water = null) {
   yield;
   yield* splat(gloom, W, H, E, 4, !plan.shadow_edge, plan.shadow_edge ? null : inner(dark));
   const wall = new Uint8Array(W * H).fill(255);
-  const walls = [...(plan.lots ?? []), ...(plan.landmarks ?? [])].map((l) => l.polygon?.map(local)).filter((r) => r?.length > 2);
+  const walls = [...(plan.lots ?? []), ...(plan.landmarks ?? []).filter((l) => !l.loose)].map((l) => l.polygon?.map(local)).filter((r) => r?.length > 2);
   yield;
   yield* splat(wall, W, H, T(walls), 4, true, null);
   // which patches, and which quads of them, hold any street

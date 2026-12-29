@@ -7,6 +7,7 @@ OpenStreetMap, the rest by rule. The Seine keeps today's banks, which are straig
 was being built (decided 1378, finished 1387): it is shown as a building site, without houses. The Grand-Pont is of stone, as the
 Centre des monuments nationaux and the Atlas historique de Paris have it; single houses, on land and on the bridges, are invented."""
 import math
+import random
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -94,6 +95,11 @@ gx, gy = C.m(2.35165, 48.85650)
 C.square(Polygon([(gx - 40, gy - 45), (gx + 38, gy - 32), (gx + 30, gy + 34), (gx - 36, gy + 28)]), 'Place de Greve')
 # the square ran down open to the river: the strand where the boats were unloaded, the town's chief port. How wide it was is a guess
 C.square(Polygon([(gx - 40, gy - 43), (gx + 38, gy - 31), (gx + 34, gy - 50), (gx + 26, gy - 130), (gx - 74, gy - 118), (gx - 46, gy - 62)]).difference(C.river.buffer(3)), 'Port de Greve')
+# the left bank's strand below the Tournelle, where the start view stands: carts and boats, no quay wall yet. Its width is a guess
+TX, TY = C.m(2.3520, 48.8510)                         # where one stands
+bank = LineString([C.m(2.3527, 48.8505), C.m(2.3520, 48.8510), C.m(2.3505, 48.8517), C.m(2.3496, 48.8521)])
+bank = max(polys(bank.buffer(55).difference(C.river)), key=lambda p: -p.distance(Point(TX - 40, TY - 60)))
+C.square(bank.intersection(C.river.buffer(33).union(Point(TX + 4, TY - 6).buffer(48))).difference(C.river.buffer(3)), 'Strand of the Tournelle')
 C.mark('House of the pillars', (gx + 52, gy + 6), F, [dict(t='arcade', a0=8, b0=-16, a1=8, b1=16, y0=0, y1=5, bays=7, d=2)] + [dict(t='box', b=k * 8.2, la=16, lb=16, y0=0, y1=12, c=PALE, roof='gable', rise=9, rc=SLATE, win=dict(w=1.4, h=2.4, step=3.4, y=[6.4], shape='rect')) for k in (-1, 1)], 21, c=PALE, on='low')
 
 # ---- the bridges, streets of houses over the water
@@ -180,7 +186,13 @@ C.ships += [dict(vw(-18, -4), model='river-boat', bearing=118), dict(vw(8, 5), m
 EYE = (gx - 4, gy + 5)
 off = lambda b, r: C.ll((EYE[0] + math.sin(math.radians(b)) * r, EYE[1] + math.cos(math.radians(b)) * r))
 C.ships += [dict(ship(*off(206, 94), 105, 'river-boat'), dry=True), dict(ship(*off(193, 104), 268, 'river-boat'), dry=True), ship(*off(200, 134), 285, 'river-boat'), ship(*off(184, 132), 110, 'river-boat'), ship(*off(196, 160), 296, 'river-barge-sail'), ship(*off(179, 176), 112, 'river-boat')]
-C.eye(EYE, 19, 201, pitch=80, fov=42, name='hero')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
+tv = lambda f, r: C.ll((TX + math.sin(math.radians(314)) * f + math.cos(math.radians(314)) * r, TY + math.cos(math.radians(314)) * f - math.sin(math.radians(314)) * r))
+C.ships += [dict(at=tv(26, 19), model='river-boat', bearing=286, dry=True), dict(at=tv(37, 25), model='river-boat', bearing=318), dict(at=tv(47, 21), model='river-boat', bearing=128),
+            dict(at=tv(72, 14), model='river-barge-sail', bearing=136), dict(at=tv(62, 40), model='river-boat', bearing=310), dict(at=tv(104, 10), model='river-boat', bearing=322), dict(at=tv(128, 14), model='river-barge-sail', bearing=318)]
+dice = random.Random(1380)
+C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=(TX, TY), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))
+C.eye((TX, TY), 13, 314, pitch=79.5, fov=52, name='hero')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
+C.eye(EYE, 19, 201, pitch=80, fov=42, name='greve')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
 C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)

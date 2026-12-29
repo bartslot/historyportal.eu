@@ -381,3 +381,14 @@ and a proper head (`capital`); bronze is cast in one piece. Known from sources, 
 | Pharos | [three storeys, white stone, Tritons on the first, a god on top, a high door](https://ostia-antica.org/portus/lighthouse-alexandria.htm) | the court round its foot, the boulders; king and queen before the door |
 | Ishtar Gate | [Koldewey](https://donsmaps.com/ishtar.html): rows of bulls and dragons by turns, white and yellow on blue | beasts drawn half as large again, fewer to a row |
 | Saint Mark's, 1500 | [five porches, marble columns in two rows, gilded crests with statues, the bronze horses, the great window](https://en.wikipedia.org/wiki/St_Mark%27s_Basilica); Gentile Bellini 1496 | who stands in the mosaics; the lion and Saint Theodore on the two columns are true, their shapes simple |
+
+## What the start views stand on (round 40)
+
+| View | Known | Our guess |
+|---|---|---|
+| Paris, left bank below the Tournelle | the bank was open here (see the quays above) | the width of the strand, its setts, the market, boats, casks and bales on it |
+| Cordoba, square with a well | narrow lanes of trodden gravel | the square, its well, the stalls |
+| Carthage, square before the harbour | Appian, Punica 127: the forum lay near the harbour | its size, the goods in heaps |
+| Hormuz, beach | see the piers above | where each heap of cargo lay |
+
+`scripts/city/sky.py` draws any camera over a plan as plain boxes in two seconds. Try a view there first, before anything is rebuilt.
