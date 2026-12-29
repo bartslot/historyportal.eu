@@ -1,4 +1,4 @@
-import { addGroundSource, groundLayer, slabPattern, wavePattern } from './ground-style.js';
+import { addGroundSource, groundLayer, holdPattern, slabPattern, wavePattern } from './ground-style.js';
 import { styleOf } from './styles.js';
 
 // The ground of a town on the lesson map: its hills, its water, and what its streets put on it (map-landmarks.js). Only
@@ -73,6 +73,7 @@ export function addCityPack(map, c, beforeId) {
           id: `${water}-paved`, type: 'fill', source: water, minzoom: 16.4, filter: ['==', ['get', 'kind'], 'land'],
           paint: { 'fill-pattern': 'city-paved', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1] },
         }), before);
+        holdPattern(map, `${water}-paved`);
       }
       map.addLayer(groundLayer({
         id: `${water}-area`, type: 'fill', source: water, minzoom: CITY_ZOOM - 1, filter: ['==', ['get', 'kind'], 'area'],
@@ -86,6 +87,7 @@ export function addCityPack(map, c, beforeId) {
           id: `${water}-waves`, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
           paint: { 'fill-pattern': waves, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 1] },
         }), before);
+        holdPattern(map, `${water}-waves`);
       }
       // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker
       if (styleOf(c.id)?.water) for (const [k, m, o] of [['deep', 1.6, 0.3], ['shade', 5, 0.16]]) {

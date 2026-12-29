@@ -385,7 +385,7 @@ export function* townWashPixelsSteps(data, roofColour = ROOF[0]) {
 
 /** The ground's repeating pictures by name, so that a worker can be asked for one (town-work.js). */
 export const PICTURES = {
-  paving: pavingPatternSteps, earth: earthPatternSteps, worn: wornPatternSteps,
+  paving: pavingPatternSteps, earth: earthPatternSteps, worn: wornPatternSteps, slabs: function* (...a) { return slabPattern(...a); },
   yard: yardMarksSteps, beds: kitchenBedsSteps, hatch: function* () { return hatchPattern(); }, basoli: basoliPatternSteps, wash: washPatternSteps,
 };
 
@@ -441,18 +441,19 @@ const groundGroup = (id) => (id === 'm0-edge-fade' ? null : LATER.has(id) ? 'm0-
 
 /**
  * MapLibre draws a pattern twice as large on the ground each whole zoom step out, and with hills on the map each piece of ground is
- * a kept picture that changes at once: Rome's meadows jumped to other tufts at zoom 17, 225 m up (Mac, check 51). Under
- * HOLD_UNDER a ground pattern keeps the size on the ground it has there, and only pales, by its own opacity, on the way out.
+ * a kept picture that changes at once: Rome's meadows jumped to other tufts at zoom 17, 225 m up (Mac, check 51), and at 18. Up to
+ * zoom 19 a ground pattern keeps the size on the ground it has at 18, and only pales, by its own opacity, on the way out. Closer in
+ * it is the map's own again (it would be a blur), and the drawn streets lie over most of it.
  */
-export const HOLD_UNDER = 17;
+export const HOLD_AT = 18;
 export function holdPattern(map, id) {
   const layer = map.getLayer?.(id);
   if (typeof layer?.getCrossfadeParameters !== 'function') return;
   const own = layer.getCrossfadeParameters.bind(layer);
   layer.getCrossfadeParameters = () => {
-    const step = Math.floor(map.getZoom());
-    if (step >= HOLD_UNDER) return own();
-    const k = 2 ** (step - HOLD_UNDER);
+    const step = Math.floor(map.getZoom()), o = own();
+    if (step > HOLD_AT || (step === HOLD_AT && o.fromScale < 1)) return o;   // (from closer in it fades to this size)
+    const k = 2 ** (step - HOLD_AT);
     return { fromScale: k, toScale: k, t: 1 };
   };
 }
@@ -704,7 +705,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.slabs ? ['worn', [512, paving, pavingWorn, dirt]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
+    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.kind === 'brick' ? ['slabs', [512, paving, G.rows]] : G.slabs ? ['worn', [512, paving, pavingWorn, dirt]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-stones', source: 'm0-open', type: 'fill', minzoom: 16.4, filter: ['==', ['get', 'look'], 'paved'], paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before); ids.push('m0-open-stones'); }
     for (const key of ['street', 'squares']) {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { buildHouse, seeded, inferType, lotMetrics, TYPES, RECESS, OVERHANG, PITCH_MIN, PITCH_MAX, COURT_AREA } from '../house-kit.js';
 import { buildStreetScene, VERTEX_BYTES, NEAR_STEP, NEAR_RADIUS, facingParts } from '../street-scene.js';
@@ -275,6 +275,21 @@ describe('street scene', () => {
     expect(geo.attributes.hid.count).toBe(geo.attributes.position.count);
     expect(ink.geometry.attributes.aHid.count).toBe(ink.geometry.instanceCount);
     g.userData.dispose();
+  });
+  it('works the ring out again where the view comes to rest, however it flew in', () => {
+    let ms = performance.now();
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => ms), g = buildStreetScene(data, () => 0);
+    const at = (x) => g.userData.updateNear({ eye: [x, 0], forward: [0, -1], ahead: 5 });
+    try {
+      expect(at(10)).toBe(true);
+      ms += 100; expect(at(25)).toBe(false);            // on its way
+      expect(g.userData.nearPending).toBe(true);
+      ms += 500; expect(at(25)).toBe(false);
+      ms += 200; expect(at(25)).toBe(true);             // at rest
+      ms += 900; expect(at(25)).toBe(false);            // and once is enough
+      expect(g.userData.nearPending).toBe(false);
+      ms += 900; expect(at(26)).toBe(false); ms += 900; expect(at(26)).toBe(false);   // a step aside is none
+    } finally { time.mockRestore(); g.userData.dispose(); }
   });
   it('rebuilds the houses round the eye in detail and hides them in the far mesh', () => {
     const g = buildStreetScene(data, () => 0);

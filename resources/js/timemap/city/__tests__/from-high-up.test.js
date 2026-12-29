@@ -52,11 +52,13 @@ describe('the far blocks from high up', () => {
 describe('the ground from high up', () => {
   it('a pattern keeps its size on the ground over a whole zoom step, and is the map\'s own closer in', () => {
     const own = { fromScale: 2, toScale: 1, t: 0.4 }, layer = { getCrossfadeParameters: () => own };
-    let zoom = 17.2;
+    let zoom = 19.2;
     holdPattern({ getLayer: () => layer, getZoom: () => zoom }, 'x');
     expect(layer.getCrossfadeParameters()).toBe(own);
-    zoom = 16.99; expect(layer.getCrossfadeParameters()).toEqual({ fromScale: 0.5, toScale: 0.5, t: 1 });
-    zoom = 15.5; expect(layer.getCrossfadeParameters().toScale).toBe(0.25);
+    zoom = 18.4; expect(layer.getCrossfadeParameters()).toEqual({ fromScale: 1, toScale: 1, t: 1 });   // come from further out: as it was
+    own.fromScale = 0.5; expect(layer.getCrossfadeParameters()).toBe(own);                              // from closer in: the map's fade
+    zoom = 17.99; expect(layer.getCrossfadeParameters()).toEqual({ fromScale: 0.5, toScale: 0.5, t: 1 });
+    zoom = 16.5; expect(layer.getCrossfadeParameters().toScale).toBe(0.25);
     expect(() => holdPattern({ getLayer: () => ({}) }, 'x')).not.toThrow();
   });
 

@@ -45,6 +45,9 @@ export const NEAR_RADIUS = 100;
 export const EAVE_RADIUS = 56;   // round 4: was 72; beyond it a tile end is three pixels wide
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
+/** ... and once the view has stood still this long (seconds), when it is off by more than this (metres): a town looked otherwise by the
+ *  way one had flown in (Constantinople's stoa with or without its roof lines; Mac, check 52). */
+const NEAR_REST_S = 0.6, NEAR_REST_M = 3;
 /** A house that has its eave units keeps them this much further out (metres), or they came and went at every refill. */
 const EAVE_KEEP = 24;
 /** The focus lies at most this far in front of the eye, on the ground. */
@@ -1272,7 +1275,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)], view = { eye, forward, behind, reach };
     if (listAgain) houseCull(view);
     if (near.focus) treesFor(view);
-    if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) {
+    if (!near.at || Math.hypot(f[0] - near.at[0], f[1] - near.at[1]) > 0.05) { near.at = f; near.since = time.value; }
+    const off = near.focus ? Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) : Infinity;
+    if (off < NEAR_STEP && !(off > NEAR_REST_M && time.value - near.since > NEAR_REST_S)) {
+      group.userData.nearPending = off > NEAR_REST_M;   // (asks for the frames until then)
       houseCullFor({ eye, forward, behind });
       const e = uniforms.uEye.value;
       if (near.faceEye && Math.hypot(e.x - near.faceEye[0], e.y - near.faceEye[1], e.z - near.faceEye[2]) >= FACE_STEP) fillFacing();
