@@ -528,7 +528,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   // Every town that was once flown to stayed on the graphics chip and in memory, a few hundred MB each: a class that saw them all had a
   // page of several GB. The one on the map and the one before it stay (back and forth is quick), the others go, and are built again when asked.
-  const TOWNS_KEPT = 2, visited = [];
+  // On a computer of 8 GB or less (a school laptop) only the one on the map stays; a browser that does not say counts as large.
+  const TOWNS_KEPT = (globalThis.navigator?.deviceMemory ?? 16) <= 8 ? 1 : 2, visited = [];
   const letGo = () => {
     const here = cityInView();
     if (!streetTest || ended || flying || !here || map.isMoving()) return;

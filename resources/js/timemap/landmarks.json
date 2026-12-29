@@ -435,13 +435,13 @@
    "accuracy": "Etemenanki after the Esagila tablet; its height is argued over.",
    "view": {
     "center": [
-     44.416979,
-     32.534759
+     44.4226292,
+     32.5441577
     ],
-    "zoom": 19.24,
+    "zoom": 20.04,
     "pitch": 79,
-    "bearing": 71,
-    "fov": 52
+    "bearing": 176.0,
+    "fov": 50
    },
    "city": "babylon"
   },
@@ -3347,8 +3347,8 @@
       "a": 61,
       "la": 2.4,
       "lb": 41.4,
-      "y0": 14,
-      "y1": 14.5,
+      "y0": 14.1,
+      "y1": 14.6,
       "c": "#fbf3e2",
       "plain": true
      },
@@ -3927,16 +3927,16 @@
    "plan": "/map-cities/babylon/plan.json",
    "view": {
     "center": [
-     44.416979,
-     32.534759
+     44.4226292,
+     32.5441577
     ],
-    "zoom": 19.24,
+    "zoom": 20.04,
     "pitch": 79,
-    "bearing": 71,
-    "fov": 52
+    "bearing": 176.0,
+    "fov": 50
    },
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 30.8
+   "level": 32.0
   },
   {
    "id": "baghdad",

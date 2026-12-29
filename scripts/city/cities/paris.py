@@ -44,9 +44,12 @@ nd += [dict(t='box', a=54 + x * 5.3, b=e * 13.6 + z * 5.7, la=1.6, lb=1.6, y0=43
 GLASS, SHADE = '#6f7f9f', '#cdb48a'
 
 
-def pointed(w, hs, h, n=5):
-    """A pointed opening as an outline: w wide, straight to hs, its point at h."""
-    side = [(w / 2 * math.cos(math.pi / 2 * k / n) ** 0.85, hs + (h - hs) * math.sin(math.pi / 2 * k / n)) for k in range(n + 1)]
+def pointed(w, hs, h, n=6):
+    """A pointed opening as an outline: w wide, straight to hs, its point at h: two arcs that meet (the rise over half the width)."""
+    r = max(h - hs, w * 0.56)
+    c = (r * r - w * w / 4) / w                 # each arc's middle lies this far past the middle line, on the other side
+    R, e = w / 2 + c, math.asin(min(1, r / (w / 2 + c)))
+    side = [(R * math.cos(e * k / n) - c, hs + R * math.sin(e * k / n)) for k in range(n + 1)]
     return [[round(x, 2), round(y, 2)] for x, y in [(w / 2, 0)] + side + [(-x, y) for x, y in side[-2::-1]] + [(-w / 2, 0)]]
 
 
@@ -64,14 +67,56 @@ def rose(at, turn, y, r):
 
 west = lambda b: lambda out: dict(a=round(60.5 + out, 3), b=b)
 nd += [dict(t='box', a=61, b=b, la=2.2, lb=2.6, y0=0, y1=43, c=OLD, plain=True) for b in (-19.4, -6.9, 6.9, 19.4)]
-for b, w, h in ((-13.1, 8.6, 12.2), (0, 10.2, 13.6), (13.1, 8.6, 12.2)):          # the doors: arch in arch, the carved field over them, two leaves and the post between
-    for k, (f, c) in enumerate(((1, PALE), (0.88, SHADE), (0.8, PALE), (0.69, SHADE), (0.61, '#f7ecd4'))):
-        nd.append(dict(t='plate', **west(b)(0.2 + 0.08 * k), y=0, turn=90, d=0.3 - 0.02 * k, c=c, pts=pointed(w * f, h * 0.52, h * (0.16 + 0.84 * f))))
-    nd += [dict(t='rope', a0=61.12, b0=b - w * 0.29, y0=y, a1=61.12, b1=b + w * 0.29, y1=y, cls='fine') for y in (h * 0.6, h * 0.69)]
-    nd += [dict(t='plate', **west(b + e * w * 0.147)(0.6), y=0, turn=90, d=0.1, c='#8a6446', pts=[[w * 0.125, 0], [w * 0.125, h * 0.47], [-w * 0.125, h * 0.47], [-w * 0.125, 0]]) for e in (-1, 1)]
-nd += [dict(t='box', a=61, la=2.4, lb=41.4, y0=14, y1=14.5, c=PALE, plain=True), dict(t='box', a=61, la=2.6, lb=41.6, y0=19.4, y1=20.6, c=PALE, plain=True), dict(t='plate', **west(0)(1.5), y=14.5, turn=90, d=0.1, c=SHADE, pen=False, pts=[[20.4, 0], [20.4, 4.9], [-20.4, 4.9], [-20.4, 0]])]
-KING = [[0.42, 0], [0.4, 1.7], [0.52, 2.6], [0.2, 2.95], [0.26, 3.45], [0.24, 3.8], [-0.24, 3.8], [-0.26, 3.45], [-0.2, 2.95], [-0.52, 2.6], [-0.4, 1.7], [-0.42, 0]]
-nd += [dict(t='plate', **west(round(-19.6 + 39.2 * k / 27, 2))(1.75), y=14.5, turn=90, d=0.35, c=PALE if k % 3 else '#efdcb4', pen='fine', pts=KING) for k in range(28)]
+# carved figures as they stand on the front, cut flat and drawn: robes to the ground, a head, some with a crown, a staff, a book or a hand raised
+FIGURES = [
+    [[0.13, 0], [0.12, 0.4], [0.15, 0.68], [0.12, 0.78], [0.05, 0.81], [0.075, 0.87], [0.07, 0.93], [0.1, 1.0], [0.04, 0.96], [0, 1.01], [-0.04, 0.96], [-0.1, 1.0], [-0.07, 0.93], [-0.075, 0.87], [-0.05, 0.81], [-0.13, 0.77], [-0.16, 0.6], [-0.1, 0.5], [-0.14, 0]],
+    [[0.15, 0], [0.11, 0.45], [0.14, 0.62], [0.2, 0.7], [0.21, 0.92], [0.17, 0.92], [0.15, 0.76], [0.1, 0.79], [0.05, 0.81], [0.07, 0.9], [0.03, 0.96], [-0.03, 0.96], [-0.07, 0.9], [-0.05, 0.81], [-0.13, 0.77], [-0.15, 0.55], [-0.11, 0.3], [-0.12, 0]],
+    [[0.12, 0], [0.13, 0.5], [0.15, 0.74], [0.05, 0.8], [0.08, 0.85], [0.06, 0.93], [0.09, 0.99], [0, 0.97], [-0.09, 0.99], [-0.06, 0.93], [-0.06, 0.84], [-0.04, 0.8], [-0.14, 0.75], [-0.19, 0.62], [-0.17, 0.98], [-0.2, 0.98], [-0.21, 0.02], [-0.18, 0.02], [-0.18, 0.5], [-0.12, 0.45], [-0.14, 0]],
+    [[0.14, 0], [0.12, 0.35], [0.17, 0.5], [0.16, 0.72], [0.05, 0.8], [0.06, 0.84], [0.075, 0.9], [0.04, 0.97], [-0.04, 0.97], [-0.08, 0.88], [-0.04, 0.8], [-0.15, 0.74], [-0.14, 0.58], [-0.1, 0.4], [-0.13, 0]],
+]
+
+
+def figure(k, a, b, y, h, c, flip=False, folds=True, wide=1.0):
+    """One of them, h high, before a wall that looks along +a; its folds are two pen lines, its arms a third."""
+    g = -1 if flip else 1
+    pts = [[round(g * x * h * wide, 2), round(v * h, 2)] for x, v in FIGURES[k % 4]]
+    line = lambda x0, y0, x1, y1: dict(t='rope', a0=a + 0.1, b0=round(b + g * x0 * h * wide, 2), y0=round(y + y0 * h, 2), a1=a + 0.1, b1=round(b + g * x1 * h * wide, 2), y1=round(y + y1 * h, 2), cls='hair')
+    return [dict(t='plate', a=a, b=b, y=y, turn=90, d=0.14, c=c, pen='fine', pts=pts[::g])] + ([line(0.03, 0.03, 0.05, 0.5), line(-0.05, 0.03, -0.02, 0.45), line(-0.1, 0.62, 0.09, 0.56)] if folds else [])
+
+
+STONES = (PALE, '#efdcb4', '#f7ecd4', '#e8d3a8')
+for b, w, h in ((-13.1, 8.6, 12.4), (0, 10.2, 13.8), (13.1, 8.6, 12.4)):          # the doors: arch in arch, a judge and his court over them, saints in the jambs, two leaves and the post between
+    hs, F0 = h * 0.45, lambda k: round(60.72 + 0.09 * k, 3)
+    for k, (f, c) in enumerate(((1, PALE), (0.92, SHADE), (0.86, PALE), (0.78, SHADE), (0.72, PALE), (0.64, SHADE), (0.58, '#f7ecd4'))):
+        nd.append(dict(t='plate', a=F0(k), b=b, y=0, turn=90, d=0.3, c=c, pts=pointed(w * f, hs, hs + (h - hs) * f)))
+        if k in (1, 3):                        # the small carved figures of the arch, as strokes across its ring
+            o, i = ([p for p in pointed(w * q, hs, hs + (h - hs) * q, 9)[2:-2]] for q in (f, f - 0.055))
+            nd += [dict(t='rope', a0=F0(k) + 0.17, b0=round(b + p[0], 2), y0=p[1], a1=F0(k) + 0.17, b1=round(b + q[0], 2), y1=q[1], cls='hair') for p, q in zip(o, i)]
+    at_ = F0(6) + 0.24
+    lintel = h * 0.44
+    nd += [dict(t='plate', a=at_ - 0.02, b=b, y=lintel, turn=90, d=0.12, c=SHADE, pen='fine', pts=[[w * 0.285, 0], [w * 0.285, h * 0.1], [-w * 0.285, h * 0.1], [-w * 0.285, 0]])]
+    for k in range(9):
+        nd += figure(k * 3 + int(b), at_ + 0.08, round(b + (k - 4) * w * 0.06, 2), round(lintel + 0.06, 2), h * 0.088, STONES[k % 3], flip=k % 2 == 1, folds=False, wide=1.2)
+    y1 = lintel + h * 0.105
+    nd += [dict(t='plate', a=at_, b=b, y=y1, turn=90, d=0.1, c='#e3cda0', pen='fine', pts=[[round(w * 0.088 * math.sin(q), 2), round(h * 0.125 * (1 - math.cos(q)), 2)] for q in [2 * math.pi * j / 14 for j in range(14)]])]
+    nd += figure(1, at_ + 0.12, b, round(y1 + h * 0.02, 2), h * 0.2, '#fbf3e2', wide=1.35)
+    for e in (-1, 1):
+        nd += figure(0, at_ + 0.06, round(b + e * w * 0.135, 2), round(y1, 2), h * 0.14, PALE, flip=e < 0, wide=1.3) + figure(3, at_ + 0.06, round(b + e * w * 0.205, 2), round(y1, 2), h * 0.095, '#efdcb4', flip=e > 0, folds=False, wide=1.4)
+        lw, lh, c0 = w * 0.125, lintel - 0.12, round(b + e * w * 0.147, 2)          # a leaf: boards, and the iron scrolls of its hinges
+        nd.append(dict(t='plate', a=at_, b=c0, y=0, turn=90, d=0.1, c='#8a6446', pts=[[round(lw, 2), 0], [round(lw, 2), round(lh, 2)], [round(-lw, 2), round(lh, 2)], [round(-lw, 2), 0]]))
+        nd += [dict(t='rope', a0=at_ + 0.07, b0=round(c0 + q * lw, 2), y0=0.1, a1=at_ + 0.07, b1=round(c0 + q * lw, 2), y1=round(lh, 2), cls='hair') for q in (-0.6, -0.2, 0.2, 0.6)]
+        for y in (0.2, 0.52, 0.84):
+            nd.append(dict(t='plate', a=at_ + 0.06, b=c0, y=round(lh * y, 2), turn=90, d=0.05, c='#4d4038', pen=False, pts=[[round(e * p * lw, 2), q] for p, q in [(0.98, -0.07), (0.98, 0.07), (0.2, 0.06), (-0.1, 0.32), (-0.42, 0.42), (-0.62, 0.28), (-0.4, 0.27), (-0.22, 0.05), (-0.86, 0.03), (-0.86, -0.03), (-0.22, -0.05), (-0.4, -0.27), (-0.62, -0.28), (-0.42, -0.42), (-0.1, -0.32), (0.2, -0.06)][::e]]))
+        for k in range(3):                     # the saints in the jamb, each on its own small column
+            s_ = round(b + e * w * (0.335 + 0.066 * k), 2)
+            nd += [dict(t='plate', a=F0(6 - 2 * k) + 0.2, b=s_, y=0, turn=90, d=0.16, c=SHADE, pen='fine', pts=[[0.2, 0], [0.2, 1.5], [0.27, 1.62], [-0.27, 1.62], [-0.2, 1.5], [-0.2, 0]])]
+            nd += figure(k + (2 if e > 0 else 0) + int(abs(b)), F0(6 - 2 * k) + 0.3, s_, 1.62, h * 0.24, STONES[(k + 1) % 3], flip=e > 0, wide=0.85)
+    nd += figure(1, at_ + 0.2, b, 1.5, h * 0.23, PALE, wide=0.8)            # on the post
+nd += [dict(t='box', a=61, la=2.4, lb=41.4, y0=14.1, y1=14.6, c=PALE, plain=True), dict(t='box', a=61, la=2.6, lb=41.6, y0=19.4, y1=20.6, c=PALE, plain=True), dict(t='plate', **west(0)(1.5), y=14.6, turn=90, d=0.1, c='#a98f69', pen=False, pts=[[20.4, 0], [20.4, 4.8], [-20.4, 4.8], [-20.4, 0]])]
+for k in range(28):
+    b = round(-19.6 + 39.2 * k / 27, 2)
+    nd += figure((k * 7) % 5, 62.25, b, 14.6, 4.15, STONES[(k * 3) % 4], flip=k % 3 == 1, wide=0.95)
+nd += [dict(t='rope', a0=62.35, b0=round(-20.3 + 39.2 * k / 27, 2), y0=14.6, a1=62.35, b1=round(-20.3 + 39.2 * k / 27, 2), y1=19.4, cls='fine') for k in range(29)]
 nd += rose(west(0), 90, 27, 4.8)
 for b in (-13.1, 13.1):                         # two lights and a small round one under one arch
     nd += [dict(t='plate', **west(b)(0.14), y=21, turn=90, d=0.3, c=PALE, pts=pointed(8.4, 6.2, 11.6)), dict(t='plate', **west(b)(0.3), y=21.2, turn=90, d=0.06, c='#ecd9b2', pts=pointed(7.3, 5.8, 10.6))]
@@ -89,8 +134,8 @@ C.mark("Bishop's palace", nd_(-8, -42), F, [dict(t='box', a=0, la=46, lb=11, y0=
 NEUVE = (nd_(99, 0), nd_(205, 0))
 C.street(list(NEUVE), 'main', 6)     # the Rue Neuve Notre-Dame, straight and 6 m wide, cut by the bishop who began the cathedral
 C.mark('Hotel-Dieu', nd_(84, -32), F, [dict(t='box', a=0, la=44, lb=13, y0=0, y1=8, c=STONE, roof='gable', rise=8, rc=SLATE, over=0.3, win=dict(w=1.5, h=3.6, step=4.6, y=3, shape='pointed')), dict(t='box', a=25.5, la=8, lb=11, y0=0, y1=11, c=PALE, roof='gableb', rise=7, rc=SLATE, over=0.2, win=dict(w=2, h=5, step=5, y=3.5, shape='pointed'))], 18, c=STONE, on='low')
-C.mark('Stones before the cathedral', nd_(65.5, 0), F, [dict(t='box', a=0, b=b, la=0.5, lb=0.5, y0=0, y1=1, c=STONE, plain=True) for b in range(-16, 17, 4) if b], 1, c=STONE, on='low', loose=True)
-C.mark('Fountain of the parvis', nd_(72, 13), F, [dict(t='cyl', a=0, b=0, r=1.7, n=8, y0=0, y1=0.9, c=PALE), dict(t='turned', a=0, b=0, n=10, c=PALE, p=[[0.35, 0.9], [0.3, 2.4, 1], [0.6, 2.6], [0.1, 3.4]])], 3.4, c=PALE, on='low')
+C.mark('Stones before the cathedral', nd_(65.5, 0), F, [dict(t='turned', a=0, b=b, n=8, c=STONE, p=[[0.26, 0], [0.24, 0.8, 1], [0.16, 0.95], [0.02, 1.0]]) for b in range(-16, 17, 4) if b], 1, c=STONE, on='low', loose=True)
+C.mark('Fountain of the parvis', nd_(72, 13), F, [dict(t='cyl', a=0, b=0, r=1.7, n=8, y0=0, y1=0.9, c=PALE), dict(t='cyl', a=0, b=0, r=1.4, n=8, y0=0.8, y1=0.93, c='#8fc0cc'), dict(t='turned', a=0, b=0, n=10, c=PALE, p=[[0.45, 0.9, 1], [0.3, 1.15, 1], [0.27, 2.3, 1], [0.62, 2.55, 1], [0.62, 2.7, 1], [0.24, 2.95, 1], [0.2, 3.2], [0.02, 3.5]])], 3.4, c=PALE, on='low')
 C.square(Polygon([nd_(-84, -52), nd_(-84, 30), nd_(-205, 40), nd_(-205, -40)]).intersection(C.frame.difference(C.river.buffer(4))), 'Motte-aux-Papelards', garden=True)
 C.square(Polygon([nd_(-80, -54), nd_(-80, -26), nd_(-34, -26), nd_(-34, -54)]).difference(C.river.buffer(4)), "The bishop's garden", garden=True)
 for a_, b_, h_ in ((-92, -28, 8), (-104, 8, 9), (-122, -22, 7), (-140, 14, 8), (-66, -42, 6), (-52, -38, 6)):
@@ -247,6 +292,7 @@ C.ships += [dict(at=tv(24, 29), model='river-boat', bearing=306), dict(at=tv(37,
 dice = random.Random(1380)
 C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=C.m(2.35155, 48.8513), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))
 C.eye(nd_(200, 0), 20, (F + 180) % 360, pitch=80, fov=62, name='hero')   # down the Rue Neuve to the front of Notre-Dame
+C.eye(nd_(98, 4), 6, (F + 176) % 360, pitch=80, fov=62, name='doors')   # on the square before Notre-Dame: its three doors and the kings over them
 C.eye(C.m(2.35155, 48.8513), 13, 316, pitch=80, fov=62, name='river')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
 C.eye(EYE, 19, 201, pitch=80, fov=42, name='greve')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
 C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it

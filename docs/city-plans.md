@@ -412,3 +412,5 @@ Round 43:
 | Paris, the Hotel-Dieu | [along the south side of the square, by the river](https://www.notredamedeparis.fr/en/?p=3417) | its form: one hall and a chapel |
 | Paris, the west front | the building itself, measured by eye: three doors, 28 kings, the rose, the open gallery, two openings a side in each tower | the painting it had in the Middle Ages is left out |
 | Cordoba, the doors of the Great Mosque | [arch stones of two kinds by turns, on the San Esteban door too](https://www.ucm.es/bdiconografiamedieval/arco-dovelas-alternas); brick red against pale stone is recorded there for the first naves | the same red and white on every door |
+
+Round 44: Babylon opens on the Processional Way before the Ishtar Gate (the old view over the bridge is `bridge`). Notre-Dame's doors follow the front that stands today: pointed arches, a judge over each door with a row of small figures below, saints in the jambs. The figures are our own simple outlines, not copies of single statues, and three alike doors stand for the three different ones.

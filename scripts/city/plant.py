@@ -201,3 +201,12 @@ if __name__ == '__main__':
     for c in sys.argv[1:] or RULES:
         if c in RULES:
             build(c)
+        elif c != 'rome':       # a town without sown trees (Venice): its own ones out of the water all the same
+            base = os.path.join(ROOT, 'public', 'map-cities', c)
+            plan = json.load(open(os.path.join(base, 'plan.json'), encoding='utf-8'))
+            kept = dry(plan['trees'], json.load(open(os.path.join(base, 'water.geojson'), encoding='utf-8')))
+            print(f"{c}: {len(plan['trees']) - len(kept)} trees stood in the water, left out")
+            if len(kept) < len(plan['trees']):
+                plan['trees'] = kept
+                with open(os.path.join(base, 'plan.json'), 'w', encoding='utf-8') as f:
+                    f.write(json.dumps(plan, separators=(',', ':')))

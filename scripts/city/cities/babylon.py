@@ -160,8 +160,8 @@ for v0, v1, u in ((-460, 240, WB - 9), (330, 760, EB + 7), (-620, -210, EB + 7))
 C.grove(bar(-790, 265, WB - 14, 600), 27, 'palm', 13, 6)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, tamarisk=2)
-C.eye(at(-473, -174), 15, 71, pitch=79, fov=52, name='hero')   # over the street of the west bank, to the bridge and the tower beyond the river
-C.eye(at(203, 892), 9, (T + 180) % 360, pitch=79, fov=50, name='ishtar')   # on the Processional Way, before the Ishtar Gate
+C.eye(at(203, 892), 9, (T + 180) % 360, pitch=79, fov=50, name='hero')   # on the Processional Way, before the Ishtar Gate
+C.eye(at(-473, -174), 15, 71, pitch=79, fov=52, name='bridge')   # over the street of the west bank, to the bridge and the tower beyond the river
 C.view(at(60, 200), None, bearing=20, zoom=16.0, pitch=58)
 C.sign('babylon-etemenanki', 'The Tower of Babylon', at(0, 0), T, [dict(p) for p in tower if p['t'] == 'box' and p.get('la') == p.get('lb') or p.get('c') == BLUE], 100, -600, -480, c=BRICK, note='Etemenanki after the Esagila tablet; its height is argued over.')
 C.stands = (-590, -480)
