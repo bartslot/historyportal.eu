@@ -2512,9 +2512,9 @@ void main() {
         to = max(length(vec2(dot(dFdx(w), seam), dot(dFdy(w), seam))), 0.001);
       #endif
       #if KIND == 3
-        float pen3 = 1.0 - 0.45 * smoothstep(28.0, 90.0, air), slack = 0.13 + 0.42 * rest, hand3 = 0.7 + 0.7 * vn(p * 2.7);
+        float pen3 = 1.0 - 0.30 * smoothstep(28.0, 90.0, air), slack = 0.13 + 0.42 * rest, hand3 = 0.7 + 0.7 * vn(p * 2.7);
         inked = mix(line(s.x, joint * hand3, to) * step(slack, s.w) * mix(1.0, 0.8, l0), k2 < 0.001 ? 0.0 : 0.8 * line(sB.x, joint * 2.0 * hand3, to) * step(slack, sB.w), k2)
-          * 0.34 * step(0.20, vn(p * 1.6 + 23.0)) * pen3 * (1.0 - smoothstep(0.13, 0.20, fine));
+          * 0.34 * step(0.20, vn(p * 1.6 + 23.0)) * pen3 * (1.0 - smoothstep(0.24, 0.36, fine));
       #else
       inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), to) * 0.5 * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, max(fine, 0.6 * to)));
       #endif
