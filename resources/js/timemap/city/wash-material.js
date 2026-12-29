@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { noiseGlsl, noiseUniform } from './noise-table.js';
 import { WALL_LOOK_FN, WALL_LOOK_MAIN, WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUniform } from './wash-look.js';
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 import { ROOF_FINISH, roofField, roofFn } from './roof-look.js';
@@ -74,6 +75,7 @@ export const createCityUniforms = () => ({
   uSunDir: { value: sunDir() },
   uHazeCol: { value: new THREE.Color(HAZE) },
   uShadeMul: { value: shadeMultiplier() },
+  uNoise: noiseUniform(),                            // the washes' noise (noise-table.js)
   uNow: nowUniform(),                                // seconds, for what switches between far and near (lod-fade.js)
   uShare: { value: 1 },                              // how much of a mesh is drawn (lod-fade.js); a mesh that comes and goes has its own
   uNearSide: { value: 0 },                           // 1: the near ring's own houses, 0: the far ones they stand in for
@@ -214,11 +216,7 @@ float hash(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${noiseGlsl()}
 ${WASH_LOOK_FN}
 ${WALL_LOOK_FN}
 ${DETAIL_GLSL}
@@ -649,6 +647,7 @@ ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the h
 export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
   uniforms.uWashLook ??= { value: washLookUniform() };
   uniforms.uFadeFlip ??= { value: 0 };
+  uniforms.uNoise ??= noiseUniform();
   uniforms.uNow ??= nowUniform();
   uniforms.uShare ??= { value: 1 };
   uniforms.uNearSide ??= { value: 0 };

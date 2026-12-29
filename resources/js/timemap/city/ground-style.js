@@ -167,7 +167,7 @@ export function earthPattern(...a) { return drain(earthPatternSteps(...a)); }
  * Large marble slabs in rows, one repeating tile: rows of one height, each stone its own length and tone, fine joints
  * (styles.js ground.slabs: the colonnaded streets of the late Roman east, not Rome's rough basalt).
  */
-export function slabPattern(size = 512, colour = PAVING, rows = 14) {
+export function slabPattern(size = 512, colour = PAVING, rows = 14, pen = 0.34) {
   let s = 90001;
   const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
   const base = rgb(hex(colour)), ink = rgb(INK), data = new Uint8Array(size * size * 4);
@@ -181,7 +181,7 @@ export function slabPattern(size = 512, colour = PAVING, rows = 14) {
       const left = x - (ends[k - 1] ?? 0);
       for (let y = y0; y < y1; y++) {
         const wob = Math.sin((x * 2 * Math.PI * 5) / size + r * 1.7) * 0.8;
-        const joint = left < 1.6 || y - y0 < 1.6 + wob ? 0.34 : left < 4 || y - y0 < 4 ? 0.05 : 0;
+        const joint = left < 1.6 || y - y0 < 1.6 + wob ? pen : left < 4 || y - y0 < 4 ? 0.05 : 0;
         const i = (y * size + ((x + start) % size)) * 4, m = 0.965 + tone * 0.05;
         for (let c = 0; c < 3; c++) { const v = Math.min(255, base[c] * m); data[i + c] = Math.round(v + (ink[c] - v) * joint); }
         data[i + 3] = 255;
@@ -705,7 +705,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.kind === 'brick' ? ['slabs', [512, paving, G.rows]] : G.slabs ? ['worn', [512, paving, pavingWorn, dirt]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
+    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.kind === 'brick' ? ['slabs', [512, paving, G.rows, 0.22]]   /* (small bricks: at 0.34 their joints flickered from high up; Mac, check 53) */ : G.slabs ? ['worn', [512, paving, pavingWorn, dirt]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-stones', source: 'm0-open', type: 'fill', minzoom: 16.4, filter: ['==', ['get', 'look'], 'paved'], paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before); ids.push('m0-open-stones'); }
     for (const key of ['street', 'squares']) {

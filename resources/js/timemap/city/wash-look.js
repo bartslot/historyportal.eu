@@ -235,8 +235,6 @@ export const WALL_LOOK_MAIN = /* glsl */`
     // the blotches
     float bias = 0.075 * (1.0 - smoothstep(0.0, 2.4, dEnd)) + (flatTop ? 0.0 : 0.05 * (1.0 - smoothstep(0.0, 1.6, vHeight)));
     if (band) bias += 0.09 * smoothstep(1.0, 0.3, vRuv.y);
-    float f = blotchField(pk * (flatTop ? 1.0 : size) + wC * 3.0, mpp) + bias * (0.3 + 1.2 * wB) - 0.3 * none * (flatTop ? 0.0 : 1.0) + 0.05 * (wC - 0.35) + 0.025 * stain;
-    float fwF = max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
     float thr = mix(0.74, 0.585, uWall.y);
     // look5/drawn: the first wash of a wall is a shape of its own, laid inside the pen: along some stretches of an edge it stops a
     // few pixels short and the white of the sheet stays, along the others it runs to the line; its pigment gathered in a thin
@@ -270,21 +268,27 @@ export const WALL_LOOK_MAIN = /* glsl */`
       cW = mix(bare, bare * mix(vec3(1.0), tint1, amt), seeW);
       cW = mix(cW, mix(paperW, vec3(1.0, 0.975, 0.925), 0.25), 0.8 * seeW * (1.0 - in1) * pale);
     }
-    float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
     float seeB = seen * in1 * (1.0 - smoothstep(400.0, 1000.0, dist));
-    if (seeB > 0.0 && f > thr - 0.055 - fwF) for (int i = 0; i < 2; i++) {
-      float d = f - thr - (i == 0 ? -0.055 : 0.03);
-      float gp = d / fwF;                                                              // pixels in from the edge
-      float in_ = smoothstep(-0.6, 0.6, gp);
-      float rimP = in_ * (1.0 - smoothstep(0.8, 1.0 + clamp(0.05 / mpp, 1.2, 4.0), gp)) * (1.0 - 0.75 * lost);
-      float body = in_ * mix(1.0, smoothstep(0.0, 0.09, d), lost) * (0.8 + 0.4 * vnoise(pk * 2.7 + 9.0));
-      body *= 1.0 - 0.45 * LOOK5_WASH * smoothstep(0.015, 0.085, d);                    // look5: a blotch dries paler in its middle
-      vec3 t = i == 0 ? mix(vec3(1.0), tint1, 0.36) : mix(vec3(1.0), uWallTint, 0.62);
-      cW *= mix(vec3(1.0), t, seeB * body);
-      cW *= mix(vec3(1.0), mix(vec3(1.0), uWallTint, 0.62) * 0.945, seeB * rimP * smoothstep(0.30, 0.45, vnoise(pk * 1.1 + 5.0)));
+    if (dist < 1000.0) {
+      float f = blotchField(pk * (flatTop ? 1.0 : size) + wC * 3.0, mpp) + bias * (0.3 + 1.2 * wB) - 0.3 * none * (flatTop ? 0.0 : 1.0) + 0.05 * (wC - 0.35) + 0.025 * stain;
+      float fwF = max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
+      if (seeB > 0.0 && f > thr - 0.055 - fwF) {
+        float lost = smoothstep(0.52, 0.72, vnoise(pk * 0.37 + 31.0));                     // here and there the edge was wetted away
+        for (int i = 0; i < 2; i++) {
+          float d = f - thr - (i == 0 ? -0.055 : 0.03);
+          float gp = d / fwF;                                                              // pixels in from the edge
+          float in_ = smoothstep(-0.6, 0.6, gp);
+          float rimP = in_ * (1.0 - smoothstep(0.8, 1.0 + clamp(0.05 / mpp, 1.2, 4.0), gp)) * (1.0 - 0.75 * lost);
+          float body = in_ * mix(1.0, smoothstep(0.0, 0.09, d), lost) * (0.8 + 0.4 * vnoise(pk * 2.7 + 9.0));
+          body *= 1.0 - 0.45 * LOOK5_WASH * smoothstep(0.015, 0.085, d);                    // look5: a blotch dries paler in its middle
+          vec3 t = i == 0 ? mix(vec3(1.0), tint1, 0.36) : mix(vec3(1.0), uWallTint, 0.62);
+          cW *= mix(vec3(1.0), t, seeB * body);
+          cW *= mix(vec3(1.0), mix(vec3(1.0), uWallTint, 0.62) * 0.945, seeB * rimP * smoothstep(0.30, 0.45, vnoise(pk * 1.1 + 5.0)));
+        }
+      }
     }
     // the damp foot: a low wash with a torn top edge
-    if (!flatTop) {
+    if (!flatTop && dist < 320.0) {
     float footT = (0.22 + 0.55 * vnoise(vec2(p.x * 0.7, 3.7)) + 0.18 * vnoise(vec2(p.x * 4.1, 9.1))) * (wC > 0.7 ? 2.6 : wC < 0.3 ? 0.35 : 1.0);   // look3: on some walls it has climbed, on some there is hardly any
     float footD = (footT - vHeight) / max(fwidth(footT - vHeight), 1e-5);
     float foot = smoothstep(-0.6, 0.6, footD) * (1.0 - smoothstep(150.0, 320.0, dist));

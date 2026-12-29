@@ -236,16 +236,16 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   if (slate && !plain) return clay;                                // lead (a dome or a spire south of the slate): a wash, no tiles
   float near = smoothstep(3.2, 7.0, px);
   vec3 col = clay;
-  // look5/drawn: where the slope lies in the sun, away from its eave, the drawing rests in large ragged patches; the shaded
-  // slopes, the eaves and the ridges keep their tiles
-  float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
-  float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
-  // round 12 (Astra, twice): Paris's small flat tiles crowd more than Rome's, so there the pen rests longer, and in the shade too
-  float calm = (plain ? mix(0.42, 0.60, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.42, 0.56, restN) : smoothstep(0.36, 0.60, restN));
-  // round 26 (Astra: all is drawn equally clear): the pen lifts too where the brush did, in the bare patches and a little round them;
-  // inside, one line in five or so stays, and every tile is still told by its own tone
-  calm = max(calm, 0.51 * smoothstep(-0.05, 0.01, rfBare()));   // (0.51: some tiles in there keep their pen; with none a patch is a hole)
-  if (near > 0.0) {
+  if (near > 0.0) {   // (all of this for the tiles alone: a roof far off needs none of it)
+    // look5/drawn: where the slope lies in the sun, away from its eave, the drawing rests in large ragged patches; the shaded
+    // slopes, the eaves and the ridges keep their tiles
+    float litR = smoothstep(0.10, 0.45, dot(N, normalize(uSunDir)));
+    float restN = vnoise(vec2(m.x * 0.17 + key * 3.0, m.y * 0.26 + key)) * 0.7 + vnoise(vec2(m.x * 0.5, m.y * 0.7 + key * 2.0)) * 0.3;
+    // round 12 (Astra, twice): Paris's small flat tiles crowd more than Rome's, so there the pen rests longer, and in the shade too
+    float calm = (plain ? mix(0.42, 0.60, litR) : LOOK5_CALM * (0.35 + 0.65 * litR)) * smoothstep(0.5, 1.8, m.y) * (plain ? smoothstep(0.42, 0.56, restN) : smoothstep(0.36, 0.60, restN));
+    // round 26 (Astra: all is drawn equally clear): the pen lifts too where the brush did, in the bare patches and a little round them;
+    // inside, one line in five or so stays, and every tile is still told by its own tone
+    calm = max(calm, 0.51 * smoothstep(-0.05, 0.01, rfBare()));   // (0.51: some tiles in there keep their pen; with none a patch is a hole)
     vec3 a = rfTiles(clay, m, dx, dy, exp2(l0), key, U, slate, plain ? 0.0 : wx, calm);
     if (plain && wx > 0.0) a = mix(a, rfTiles(clay, m, dx, dy, exp2(l0 + 1.0), key, U, slate, 0.0, calm), wx);
     col = mix(col, a, near);
@@ -341,10 +341,12 @@ export const ROOF_FINISH = /* glsl */`
   if (roofOwn) {
     bool cool = roofCol.b > roofCol.r;
     col = roofCol * mix(vec3(1.0), cool ? vec3(0.88, 0.89, 0.92) : vec3(0.93, 0.86, 0.81), roofShade * unlit * (1.0 - 0.5 * airP));
-    float bareAt = rfBare();
-    float bareW = max(fwidth(bareAt), 1e-4), bareSee = (1.0 - smoothstep(110.0, 230.0, dist)) * smoothstep(0.35, 0.75, dot(col, vec3(0.5, 0.35, 0.15)) * 1.4);
-    col *= 1.0 - 0.10 * bareSee * smoothstep(-0.035, -0.004, bareAt) * (1.0 - smoothstep(-bareW, bareW, bareAt));
-    col = mix(col, vec3(0.985, 0.915, 0.80), 0.46 * bareSee * smoothstep(-bareW, bareW, bareAt));
+    if (dist < 230.0) {
+      float bareAt = rfBare();
+      float bareW = max(fwidth(bareAt), 1e-4), bareSee = (1.0 - smoothstep(110.0, 230.0, dist)) * smoothstep(0.35, 0.75, dot(col, vec3(0.5, 0.35, 0.15)) * 1.4);
+      col *= 1.0 - 0.10 * bareSee * smoothstep(-0.035, -0.004, bareAt) * (1.0 - smoothstep(-bareW, bareW, bareAt));
+      col = mix(col, vec3(0.985, 0.915, 0.80), 0.46 * bareSee * smoothstep(-bareW, bareW, bareAt));
+    }
     col *= mix(vec3(1.0), PL_CAST, clamp(vShade, 0.0, 1.0) * (1.0 - 0.6 * airP));
   }
 `;

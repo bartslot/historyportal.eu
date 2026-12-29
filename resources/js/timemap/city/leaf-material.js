@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { noiseGlsl, noiseUniform } from './noise-table.js';
 import { LEAF_RAMPS, LEAF_INK, SKY_HORIZON } from './palette.js';
 import { createCityUniforms } from './wash-material.js';
 import { LOD_FRAG_DECL, LOD_VERT_DECL, nowUniform } from './lod-fade.js';
@@ -144,11 +145,7 @@ float hash(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${noiseGlsl()}
 // the edge of a clump: a few rounded leaves between cusps, no two alike. Returns its radius (1 = the card's own) at q
 float scallop(vec2 q, float seed, float species) {
   if (abs(species - 4.0) < 0.5) return 0.84 + 0.05 * sin(atan(q.y, q.x) * 3.0 + seed * 40.0);   // a fruit: nearly round
@@ -350,6 +347,7 @@ export function createLeafMaterial(uniforms = createCityUniforms(), push = 0.17)
   const ramp = LEAF_RAMPS.flat().map((h) => new THREE.Color(h));
   uniforms.uNow ??= nowUniform();
   uniforms.uShare ??= { value: 1 };
+  uniforms.uNoise ??= noiseUniform();
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uRamp: { value: ramp }, uStyle: { value: LEAF_STYLE.slice() }, uInk: { value: new THREE.Color(LEAF_INK) }, uPaper: { value: new THREE.Color(SKY_HORIZON) } },
     defines: { PUSH: push.toFixed(3), ROWS: LEAF_RAMPS.length, FROND_K: '1.7' },

@@ -291,6 +291,35 @@ describe('street scene', () => {
       ms += 900; expect(at(26)).toBe(false); ms += 900; expect(at(26)).toBe(false);   // a step aside is none
     } finally { time.mockRestore(); g.userData.dispose(); }
   });
+  it('lets the pen lines of a house that gains its eave tiles come, and those it loses go; and its ridge tiles stay', () => {
+    let ms = performance.now();
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => ms), g = buildStreetScene(data, () => 0), now = g.userData.uniforms.uNow;
+    const at = (z) => g.userData.updateNear({ eye: [10, z], forward: [0, -1], ahead: 5, fade: 0.8 }), ink = () => g.getObjectByName('ink-near').geometry;
+    const line = (geo, e) => [0, 1, 2].flatMap((k) => [geo.attributes.aStart.getComponent(e, k), geo.attributes.aEnd.getComponent(e, k)]).join();
+    try {
+      expect(at(85)).toBe(true);
+      expect(g.userData.stats().pieces.eave).toBe(0);
+      expect(ink().attributes.aSince).toBeUndefined();
+      ms += 2000; at(85);
+      const old = ink(), had = new Set(Array.from({ length: old.instanceCount }, (_, e) => line(old, e))), step = Math.ceil((85 - 25) / 15);
+      for (let k = 1; k <= step; k++) { ms += 900; at(85 - (60 * k) / step); if (g.userData.stats().pieces.eave) break; }
+      expect(g.userData.stats().pieces.eave).toBeGreaterThan(0);
+      const geo = ink(), since = geo.attributes.aSince;
+      let come = 0, go = 0;
+      for (let e = 0; e < geo.instanceCount; e++) {
+        const t = since.getX(e), was = had.has(line(geo, e));
+        if (t > 0) { come++; expect(was).toBe(false); }
+        if (t < 0) go++;
+        if (t) expect(Math.abs(t)).toBeCloseTo(now.value, 1);
+      }
+      expect(come).toBeGreaterThan(5);
+      expect(go).toBeGreaterThan(0);
+      expect(geo.attributes.aHid.count).toBe(geo.instanceCount);
+      const codes = (name) => { const p = g.getObjectByName(name), M = new THREE.Matrix4(), out = []; for (let q = 0; q < p.count; q++) { p.getMatrixAt(q, M); out.push(M.elements[15]); } return out; };
+      expect(Math.max(...codes('roof.eave.unit')) - 2).toBeCloseTo(now.value, 1);      // the eave tiles come now
+      for (const c of codes('roof.imbrex')) expect(c - 2).toBeLessThan(now.value - 0.8);   // the ridge has long been there
+    } finally { time.mockRestore(); g.userData.dispose(); }
+  });
   it('rebuilds the houses round the eye in detail and hides them in the far mesh', () => {
     const g = buildStreetScene(data, () => 0);
     const far = g.userData.stats();

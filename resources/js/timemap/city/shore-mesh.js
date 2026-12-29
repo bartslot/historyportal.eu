@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { noiseGlsl, noiseUniform } from './noise-table.js';
 import { INK, HAZE } from './palette.js';
 import { fill, splat, polysOf, ringsOf, hollow } from './street-mesh.js';
 
@@ -261,7 +262,7 @@ varying float vW;
 uint hash1(uvec2 q) { q *= uvec2(1597334677u, 3812015801u); uint n = (q.x ^ q.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
 float h1(vec2 c) { return float(hash1(uvec2(ivec2(floor(c)) + 40000)) & 65535u) / 65535.0; }
 vec2 h2(vec2 c) { uint n = hash1(uvec2(ivec2(floor(c)) + 40000)); return vec2(float(n & 65535u), float(n >> 16)) / 65535.0; }
-float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+${noiseGlsl('vn')}
 float fbm(vec2 p) { return 0.55 * vn(p) + 0.3 * vn(p * 2.17 + 7.3) + 0.15 * vn(p * 4.9 + 3.1); }
 vec4 field(vec2 p) { vec4 t = texture2D(uField, (p - uBox.xy) / uBox.zw); return vec4((t.x * 255.0 - 127.5) / 127.5 * ${REACH.toFixed(1)}, (t.y * 255.0 - 127.5) / 127.5 * ${SHADOW_REACH.toFixed(1)}, t.z * ${H_MAX.toFixed(1)}, t.w); }
 float line(float d, float w, float px) { return 1.0 - smoothstep(max(w, 0.5 * px) - 0.5 * px, max(w, 0.5 * px) + 0.5 * px, d); }
@@ -490,7 +491,7 @@ export function shoreMesh({ f, poles, pos, uv, part, high, sheet, solids }, plan
   const seen = (hex) => { const c = new THREE.Color(hex).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); };   // mixed as seen, like the streets
   const v = plan.views?.start ?? plan.views?.hero ?? plan.view, b = ((v?.bearing ?? 0) * Math.PI) / 180, G = style.ground ?? {};
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uField: { value: tex }, uBox: { value: new THREE.Vector4(f.x0, f.z0, f.W * f.texel, f.H * f.texel) }, uStreet: { value: 1 },
+    uniforms: { uNoise: noiseUniform(), ...uniforms, uField: { value: tex }, uBox: { value: new THREE.Vector4(f.x0, f.z0, f.W * f.texel, f.H * f.texel) }, uStreet: { value: 1 },
       uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uWater: { value: seen(style.water ?? '#6babbc') }, uStone: { value: seen(banks.stone ?? '#ecdcc0') },
       uWall: { value: seen(style.walls?.[0] ?? '#f5ead2') }, uRoof: { value: seen(style.roof?.c?.[0] ?? '#d98d66') },
       uSand: { value: seen(banks.sand ?? '#ecdcbb') }, uGrass: { value: seen(banks.grass ?? '#c3cf94') }, uDirt: { value: seen(G.dirt ?? '#ecdcbc') },

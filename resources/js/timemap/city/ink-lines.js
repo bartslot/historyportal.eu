@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { INK } from './palette.js';
+import { FADE_S } from './lod-fade.js';
 import { createCityUniforms } from './wash-material.js';
 import { HAND_FRAG_DECL, HAND_FRAG_MAIN, HAND_VERT_DECL, HAND_VERT_MAIN, INK_HAND_UNIFORM } from './ink-hand.js';
 
@@ -19,6 +20,8 @@ attribute vec3 aEnd;
 attribute float aWeight;   // the class's weight, and over it 4 x (1: it runs on from the piece before, 2: into the next)
 #ifdef HIDE_NEAR
 attribute float aHid;      // index of the house an edge belongs to
+attribute float aSince;    // 0: there for good; t: it comes since then, -t: it goes (seconds, lod-fade.js clock): a near house drawn again with more in it
+uniform float uNow;
 uniform sampler2D uNearFlags;
 uniform sampler2D uGroundY;
 uniform float uRise;
@@ -61,6 +64,7 @@ void main() {
   #ifdef HIDE_NEAR
     float taken = texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r;
     mine *= uNearSide > 0.5 ? taken : 1.0 - taken;      // the pen of the one pales as that of the other firms up
+    if (aSince != 0.0) { float k = clamp((uNow - abs(aSince)) / ${FADE_S.toFixed(2)}, 0.0, 1.0); mine *= aSince > 0.0 ? k : 1.0 - k; }
   #endif
   if (mine < 0.003) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   vec3 s0 = aStart, s1 = aEnd;
@@ -205,9 +209,10 @@ void main() {
  * @param {Array<[number,number,number,number,number,number,number]>|Float32Array} segments
  *        ax,ay,az,bx,by,bz,weight per edge (flat Float32Array of 7 per edge also accepted)
  * @param {Float32Array|Uint16Array} [hids] one house index per edge, for a mesh that hides near houses
+ * @param {Float32Array|null} [since] per edge since when it comes or goes (aSince); none: all are there
  * @returns {THREE.InstancedBufferGeometry}
  */
-export function buildInkGeometry(segments, hids) {
+export function buildInkGeometry(segments, hids, since = null) {
   const flat = segments instanceof Float32Array ? segments : Float32Array.from(segments.flat());
   const count = Math.floor(flat.length / 7);
   const g = new THREE.InstancedBufferGeometry();
@@ -219,6 +224,7 @@ export function buildInkGeometry(segments, hids) {
   g.setAttribute('aEnd', new THREE.InterleavedBufferAttribute(buf, 3, 3));
   g.setAttribute('aWeight', new THREE.InterleavedBufferAttribute(buf, 1, 6));
   if (hids) g.setAttribute('aHid', new THREE.InstancedBufferAttribute(hids, 1));
+  if (since) g.setAttribute('aSince', new THREE.InstancedBufferAttribute(since, 1));
   g.instanceCount = count;
   return g;
 }
@@ -250,7 +256,7 @@ export function createInkMesh(segments, uniforms = createCityUniforms(), opts = 
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  if (opts.hids) material.defines = { HIDE_NEAR: '' };
+  if (opts.hids) { material.defines = { HIDE_NEAR: '' }; material.defaultAttributeValues.aSince = [0]; }
   const mesh = new THREE.Mesh(buildInkGeometry(segments, opts.hids), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;

@@ -346,7 +346,8 @@ export function inRings(geometry, local) {
 /** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
 const SIDE = 9;
 /** What the houses closest to the eye have more than the rest of the ring. */
-const EAVE_POOLS = new Set(['eave', 'imbrex', 'antefix']);
+// (the ridge tiles, 'imbrex', lie on the whole ring's roofs: listed here they went and came again with the eave tiles; Mac, check 53)
+const EAVE_POOLS = new Set(['eave', 'antefix']);
 const SIDE_POOLS = ['box', 'amphora', 'dolium', 'bowl'];
 
 /**
@@ -1350,6 +1351,35 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const parts = list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
     return { eye, parts, segs: inkOf(parts) };
   }
+  /**
+   * A house of the ring that gains or loses its eave tiles is drawn with other pen lines round them. The lines it had not come in FADE_S
+   * and those it has no more go, still drawn meanwhile: swapped at once, two in a hundred of the picture changed in one frame as
+   * the eye came to rest (Rome; Mac, check 53).
+   */
+  function goOver(segs, hids, parts, ids) {
+    const now = time.value, key = (a, q) => a[q] * 73.1 + a[q + 1] * 179.3 + a[q + 2] * 283.7 + a[q + 3] * 419.9 + a[q + 4] * 547.1 + a[q + 5] * 661.3;
+    const keys = (a) => { const s = new Set(); for (let q = 0; q < a.length; q += 7) s.add(key(a, q)); return s; };
+    let since = null, at = 0;
+    const gone = [];
+    parts.forEach((p, k) => {
+      const n = p.segs ? p.segs.length / 7 : p.edges.length, r = near.ring.get(ids[k]), mine = segs.subarray(at * 7, (at + n) * 7);
+      if (time.fade && r.lines && r.lines.eaves !== r.eaves) { r.over = { from: r.lines.segs, t: now }; time.until = Math.max(time.until, now + FADE_S); }
+      if (r.over && now - r.over.t >= FADE_S) r.over = null;
+      if (r.over) {
+        const had = keys(r.over.from), has = keys(mine), t = Math.max(r.over.t, 1e-3);
+        since ??= new Float32Array(segs.length / 7);
+        for (let e = 0; e < n; e++) if (!had.has(key(mine, e * 7))) since[at + e] = t;
+        for (let q = 0; q < r.over.from.length; q += 7) if (!has.has(key(r.over.from, q))) gone.push([r.over.from.subarray(q, q + 7), ids[k], -t]);
+      }
+      r.lines = { eaves: r.eaves, segs: mine };
+      at += n;
+    });
+    if (!gone.length) return { segs, hids, since };
+    const n = segs.length / 7, all = new Float32Array(segs.length + gone.length * 7), who = new Float32Array(n + gone.length), when = new Float32Array(n + gone.length);
+    all.set(segs); who.set(hids); when.set(since);
+    gone.forEach(([s, id, t], g) => { all.set(s, (n + g) * 7); who[n + g] = id; when[n + g] = t; });
+    return { segs: all, hids: who, since: when };
+  }
   /** @param {object|null} made facingOf the houses of `ring`, worked out a frame ahead */
   function fillFacing(made = null, ring = null) {
     const first = made ? ring.map(([i]) => i) : [], rest = made ? near.list.filter((i) => !first.includes(i)) : near.list.filter((i) => near.ring.has(i));
@@ -1360,9 +1390,10 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const hids = new Float32Array(segs.length / 7);
     let at = 0;
     parts.forEach((p, k) => { const n = p.segs ? p.segs.length / 7 : p.edges.length; hids.fill(ids[k], at, at += n); });
+    const pen = goOver(segs, hids, parts, ids);
     near.faceEye = made?.eye ?? more.eye;
     near.edges = hids.length;
-    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs, hids); }
+    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(pen.segs, pen.hids, pen.since); }
     const codes = ids.map((i) => near.ring.get(i).s.code), tiles_ = ids.map((i) => { const { s, e, eaves } = near.ring.get(i); return s.on && eaves ? e.code : s.code; });
     for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []), EAVE_POOLS.has(k) ? tiles_ : codes);
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { noiseGlsl, noiseUniform } from './noise-table.js';
 import { INK, HAZE } from './palette.js';
 
 // The streets close by, drawn by hand (look army round 2: the pavement was Astra's lowest score). One merged mesh over the
@@ -244,7 +245,7 @@ varying float vW;
 uint hash1(uvec2 q) { q *= uvec2(1597334677u, 3812015801u); uint n = (q.x ^ q.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
 float h1(vec2 c) { return float(hash1(uvec2(ivec2(floor(c)) + 40000)) & 65535u) / 65535.0; }
 vec2 h2(vec2 c) { uint n = hash1(uvec2(ivec2(floor(c)) + 40000)); return vec2(float(n & 65535u), float(n >> 16)) / 65535.0; }
-float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+${noiseGlsl('vn')}
 float fbm(vec2 p) { return 0.55 * vn(p) + 0.3 * vn(p * 2.17 + 7.3) + 0.15 * vn(p * 4.9 + 3.1); }
 
 // the field: metres to the kerb (+ on the road), to the street's edge (+ inside), to a shadow's edge (+ in it), to a wall
@@ -372,7 +373,11 @@ void main() {
     #elif KIND == 2
       size = 0.42; s = stones(w / size, 0.42); joint = 0.012;
     #elif KIND == 3
-      size = 1.0; s = herring(w, 0.24); joint = 0.007;
+      // as an inker draws a floor of small bricks: further off he draws fewer and larger ones, two sizes going over into each other
+      // (at one size they were gone from 60 to 95 m, where the map's own ground takes over with large ones; Mac, check 53)
+      float lv = clamp(log2(max(fine, 0.001) * 7.0 / 0.24), 0.0, 2.0), l0 = min(floor(lv), 1.0), k2 = smoothstep(0.3, 0.7, lv - l0), bs = 0.24 * exp2(l0);
+      vec4 sB = herring(w + 3.7, bs * 2.0);
+      size = 1.0; s = herring(w + 3.7 * l0, bs); joint = 0.007 * exp2(l0);
     #else
       size = 1.0; s = vec4(9.0, floor(w / 2.0), 1.0); joint = 0.0;
     #endif
@@ -391,7 +396,8 @@ void main() {
       col = mix(col, t2 < 0.5 ? uDirt : vec3(0.88, 0.865, 0.85), t < 0.45 ? 0.05 : t < 0.8 ? 0.28 : 0.6);
     #elif KIND == 3
       col = mix(vec3(0.955, 0.835, 0.745), t2 < 0.5 ? vec3(0.90, 0.72, 0.61) : vec3(0.965, 0.885, 0.80), t < 0.5 ? 0.2 : 0.75);
-      col = mix(col, vec3(0.965, 0.885, 0.81), 0.25 + 0.6 * smoothstep(0.02, 0.09, fine));
+      if (k2 > 0.0) col = mix(col, mix(vec3(0.955, 0.835, 0.745), h1(sB.yz + 57.0) < 0.5 ? vec3(0.90, 0.72, 0.61) : vec3(0.965, 0.885, 0.80), h1(sB.yz) < 0.5 ? 0.2 : 0.75), k2);
+      col = mix(col, vec3(0.965, 0.885, 0.81), 0.25 + 0.3 * smoothstep(0.02, 0.09, fine) + 0.3 * smoothstep(0.09, 0.16, fine));
     #else
       col = mix(uDirt, uBase, 0.35 + 0.5 * step(0.5, wash + 0.1 * (vn(p * 2.3) - 0.5)));
       // out on a wide open ground (Isfahan's square) the paths people and horses trod: pale, winding, crossing,
@@ -456,7 +462,13 @@ void main() {
       #elif KIND < 3
         to = max(length(vec2(dot(dFdx(w), seam), dot(dFdy(w), seam))), 0.001);
       #endif
-      inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), to) * (KIND == 3 ? 0.34 : 0.5) * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, max(fine, 0.6 * to) * (KIND == 3 ? 5.0 : 1.0)));
+      #if KIND == 3
+        float pen3 = 1.0 - 0.45 * smoothstep(28.0, 90.0, air), slack = 0.13 + 0.42 * rest, hand3 = 0.7 + 0.7 * vn(p * 2.7);
+        inked = mix(line(s.x, joint * hand3, to) * step(slack, s.w) * mix(1.0, 0.8, l0), k2 < 0.001 ? 0.0 : 0.8 * line(sB.x, joint * 2.0 * hand3, to) * step(slack, sB.w), k2)
+          * 0.34 * step(0.20, vn(p * 1.6 + 23.0)) * pen3 * (1.0 - smoothstep(0.13, 0.20, fine));
+      #else
+      inked = line(s.x * size, joint * (0.7 + 0.7 * vn(p * 2.7)), to) * 0.5 * gap * pen * (1.0 - smoothstep(size * 0.16, size * 0.42, max(fine, 0.6 * to)));
+      #endif
     #else
       // small stones and short dry strokes
       vec4 g = stones(p / (KIND == 4 ? 0.42 : 1.15), 1.0);
@@ -583,7 +595,7 @@ export function streetMesh({ f, position, uv, top, over, index }, uniforms, grou
   // the marks are mixed as they are seen (sRGB), like a wash on paper; the shader turns nothing round
   const seen = (hex) => { const c = new THREE.Color(hex).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); };
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uField: { value: tex }, uFieldSize: { value: new THREE.Vector2(f.width, f.height) }, uStreet: { value: 1 },
+    uniforms: { uNoise: noiseUniform(), ...uniforms, uField: { value: tex }, uFieldSize: { value: new THREE.Vector2(f.width, f.height) }, uStreet: { value: 1 },
       uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uBase: { value: seen(ground?.paving ?? '#fbf3e6') }, uWorn: { value: seen(ground?.worn ?? '#fff8ef') }, uDirt: { value: seen(ground?.dirt ?? '#ecdcbc') }, uShade: { value: new THREE.Vector3(...(ground?.shadow ?? [0.815, 0.795, 0.855])) },
       uWay: { value: new THREE.Vector2(Math.cos(f.way), Math.sin(f.way)) } },
     vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: raised,   // raised: the pen of a wall's foot goes no further than the walk
