@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapTransform, modelMatrix, offTheHorizon, EARTH_RADIUS_M } from '../maplibre-compat.js'
+import { mapTransform, modelMatrix, offTheHorizon, settleGround, EARTH_RADIUS_M } from '../maplibre-compat.js'
 
 /** Column-major 4x4 times a point. */
 const apply = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
@@ -70,5 +70,23 @@ describe('offTheHorizon', () => {
       expect(offTheHorizon({ pitch: 90 - fov / 2 + 0.5, fov })).toEqual({})
       expect(offTheHorizon({ pitch: 0, fov })).toEqual({})
     }
+  })
+})
+
+describe('settleGround', () => {
+  it('asks for one more frame per resting camera on hills, and then lets the map rest', () => {
+    let idle, asked = 0
+    const map = { terrain: {}, zoom: 19, on: (_, f) => { idle = f }, off: () => { idle = null }, getCenter: () => ({ lng: 10, lat: 36 }), getZoom: () => map.zoom, getPitch: () => 80, getBearing: () => 0, transform: { elevation: 0 }, triggerRepaint: () => { asked++ } }
+    const stop = settleGround(map)
+    idle(); idle(); idle()
+    expect(asked).toBe(1)
+    map.transform.elevation = 48   // the camera was lifted by that frame: the tiles are picked once more
+    idle(); idle()
+    expect(asked).toBe(2)
+    map.zoom = 18; map.terrain = null
+    idle()
+    expect(asked).toBe(2)
+    stop()
+    expect(idle).toBeNull()
   })
 })

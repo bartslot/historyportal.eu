@@ -51,7 +51,7 @@ def disc(r, v, n=12, u=0.0):
     return [[round(u + r * math.cos(2 * math.pi * k / n), 3), round(v + r * math.sin(2 * math.pi * k / n), 3)] for k in range(n)]
 
 
-def saint(a, b, y, h, robe, mantle, pose=0, hair=0, beard=True):
+def saint(a, b, y, h, robe, mantle, pose=0, hair=0, beard=True, veil=False):
     """A figure of the gold mosaics, laid of flat pieces as they are: halo, long robe with a mantle over one shoulder, a face, and in the hands a book, a staff or a blessing."""
     k, sg = h / 10.0, -1 if pose % 2 else 1
     def pl(d, c, pts, pen='hair'):
@@ -62,8 +62,15 @@ def saint(a, b, y, h, robe, mantle, pose=0, hair=0, beard=True):
            pl(0.12, SKIN, [[0.9, 0], [0.8, 0.35], [0.15, 0.35], [0.1, 0]], False), pl(0.12, SKIN, [[-0.1, 0], [-0.15, 0.35], [-0.8, 0.35], [-0.9, 0]], False),
            pl(0.15, HAIRS[hair], disc(0.84, 8.85), False), pl(0.19, SKIN, [[0.5, 8.15], [0.62, 8.75], [0.45, 9.25], [-0.45, 9.25], [-0.62, 8.75], [-0.5, 8.15], [-0.22, 7.7], [0.22, 7.7]], False)]
     if beard:
-        out.append(pl(0.22, HAIRS[hair], [[0.55, 8.4], [0.2, 8.18], [-0.2, 8.18], [-0.55, 8.4], [-0.4, 7.6], [0, 7.2], [0.4, 7.6]], False))
-    out += [pl(0.24, '#3f2e28', [[u + 0.13, 8.66], [u + 0.13, 8.86], [u - 0.13, 8.86], [u - 0.13, 8.66]], False) for u in (-0.27, 0.27)]
+        out.append(pl(0.22, HAIRS[hair], [[0.6, 8.5], [0.36, 8.3], [0.3, 8.28], [-0.3, 8.28], [-0.36, 8.3], [-0.6, 8.5], [-0.45, 7.7], [0, (7.1, 7.45, 6.7)[hair]], [0.45, 7.7]], False))
+    if veil:                                                # Mary: her mantle drawn over her head
+        out.insert(6, pl(0.145, mantle, [[1.25, 7.2], [1.0, 8.6], [0.72, 9.6], [0, 10.0], [-0.72, 9.6], [-1.0, 8.6], [-1.25, 7.2]]))
+    # large eyes under one line of brows, a long nose, a small mouth, as the mosaic makers laid them
+    dark = '#4a342b'
+    for u in (-0.27, 0.27):
+        out += [pl(0.24, '#fffaf0', [[u + 0.19, 8.72], [u, 8.84], [u - 0.19, 8.72], [u, 8.62]], False), pl(0.27, dark, [[u + 0.08, 8.65], [u + 0.08, 8.82], [u - 0.08, 8.82], [u - 0.08, 8.65]], False),
+                pl(0.24, dark, [[u + 0.24, 8.88], [u, 9.0], [u - 0.24, 8.88], [u - 0.24, 8.93], [u, 9.07], [u + 0.24, 8.93]], False)]
+    out += [pl(0.24, '#cf9a72', [[0.05, 8.9], [0.12, 8.36], [-0.1, 8.36], [-0.03, 8.9]], False), pl(0.25, '#b0574a', [[0.17, 8.14], [0.17, 8.22], [-0.17, 8.22], [-0.17, 8.14]], False)]
     if pose < 2:
         out += [pl(0.18, '#fbeed2', [[-0.1, 4.7], [-0.1, 6.1], [-1.15, 6.1], [-1.15, 4.7]]), pl(0.21, SKIN, disc(0.27, 4.9, 6, -0.6), False)]
     elif pose < 4:
@@ -86,7 +93,7 @@ for q, w in bays:
     for front, y, hs, spread in ((-35.9, 6.4, (3.7, 2.9), 0.25),) + (() if big else ((-36.15, 13.5, (4.6, 3.4), 0.28),)):
         for e, h in ((0, hs[0]), (-w * spread, hs[1]), (w * spread, hs[1])):
             who += 1
-            bas += saint(front, round(q + e, 2), y, h, *ROBES[who * 3 % 5], pose=(who * 7 + who // 5) % 6, hair=who % 3, beard=who % 4 != 0)
+            bas += saint(front, round(q + e, 2), y, h, *ROBES[who * 3 % 5], pose=(who * 7 + who // 5) % 6, hair=who % 3, beard=who % 4 != 0 and who % 5 != 1, veil=who % 5 == 1)
     # the upper arch: a gold mosaic (the great window in the middle), its crest a curve that sweeps up into a point
     r, y = w / 2 + 0.6, 14.2 if big else 13.2
     ux = -35.6

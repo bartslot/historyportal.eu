@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
-import { modelMatrix } from '../map/maplibre-compat.js';
+import { modelMatrix, settleGround } from '../map/maplibre-compat.js';
 import { sharePictures } from '../map/tile-pictures.js';
 import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
@@ -548,6 +548,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
   const arrived = () => { if (!map.isMoving()) setTimeout(letGo, 1500); if (!map.isMoving()) ahead = null; };   // (a change of lens in flight is a moveend too)
   map.on('moveend', arrived);
+  const settled = settleGround(map);
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
   const onWay = () => arrive(keptCities());   // the ground comes on during the way in, the hills rise at its end
@@ -1414,6 +1415,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('move', onWay);
       map.off('moveend', arrived);
       coolHills?.off();
+      settled();
       try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}

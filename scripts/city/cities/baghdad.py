@@ -162,7 +162,7 @@ C.trees = dict(palm=8, broadleaf=2)
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate
 C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman
-C.eye(pat(76, 22), 9, 236, pitch=76, fov=56, name='court')   # in the palace garden
+C.eye(pat(71, 1), 9, 226, pitch=77, fov=58, name='court')   # in the palace garden
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

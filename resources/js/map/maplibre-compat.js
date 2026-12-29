@@ -79,3 +79,21 @@ export const offTheHorizon = ({ pitch, fov }) => {
   const level = 90 - fov / 2, off = pitch - level
   return Math.abs(off) < HORIZON_GAP ? { pitch: level + (off > 0 ? HORIZON_GAP : -HORIZON_GAP) } : {}
 }
+
+/**
+ * One more frame when the map comes to rest on hills. MapLibre 6 picks the ground tiles of a frame with the heights it knew before it, then
+ * raises the camera to the ground under it and calls itself idle: on a hill (Carthage's Byrsa) five tiles in the front of the picture stayed
+ * out, and one saw the streaked skirts of their neighbours until the mouse moved (Mac check 38, 2026-12-29). Once per resting camera.
+ *
+ * @returns {() => void} stop
+ */
+export const settleGround = (map) => {
+  let last = ''
+  const again = () => {
+    if (!map.terrain) return
+    const c = map.getCenter(), now = [c.lng, c.lat, map.getZoom(), map.getPitch(), map.getBearing(), mapTransform(map)?.elevation].join()
+    if (now !== last) { last = now; map.triggerRepaint() }
+  }
+  map.on('idle', again)
+  return () => map.off('idle', again)
+}

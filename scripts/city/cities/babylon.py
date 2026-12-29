@@ -76,7 +76,16 @@ for a, h, s, bb in ((16, 20, 9, 9.5), (-10, 29, 12, 12)):
 ish += [dict(t='box', a=3, b=sg * 11, la=17, lb=4, y0=0, y1=15, c=BLUE, merlon='step') for sg in (-1, 1)]
 # Koldewey: rows of bulls and dragons by turns, one over the other, in white and yellow on the blue, each some 1.1 m high; five of the rows are drawn on the low gate and
 # those that rise over it on the high one, half as large again and fewer to a row, or they were lost from the street (our choice)
-DRAGON = [[-0.56, 0], [-0.46, 0], [-0.4, 0.24], [-0.3, 0.34], [-0.3, 0], [-0.2, 0], [-0.2, 0.3], [-0.14, 0.4], [0.1, 0.4], [0.1, 0], [0.2, 0], [0.2, 0.34], [0.26, 0.36], [0.34, 0], [0.44, 0], [0.36, 0.42], [0.34, 0.56], [0.42, 0.8], [0.5, 0.92], [0.7, 0.9], [0.72, 0.97], [0.54, 1.06], [0.5, 1.2], [0.45, 1.06], [0.36, 0.96], [0.26, 0.72], [0.16, 0.58], [-0.3, 0.56], [-0.42, 0.62], [-0.5, 0.8], [-0.5, 1.02], [-0.58, 1.08], [-0.58, 0.76], [-0.5, 0.5], [-0.46, 0.3]]
+def soft(pts, times=1):
+    """An outline cut with a knife, its corners taken off (Chaikin)."""
+    for _ in range(times):
+        pts = [q for (a, b), (c, d) in zip(pts, pts[1:] + pts[:1]) for q in ((a * 0.8 + c * 0.2, b * 0.8 + d * 0.2), (a * 0.2 + c * 0.8, b * 0.2 + d * 0.8))]
+    return [[round(a, 3), round(b, 3)] for a, b in pts]
+
+
+# the dragon of Marduk: a scaled body on a lion's forelegs and an eagle's hind legs, a long neck, a snake's head with an upright horn, a tail that ends in a sting
+DRAGON = soft([[-0.82, 0], [-0.5, 0], [-0.62, 0.14], [-0.52, 0.36], [-0.42, 0.34], [-0.44, 0.12], [-0.48, 0], [-0.16, 0], [-0.3, 0.14], [-0.24, 0.46], [0.2, 0.46], [0.22, 0], [0.44, 0], [0.34, 0.14], [0.38, 0.44], [0.5, 0.4], [0.56, 0], [0.8, 0], [0.7, 0.14], [0.64, 0.62], [0.74, 1.02], [0.84, 1.22],
+        [1.2, 1.2], [1.26, 1.29], [0.98, 1.44], [0.96, 1.78], [0.86, 1.76], [0.82, 1.5], [0.64, 1.38], [0.5, 1.02], [0.38, 0.8], [-0.2, 0.68], [-0.6, 0.74], [-0.86, 0.52], [-1.02, 0.6], [-1.12, 0.95], [-1.02, 1.22], [-0.82, 1.24], [-0.92, 1.42], [-1.16, 1.38], [-1.3, 0.95], [-1.18, 0.46], [-0.84, 0.28]])
 BULL = [[-0.62, 0], [-0.5, 0], [-0.42, 0.3], [-0.3, 0.42], [-0.34, 0], [-0.22, 0], [-0.14, 0.42], [0.18, 0.4], [0.14, 0], [0.26, 0], [0.34, 0.4], [0.42, 0.4], [0.46, 0], [0.58, 0], [0.56, 0.46], [0.66, 0.6], [0.84, 0.62], [0.9, 0.72], [0.84, 0.9], [0.98, 1.08], [0.92, 1.2], [0.86, 1.02], [0.7, 1.02], [0.52, 1.0],
         [0.3, 0.92], [-0.1, 0.84], [-0.5, 0.88], [-0.66, 0.8], [-0.74, 0.4], [-0.7, 0.12], [-0.64, 0.14], [-0.64, 0.42], [-0.58, 0.5]]
 WHITE_, YEL = '#fdf3da', '#efc566'
@@ -89,9 +98,9 @@ def beasts(a, b, turn, along, ys, face, k=1.65):
         for s in along:
             x, z = round(a + math.cos(t) * s, 2), round(b + math.sin(t) * s, 2)
             if i % 2:
-                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.24, c=WHITE_ if face else YEL, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in DRAGON]))
+                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.12, c=WHITE_ if face else YEL, pts=[[round(p * k * 0.77, 2), round(q * k * 0.77, 2)] for p, q in DRAGON]))
             else:
-                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.24, c=YEL if face else WHITE_, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in BULL]))
+                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.12, c=YEL if face else WHITE_, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in BULL]))
 
 
 rows = [0.9, 3.2, 6.45, 8.75, 11.95]   # two rows between every pair of yellow bands (5.5 m apart)
@@ -99,15 +108,22 @@ for sg in (-1, 1):
     beasts(20.6, sg * 9.5, -sg * 90, (-2.4, 2.4), rows, 1)                       # the low gate's front, walking to the way through
     beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [22.9, 25.2], 0)             # the high gate over it
     beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [14.25, 17.45, 19.75], 0)     # and the side to the town
-    beasts(16, sg * 4.9, 0, (-2.2, 2.2), rows, 1)
 C.mark('Ishtar Gate', at(207, 800), T, ish, 29, c=BLUE, on='low')
 for sg in (-1, 1):
     C.wall_line('Processional wall', LineString([at(207 + sg * 13, 828), at(207 + sg * 13, 1010)]), 9, 5, dict(every=26, size=7, h=10.5), 'step', seg=200, c=BLUE, bands=dict(step=3.4, h=0.5, c=GOLD))
 # the striding lions along the way, some sixty to a side (Koldewey), yellow and white by turns, walking out of the town to meet whoever comes; ours stand a little larger, one row
-LION = [[-1.35, 0], [-0.95, 0], [-0.9, 0.35], [-0.65, 0.75], [0.35, 0.72], [0.45, 0], [0.85, 0], [0.8, 0.8], [1.15, 0.4], [1.3, 0], [1.65, 0], [1.6, 0.25], [1.4, 0.5], [1.2, 1.05], [1.5, 1.12], [1.85, 1.3], [1.95, 1.5], [1.7, 1.72], [1.5, 2.0], [1.05, 2.1], [0.65, 1.9], [0.45, 1.5],
-        [-0.8, 1.42], [-1.35, 1.3], [-1.75, 0.95], [-2.1, 0.55], [-2.4, 0.5], [-2.4, 0.3], [-2.0, 0.3], [-1.65, 0.65], [-1.55, 0.35]]
+LION = soft([[-1.45, 0], [-0.95, 0], [-1.05, 0.2], [-0.72, 0.72], [0.25, 0.7], [0.3, 0.2], [0.12, 0], [0.62, 0], [0.6, 0.6], [0.95, 0.62], [1.15, 0.2], [1.1, 0], [1.6, 0], [1.42, 0.25], [1.3, 0.95], [1.5, 1.2], [1.3, 2.0], [0.6, 1.75], [0.2, 1.5],
+        [-0.8, 1.42], [-1.3, 1.36], [-1.8, 1.0], [-2.25, 0.7], [-2.5, 0.78], [-2.55, 0.62], [-2.2, 0.5], [-1.7, 0.75], [-1.45, 0.8], [-1.6, 0.45], [-1.35, 0.2]])
+MANE = soft([[0.3, 1.5], [0.1, 1.15], [0.35, 0.8], [0.7, 0.62], [1.0, 0.7], [1.3, 0.95], [1.5, 1.3], [1.45, 1.95], [1.2, 2.2], [0.8, 2.12], [0.5, 1.85]])
+FACE = soft([[1.12, 1.95], [1.02, 1.6], [1.12, 1.3], [1.4, 1.12], [1.8, 1.16], [1.92, 1.34], [1.9, 1.55], [1.62, 1.72], [1.42, 1.98], [1.25, 2.06]])
+EYE, JAW = [[1.42, 1.62], [1.42, 1.72], [1.56, 1.72], [1.56, 1.62]], [[1.5, 1.27], [1.5, 1.33], [1.88, 1.36], [1.86, 1.29]]
+TUFT = soft([[-2.45, 0.86], [-2.72, 0.92], [-2.9, 0.72], [-2.72, 0.52], [-2.45, 0.56]])
 for sg in (-1, 1):
-    lions = [dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=0.14, c=(YEL, WHITE_)[(k + sg) % 2], pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in LION]) for k in range(34)]
+    lions = []
+    for k in range(34):
+        fur, mane = ((YEL, '#c4813a'), (WHITE_, YEL))[(k + sg) % 2]
+        for d, c, shape, pen in ((0.12, fur, LION, 'fine'), (0.17, mane, MANE, 'hair'), (0.17, mane, TUFT, False), (0.21, fur, FACE, 'hair'), (0.25, '#4a3a30', EYE, False), (0.25, '#4a3a30', JAW, False)):
+            lions.append(dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=d, c=c, pen=pen, pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in shape]))
     C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.44, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
 WT = dict(every=40, size=13, h=19)
 C.wall_line('Inner town wall', LineString([at(-244, 782), at(186, 782)]), 14, 8, WT, 'step', seg=220, c=BRICK)

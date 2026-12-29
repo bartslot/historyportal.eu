@@ -162,6 +162,7 @@ def victory(q, e):
             pl(0.12, LIT, [[-0.5, 6.9], [-1.5, 7.7], [-2.35, 8.7], [-2.05, 9.0], [-1.2, 8.1], [-0.3, 7.4]]),
             pl(0.12, '#cdb08a', [[round(0.62 * math.cos(math.pi * i / 6), 2), round(8.2 + 0.72 * math.sin(math.pi * i / 6), 2)] for i in range(12)]),
             pl(0.15, LIT, [[-0.62, 8.05], [-0.5, 8.55], [0.1, 8.65], [0.25, 8.0], [0.0, 7.5], [-0.4, 7.55]], False),
+            *(pl(0.17, '#8d7355', q, False) for q in ([[-0.44, 8.14], [-0.44, 8.24], [-0.24, 8.24], [-0.24, 8.14]], [[-0.1, 8.14], [-0.1, 8.24], [0.08, 8.24], [0.08, 8.14]], [[-0.32, 7.9], [-0.24, 8.12], [-0.18, 7.9]], [[-0.36, 7.73], [-0.36, 7.79], [-0.08, 7.79], [-0.08, 7.73]])),
             *([] if e < 0 else [pl(0.1, '#c9c08a', [[round(-3.11 + 0.95 * math.cos(math.pi * i / 6), 2), round(9.2 + 0.95 * math.sin(math.pi * i / 6), 2)] for i in range(12)]),
             pl(0.12, MID, [[round(-3.11 + 0.55 * math.cos(math.pi * i / 4), 2), round(9.2 + 0.55 * math.sin(math.pi * i / 4), 2)] for i in range(8)], False)])]
 
@@ -230,7 +231,7 @@ C.trees = dict(cypress=5, broadleaf=4, plane=1)
 C.ships = [dict(model='dromon', at=C.ll(p), bearing=b) for p, b in (((330, -640), 215), ((560, -330), 30), ((-240, -860), 262), ((640, 420), 340), ((130, 900), 300))]
 p = way.interpolate(88)
 C.view((p.x, p.y), None, bearing=round(BR, 1) % 360, zoom=19.35, pitch=78.5, name='hero')
-C.eye((FX - 46, FY - 30), 7, 58, pitch=80, fov=62, name='constantine')   # in Constantine's forum: the column, the Senate house to the left, the way to Hagia Sophia behind it
+C.eye((FX - 54, FY - 35), 17, 58, pitch=80, fov=67, name='constantine')   # in Constantine's forum: the column, the Senate house to the left, the way to Hagia Sophia behind it
 C.view((60, -90), None, bearing=60, zoom=16.4, pitch=60)
 C.sign('constantinople-hagia-sophia', 'Hagia Sophia', HS, 123, [p for p in hs if p['t'] not in ('arcade',) and abs(p.get('b', 0)) < 40], 80, 537, None, c=STONE)
 C.stands = (548, 1204)
