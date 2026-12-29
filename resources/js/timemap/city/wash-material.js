@@ -3,6 +3,7 @@ import { WALL_LOOK_FN, WALL_LOOK_MAIN, WASH_LOOK_FN, WASH_LOOK_MAIN, washLookUni
 import { HAZE, PAINT_LIGHT, PAPER_WASH, PIGMENT_POOL, SHADE_WARM, sunDir } from './palette.js';
 import { ROOF_FINISH, roofField, roofFn } from './roof-look.js';
 import { DETAIL_GLSL, detailUniforms } from './detail-marks.js';
+import { FINE_BAND, FINE_M, FINE_UP, LOD_FRAG_DECL, LOD_VERT_DECL, nowUniform } from './lod-fade.js';
 import { PIECE_LOOK_FN, PIECE_LOOK_MAIN, PIECE_VERT_DECL, PIECE_VERT_MAIN } from './piece-look.js';
 
 // The watercolour wash for everything generated: houses, roofs, kit pieces, trees. One ShaderMaterial,
@@ -36,7 +37,7 @@ export const TILE_LIP = 0.045;
 /** `ruv` is stored in 1/RUV_Q metres, so it packs into 16 bits. */
 export const RUV_Q = 64;
 /** Values of the `mat` attribute. */
-export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20, tile: 21, insula: 22 };   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
+export const MAT = { plaster: 0, roof: 1, timber: 2, stone: 3, foliage: 4, cover: 5, band: 6, window: 7, opening: 8, outline: 9, outlineTri: 10, garden: 11, tomb: 12, tombRound: 13, tileEnd: 14, lattice: 15, brick: 16, cloth: 17, rail: 18, ashlar: 19, corbels: 20, tile: 21, insula: 22, frame: 23 };   // frame: the timbers on a far house's walls, which pale out by distance   // band: the shadow under an eave (hatched near); window: a painted window (ruv 0..1 across it); opening: a painted door or arch
 // tomb, tombRound (12-23, the Via Appia's monuments, tombs.js): stone washed and hatched as the town's walls are (ruv.x: metres
 // round the monument's outline, so the strokes hold still), the shade side cross-hatched; a round one is shaded round and
 // the pen runs down its silhouette
@@ -73,7 +74,10 @@ export const createCityUniforms = () => ({
   uSunDir: { value: sunDir() },
   uHazeCol: { value: new THREE.Color(HAZE) },
   uShadeMul: { value: shadeMultiplier() },
-  uNearFlags: { value: null },                       // one texel per house: 255 = drawn by the near ring instead
+  uNow: nowUniform(),                                // seconds, for what switches between far and near (lod-fade.js)
+  uShare: { value: 1 },                              // how much of a mesh is drawn (lod-fade.js); a mesh that comes and goes has its own
+  uNearSide: { value: 0 },                           // 1: the near ring's own houses, 0: the far ones they stand in for
+  uNearFlags: { value: null },                       // one texel per house: how far the near ring has taken it over, 255 = wholly
   uGroundY: { value: null },                         // one texel per house (float): its ground in local metres, for uRise in the ink
   uRise: { value: 1 },
   uDeep: { value: 0 },                               // (step 15: 0 until the map says the terrain hides them) 1: the walls' deep feet reach down (terrain drawn in depth with the houses); 0: the plain skirt
@@ -102,7 +106,9 @@ attribute float iVariant;  // which variant an instance wears
 #ifdef HIDE_NEAR
 attribute float hid;       // index of the house a vertex belongs to
 uniform sampler2D uNearFlags;
+uniform float uNearSide;
 #endif
+${LOD_VERT_DECL}
 varying vec3 vColor;
 varying vec3 vWorld;
 varying vec3 vHint;
@@ -113,13 +119,16 @@ varying vec2 vRuv;
 varying float vW;
 uniform float uRise;
 uniform float uDeep;
+uniform vec3 uEye;
 ${PIECE_VERT_DECL}
 void main() {
   vec3 p = position;
   vec3 n = normal;
   vec2 uv2 = ruv / ${RUV_Q.toFixed(1)};
   vColor = color;
+  vShare = uShare;
   #ifdef USE_INSTANCING
+    vShare = shareOf(instanceMatrix[3][3]);
     p = (instanceMatrix * vec4(p, 1.0)).xyz;
     n = mat3(instanceMatrix) * n;
     uv2 *= vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));   // a stretched run keeps its joints in metres
@@ -143,6 +152,11 @@ void main() {
   vHeight = max(height, 0.0);
   vShade = shade;
   vMat = mat;
+  if (abs(mat - 23.0) < 0.5) {      // a timber frame far off: under a pixel wide soon, it goes little by little (house-sides.js frameEnd)
+    float end = ${FINE_M.toFixed(1)} + ${FINE_UP.toFixed(1)} * max(0.0, uEye.y - 30.0);
+    vMat = 2.0;
+    vShare = 1.0 - smoothstep(end - ${FINE_BAND.toFixed(1)}, end, distance(uEye.xz, vWorld.xz));
+  }
   vRuv = uv2;
 ${PIECE_VERT_MAIN}
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -152,8 +166,10 @@ ${PIECE_VERT_MAIN}
     if (abs(vid - iVariant) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // not this instance's crown: off screen
   #endif
   #ifdef HIDE_NEAR
-    if (texelFetch(uNearFlags, ivec2(int(hid + 0.5), 0), 0).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    float taken = texelFetch(uNearFlags, ivec2(int(hid + 0.5), 0), 0).r;
+    if (uNearSide > 0.5) vShare = taken; else if (taken > 0.002) vShare = taken - 1.0;
   #endif
+  if (abs(vShare) < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vW = gl_Position.w;
 }`;
 
@@ -162,6 +178,7 @@ uniform float uMPerW;
 uniform vec2 uHaze;
 uniform float uFade;
 uniform float uFadeFlip;
+${LOD_FRAG_DECL}
 uniform vec3 uSunDir;
 uniform vec3 uHazeCol;
 uniform vec3 uShadeMul;
@@ -214,6 +231,7 @@ const float POOL_DEEP = ${PIGMENT_POOL.deep.toFixed(3)};
 ${roofFn({ tileW: TILE_W, course: FIELD_COURSE, coverCourse: TILE_COURSE })}
 void main() {
   float drop = hash(floor(gl_FragCoord.xy));
+  if (notMine(drop)) discard;
   if (uFadeFlip > 0.5 ? drop < 1.0 - uFade : drop >= uFade) discard;   // flipped: the far sign (amphitheatre.js invertFade)
 
   vec3 fn = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -631,6 +649,9 @@ ${ROOF_FINISH}  // LIGHT: the distance pales into the warm air long before the h
 export function createWashMaterial(uniforms = createCityUniforms(), opts = {}) {
   uniforms.uWashLook ??= { value: washLookUniform() };
   uniforms.uFadeFlip ??= { value: 0 };
+  uniforms.uNow ??= nowUniform();
+  uniforms.uShare ??= { value: 1 };
+  uniforms.uNearSide ??= { value: 0 };
   const m = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: VERT,

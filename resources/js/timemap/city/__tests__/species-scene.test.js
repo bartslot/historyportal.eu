@@ -3,7 +3,8 @@
 // recorded from the scene before the species came in; its views again on 2026-12-24, when the Palatine's 66 trees joined, when
 // the fora came (six trees over 590 m off went, some of the hill's moved) and when the far town was sown anew, far-roofs.js (a few
 // give way to its blocks): the town's own kept their places and numbers; on 2026-12-25 each tree got its own width and lean, the
-// counts in every view the same).
+// counts in every view the same; on 2026-12-29 a tree keeps its drawing a little past where it changes, and none of the middle ones is
+// drawn in full to save a call: a few more in the second and third view).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

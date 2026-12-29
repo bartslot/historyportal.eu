@@ -22,7 +22,9 @@ attribute float aHid;      // index of the house an edge belongs to
 uniform sampler2D uNearFlags;
 uniform sampler2D uGroundY;
 uniform float uRise;
+uniform float uNearSide;
 #endif
+uniform float uShare;     // how much of the mesh is drawn (lod-fade.js)
 uniform float uMPerW;
 uniform vec2 uInkFade;
 uniform vec3 uInkAir;     // the pen goes finer and paler with distance: from, to (metres), how much
@@ -49,13 +51,18 @@ void main() {
   // round 4: a landmark's lines run round it in many short pieces: with ends cut or pieces dropped far off they read as dashes
   bool landmark = joints > 3.5, whole = landmark;
   joints = mod(joints, 4.0);
-#ifndef HIDE_NEAR
+#ifdef HIDE_NEAR
+  if (uNearSide > 0.5) whole = true;
+#else
   whole = true;
 #endif
+  float mine = abs(uShare);
   vWt = wt; vJoin = vec3(0.0); vBreak = vec3(0.0);
   #ifdef HIDE_NEAR
-    if (texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
+    float taken = texelFetch(uNearFlags, ivec2(int(aHid + 0.5), 0), 0).r;
+    mine *= uNearSide > 0.5 ? taken : 1.0 - taken;      // the pen of the one pales as that of the other firms up
   #endif
+  if (mine < 0.003) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   vec3 s0 = aStart, s1 = aEnd;
   #ifdef HIDE_NEAR
     // the house rises from its ground as its wash does (wash-material.js, uRise)
@@ -126,7 +133,7 @@ void main() {
   gl_Position = vec4(ndc * w, z * w, w);
   vW = w;
   vFade = uMPerW > 0.0 ? 1.0 - smoothstep(uInkFade.x, uInkFade.y, w * uMPerW) : 1.0;
-  vFade *= (1.0 - 0.6 * air) * handKeep;
+  vFade *= (1.0 - 0.6 * air) * handKeep * mine;
   if (handKeep < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; }
 }`;
 
@@ -224,6 +231,8 @@ export function buildInkGeometry(segments, hids) {
  * @returns {THREE.Mesh} one draw call
  */
 export function createInkMesh(segments, uniforms = createCityUniforms(), opts = {}) {
+  uniforms.uShare ??= { value: 1 };
+  uniforms.uNearSide ??= { value: 0 };
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...uniforms,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createWashMaterial, createCityUniforms, MAT, RUV_Q } from './wash-material.js';
 import { createInkMesh } from './ink-lines.js';
+import { Switch, nowUniform } from './lod-fade.js';
 import { STONE, PLASTER, BRICK, ROOF, OPENING_DEEP, INK_WEIGHTS } from './palette.js';
 import { buildHouse, seeded, SKIRT } from './house-kit.js';
 import { tombFootprint, mapLocal } from './no-overlap.js';
@@ -419,7 +420,7 @@ export function* buildTombsSteps(tombs, origin, groundAt, base, uniforms = creat
     footprints.push({ id: t.id, footprint: ring, y });
     if (footprints.length % 48 === 0) yield;
   }
-  const material = createWashMaterial(uniforms);
+  const time = uniforms.uNow ??= nowUniform();
   const parts = [];
   // A chunk's mesh and ink are built only once the eye comes within BUILD_AHEAD_M of it, one chunk per frame at most
   // (Bart 12-23, zooming in 13 % slower with the road: its 681 tombs were built in one step of 100-250 ms on the way in,
@@ -429,31 +430,32 @@ export function* buildTombsSteps(tombs, origin, groundAt, base, uniforms = creat
     for (const [t, ring, y] of part.userData.list) addTomb(B, t, ring, y, seeded(7717 + Number(String(t.id).replace(/\D/g, '') || 1) * 13), road.length > 1 ? nearest(local(t.center)) : null);
     const { geometry, ink, triangles } = B.finish();
     const key = part.userData.key;
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry, createWashMaterial(part.userData.own));
     mesh.name = `tombs-wash-${key}`;
     part.add(mesh);
-    if (ink.length) { const lines = createInkMesh(ink, uniforms); lines.name = `tombs-ink-${key}`; part.add(lines); }
+    if (ink.length) { const lines = createInkMesh(ink, part.userData.own); lines.name = `tombs-ink-${key}`; part.add(lines); }
     Object.assign(part.userData, { built: true, triangles, edges: ink.length });
   };
   for (const [key, list] of chunks) {
     const part = new THREE.Group();
     part.name = `tombs-${key}`;
     part.visible = false;
-    part.userData = { key, list, spots: list.map(([t]) => local(t.center)), built: false, triangles: 0, edges: 0 };
+    part.userData = { key, list, spots: list.map(([t]) => local(t.center)), built: false, triangles: 0, edges: 0, s: new Switch(false), own: { ...uniforms, uShare: { value: 1 } } };
     parts.push(part);
     group.add(part);
   }
   const within = (p, e, r) => p.userData.spots.some(([x, z]) => Math.hypot(x - e.x, z - e.z) < r);
   // shown by the eye's distance (the Baths of Caracalla, 200 m across, count from their middle: 1.1 km from the hero's eye) (uniforms.uEye, the group's metres), when the scene's matrices are brought up to date for a frame
+  const turn = (p, want) => { const { s, own } = p.userData; s.turn(want, time); const v = own.uShare.value = s.share(time.value); p.visible = v !== 0; };   // softly (lod-fade.js)
   const show = () => {
     const e = uniforms.uEye.value;
     let next = null, nextShown = false;
     for (const p of parts) {
-      const near = within(p, e, TOMB_SHOW_M);
+      const near = within(p, e, TOMB_SHOW_M * (p.userData.s.on ? 1.07 : 1));
       if (!p.userData.built && (near || within(p, e, TOMB_SHOW_M + BUILD_AHEAD_M)) && (!next || (near && !nextShown))) { next = p; nextShown = near; }
-      p.visible = near && p.userData.built;
+      turn(p, near && p.userData.built);
     }
-    if (next) { build(next); next.visible = nextShown; }
+    if (next) { build(next); turn(next, nextShown); }
   };
   const update = group.updateMatrixWorld.bind(group);
   group.updateMatrixWorld = (force) => { show(); update(force); };

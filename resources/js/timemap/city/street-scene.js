@@ -4,6 +4,7 @@ import { buildHouse, seeded, lotMetrics, SKIRT, clampFeet, FLOOR_H } from './hou
 import { detailUniforms } from './detail-marks.js';
 import { createCityUniforms, createWashMaterial, RUV_Q, TILE_W } from './wash-material.js';
 import { createInkMesh, buildInkGeometry } from './ink-lines.js';
+import { FADE_S, Switch, clock, frameEnd, nowUniform } from './lod-fade.js';
 import { createTreeMeshes } from './trees.js';
 import { buildTombsSteps } from './tombs.js';
 import { buildGreat } from './circus.js';
@@ -18,7 +19,7 @@ import { geometryData, geometryFrom, inkTogether } from './town-data.js';
 import { planField } from './plan-field.js';
 import { cityIndex, wallClearance, hangCheck, mapLocal, jutRoom, besideOf, roofReach } from './no-overlap.js';
 import { styleOf } from './styles.js';
-import { GROUPS, FINE_M, sortSides, seenSides, groupSeen, edgeSides } from './house-sides.js';
+import { GROUPS, sortSides, seenSides, groupSeen, edgeSides } from './house-sides.js';
 import { buildVernacular } from './vernacular.js';
 import { buildMonument } from './monuments.js';
 import { streetDataSteps, streetMesh, STREET_FADE } from './street-mesh.js';
@@ -44,6 +45,8 @@ export const NEAR_RADIUS = 100;
 export const EAVE_RADIUS = 56;   // round 4: was 72; beyond it a tile end is three pixels wide
 /** The ring is refilled when its focus has moved this far. */
 export const NEAR_STEP = 40;
+/** A house that has its eave units keeps them this much further out (metres), or they came and went at every refill. */
+const EAVE_KEEP = 24;
 /** The focus lies at most this far in front of the eye, on the ground. */
 export const NEAR_AHEAD = 70;
 const CACHE_MAX = 600;
@@ -83,6 +86,13 @@ export const TREE_THIN = 260;
  *  shrub of a court is drawn; counted again once the eye has moved HIGH_STEP. */
 export const HIGH_THIN = 620;
 const HIGH_STEP = 120;
+/** Which trees stand, and how fully drawn, is asked again once the eye has moved this far along the ground (and a tenth of its height), or
+ *  turned ten degrees: a tree at a time as one walks. With the ring's 40 m a whole wood changed at once, and those off to the side stayed out. */
+const TREE_STEP = 6, TREE_TURN = Math.cos((10 * Math.PI) / 180);
+/** Something drawn one way stays so this much past the distance where it would change. */
+const KEEP = 1.07;
+/** An eye that has moved further than this in one frame has jumped: there is nothing to blend with. */
+const JUMP_M = 150;
 /** The back houses in the yards show from high up where the eye looks down on them by more than this slope (24 degrees). */
 const BACK_FLAT = 0.45;
 
@@ -308,6 +318,8 @@ export function inRings(geometry, local) {
 
 /** Floats per SIDE mark of a near house (house-kit.js sides): box, amphora, dolium, bowl and edge counts, outward x z, a point x z. */
 const SIDE = 9;
+/** What the houses closest to the eye have more than the rest of the ring. */
+const EAVE_POOLS = new Set(['eave', 'imbrex', 'antefix']);
 const SIDE_POOLS = ['box', 'amphora', 'dolium', 'bowl'];
 
 /**
@@ -599,6 +611,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   flagTex.magFilter = flagTex.minFilter = THREE.NearestFilter;
   flagTex.needsUpdate = true;
   uniforms.uNearFlags.value = flagTex;
+  const time = uniforms.uNow ??= nowUniform();
+  const taken = new Uint8Array(flags.length);   // 1: the near ring draws this house, and the far one is not needed under it any more
   const groundTex = new THREE.DataTexture(Float32Array.from(lots.length ? lots.map((l) => l.groundY) : [0]), Math.max(1, lots.length), 1, THREE.RedFormat, THREE.FloatType);
   groundTex.magFilter = groundTex.minFilter = THREE.NearestFilter;
   groundTex.needsUpdate = true;
@@ -618,6 +632,16 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
    *   out into the country instead of ending at the plan's straight edges
    * @param {boolean} [showBack] false leaves the back houses out from high up too (the town still lies nearly flat there)
    */
+  /** A tile's own switch: turned to `want`, its share told to its material, hidden once it is gone. Returns whether it is under way. */
+  const ask = (t, want) => {
+    const { s, met } = t.userData;
+    s.turn(want, time, 0, !met || !t.visible);     // (one outside the picture at once)
+    t.userData.met = true;
+    const share = s.share(time.value);
+    t.material.uniforms.uShare.value = share;
+    if (share === 0) t.visible = false;
+    return Math.abs(share) < 1;
+  };
   const cull = (projection, showRing = true, ringFar = false, showBack = true) => {
     clip.multiplyMatrices(projection, group.matrixWorld);
     frustum.setFromProjectionMatrix(clip);
@@ -630,16 +654,22 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (t.visible && bb) t.visible = [0, 1, 2, 3].every((k) => { const { normal: n, constant } = frustum.planes[k]; return n.x * (n.x > 0 ? bb.max.x : bb.min.x) + n.y * (n.y > 0 ? bb.max.y : bb.min.y) + n.z * (n.z > 0 ? bb.max.z : bb.min.z) + constant >= -5; });
     }
     for (const t of [...tiles, ...backTiles, ...ringTiles]) if (t.geometry.userData.shown === 0) t.visible = false;   // step 13: every house of it culled (houseCull)
-    if (!showRing && !ringFar) for (const t of ringTiles) t.visible = false;
-    if (showRing) for (const t of ringTiles) if (t.userData.edge) t.visible = false;
-    // (nor a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze)
-    if (showRing) for (const t of ringTiles) if (t.geometry.userData.triangles < 800 && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > 1200) t.visible = false;
-    // (the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
-    if (showRing) for (const t of ringTiles) if (t.userData.dense && uniforms.uEye.value.distanceTo(t.geometry.boundingSphere.center) > (t.userData.quarter && uniforms.uEye.value.y < 90 ? QUARTER_LOW_M : DENSE_M)) t.visible = false;
+    // which of the roofs beyond the plan this view asks for: a tile that changes comes or goes softly (lod-fade.js)
+    const eye = uniforms.uEye.value;
+    let ringFades = false;
+    for (const t of ringTiles) {
+      const far = eye.distanceTo(t.geometry.boundingSphere.center), keep = t.userData.s.on ? KEEP : 1;
+      const want = showRing
+        // (not a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze; and
+        // the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
+        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : DENSE_M) * keep)
+        : ringFar;
+      ringFades = ask(t, want) || ringFades;
+    }
     // step 9: from high up nearly every tile of the roofs beyond the plan shows (22 calls in the far view): then they are
     // drawn as one mesh, built the first time a view asks for it (street views never pay its memory)
     const ringOn = ringTiles.filter((t) => t.visible).length;
-    if (ringFar && !showRing && ringOn > RING_MERGE) {
+    if (ringFar && !showRing && !ringFades && ringOn > RING_MERGE) {
       if (!ringAll && !ringJoining && ringTiles.length) {
         // (put together between two frames, never in one: on the way down into Rome it held the picture for a moment; the tiles
         // draw on until then)
@@ -670,15 +700,20 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     } else if (ringAll) ringAll.visible = false;
     // the back houses in the yards (step 8) fill the blocks seen from above; along the ground they stand behind the street
     // fronts, and the near ring draws the ones close to the eye
-    if (showRing || !showBack) for (const t of backTiles) t.visible = false;
     // (and from high up far off, seen at a flat angle: the fronts stand before them there too)
-    const eye = uniforms.uEye.value;
-    if (!showRing && eye.y < 1e5) for (const t of backTiles) { const c = t.geometry.boundingSphere.center; if (eye.y - c.y < BACK_FLAT * Math.hypot(eye.x - c.x, eye.z - c.z)) t.visible = false; }
-    if (backInk) backInk.visible = !showRing && showBack && backTiles.some((t) => t.visible);
+    let backs = 0;
+    for (const t of backTiles) {
+      const c = t.geometry.boundingSphere.center, flat = BACK_FLAT * (t.userData.s.on ? 1 / KEEP : 1);
+      ask(t, !showRing && showBack && !(eye.y < 1e5 && eye.y - c.y < flat * Math.hypot(eye.x - c.x, eye.z - c.z)));
+      if (t.visible) backs = Math.max(backs, t.userData.s.at(time.value));
+    }
+    if (backInk) { backInk.visible = backs > 0; backInk.material.uniforms.uShare.value = backs; }
   };
   const farInk = { mesh: null, all: null, hids: null, ways: null, total: 0 };
   const farMaterial = createWashMaterial(uniforms, { hideNear: true });
   const nearMaterial = createWashMaterial(uniforms);
+  // the ring's own houses: the far houses' shader, the other side of the switch (so no shader more)
+  const ringSide = { ...uniforms, uNearSide: { value: 1 } }, ringMaterial = createWashMaterial(ringSide, { hideNear: true });
   const backTiles = [];
   let backInk = null, backEdges = 0;
   let farShrubs = [];                // per lot: the bushes and small trees of its court, for the far pools
@@ -694,7 +729,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       g.userData.starts = starts;
       g.userData.ends = ends;   // round 6: per house, where each of its groups ends (house-sides.js)
       farTriangles += g.userData.triangles;
-      const mesh = new THREE.Mesh(g, farMaterial);
+      const mesh = new THREE.Mesh(g, prefix === 'houses' ? farMaterial : createWashMaterial({ ...uniforms, uShare: { value: 1 } }, { hideNear: true }));
+      mesh.userData.s = new Switch(true);
       mesh.frustumCulled = false;      // MapLibre's matrix is not a camera three.js can cull with
       mesh.name = list.length || prefix !== 'houses' ? `${prefix}-${key}` : 'houses';
       group.add(mesh);
@@ -763,7 +799,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     group.add(lines);
     if (backs.segs.length) {
       backEdges = backs.segs.length / 7;
-      backInk = createInkMesh(backs.segs, uniforms, { hids: backs.hids });
+      backInk = createInkMesh(backs.segs, { ...uniforms, uShare: { value: 1 } }, { hids: backs.hids });
       backInk.name = 'ink-back';
       group.add(backInk);
     }
@@ -776,7 +812,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const addRing = (key, blocks, g) => {
     ringTriangles += g.userData.triangles;
     g.userData.blocks = blocks;
-    const mesh = new THREE.Mesh(g, nearMaterial);
+    const mesh = new THREE.Mesh(g, createWashMaterial({ ...uniforms, uShare: { value: 1 } }));
+    mesh.userData.s = new Switch(true);
     mesh.frustumCulled = false;
     mesh.name = `far-roofs-${key}`;
     group.add(mesh);
@@ -843,7 +880,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   // round 4: beyond this many metres the pen has dropped a house's inner lines (ink-hand.js dropI), so they are not sent
   const INNER_INK_M = 200;
   const houseView = { eye: null, forward: null, on: false };
-  const shows = (i, view) => !flags[i] && inView(lots[i], view);
+  const shows = (i, view) => !taken[i] && inView(lots[i], view);
   /** Is what stands round (cx, cz), r metres across from its middle, in front of the eye? */
   const inView = (l, view) => {
     if (!view) return true;
@@ -879,11 +916,12 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     was.set(shown);
     for (let i = 0; i < lots.length; i++) shown[i] = !shows(i, view) ? 0 : view && !lots[i].lot.monument && Math.hypot(lots[i].cx - view.eye[0], lots[i].cz - view.eye[1]) - lots[i].r > INNER_INK_M ? 2 : 1;
     wasSides.set(sides);
+    const far = frameEnd(uniforms.uEye.value.y) + HOUSE_STEP + 20;    // (asked every HOUSE_STEP, and from the middle of a house)
     for (let i = 0; i < lots.length; i++) {
       if (!shown[i]) continue;
       if (!view) { sides[i] = 0xffffffff; continue; }
       const dx = view.eye[0] - lots[i].cx, dz = view.eye[1] - lots[i].cz;
-      sides[i] = (seenSides(dx, dz, lots[i].r + HOUSE_STEP + 2) | (Math.hypot(dx, dz) < FINE_M ? 1 << 30 : 0)) >>> 0;
+      sides[i] = (seenSides(dx, dz, lots[i].r + HOUSE_STEP + 2) | (Math.hypot(dx, dz) < far ? 1 << 30 : 0)) >>> 0;
     }
     const first = !culled;
     // all of it, and never asked for less: as the meshes came, in their own order. Listed corner by corner Paris took 14 MB more, and all
@@ -974,14 +1012,25 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   for (const p of Object.values(farPools)) group.add(p.object);
   // view: as in fillTrees; a view along the ground sees no court far behind it or past the thinning of the trees
   let highEye = null;   // where the eye stood when a view from high up was last filled
-  const fillFarShrubs = (view = null) => {
-    const shown = farShrubs.filter((_, i) => {
-      if (flags[i]) return false;
-      if (!view && highEye && Math.hypot(lots[i].cx - highEye[0], highEye[1], lots[i].cz - highEye[2]) > HIGH_THIN) return false;
-      const x = lots[i].cx - (view?.eye[0] ?? 0), z = lots[i].cz - (view?.eye[1] ?? 0);
-      return !view || (x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND && Math.hypot(x, z) < TREE_THIN);
+  // the near ring: ring: lot -> { s: its Switch, h: the house as drawn, eaves, e: the Switch of its eave units }
+  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null, ahead: null, ring: new Map() };
+  const shrubs = new Map();   // lot -> its Switch
+  const fillFarShrubs = (view = null, atOnce = false) => {
+    const recs = [], codes = [];
+    farShrubs.forEach((f, i) => {
+      if (!f || !(f.bush?.length || f.smallTree?.length)) return;
+      const was = shrubs.get(i), keep = was?.on ? KEEP : 1;
+      let on = !near.ring.get(i)?.on;
+      if (on && !view && highEye) on = Math.hypot(lots[i].cx - highEye[0], highEye[1], lots[i].cz - highEye[2]) <= HIGH_THIN * keep;
+      if (on && view) {
+        const x = lots[i].cx - view.eye[0], z = lots[i].cz - view.eye[1];
+        on = x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND - (view.behind ?? 0) && Math.hypot(x, z) < TREE_THIN * (view.reach ?? 1) * keep;
+      }
+      if (!was) { if (on) shrubs.set(i, new Switch(true)); } else was.turn(on, time, 0, atOnce);
+      const s = shrubs.get(i);
+      if (s && (s.on || s.at(time.value) > 0)) { recs.push(f); codes.push(s.code); } else shrubs.delete(i);
     });
-    for (const k of Object.keys(farPools)) farPools[k].fill(shown.map((s) => s[k]));
+    for (const k of Object.keys(farPools)) farPools[k].fill(recs.map((r) => r[k]), codes);
   };
   fillFarShrubs();
   // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
@@ -992,36 +1041,80 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   const WHITE = { r: 1, g: 1, b: 1 };
   // view: {eye, forward} of a view along the ground; trees well behind the eye are left out then
   const sownTown = (data.trees ?? []).some((t) => t.sown);
-  const fillTrees = (view = null) => {
-    if (!kitIn) return;
-    const lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, []]));
-    placed.forEach((t, i) => {
-      const [tx, tz] = t.at ?? [t.x, t.z];
+  /**
+   * Which drawing of tree i stands in this view: { key, thin }, null where it is left out, or false where it stands outside the picture
+   * (it may come and go there at once). was: what stands now; it keeps its place a little past where another would take it.
+   */
+  const treeFor = (i, view, was) => {
+    const t = placed[i], [tx, tz] = t.at ?? [t.x, t.z], sp = treeSpecies(t.species), keep = was ? KEEP : 1;
+    // each shape in sight is a draw call: where trees were sown, one shape does
+    const keyOf = (level) => `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;
+    if (!view) {
       // the Via Appia's trees stand in a view only (like its tombs, out of sight from the town): the whole road's
       // trees drawn far would add ~90k triangles to every view without a near ring
-      if (!view && t.at) return;
-      const thin = !view && !t.set && highEye && Math.hypot(tx - highEye[0], t.y - highEye[1], tz - highEye[2]) > HIGH_THIN;
-      if (thin && (i % 2 || (i % 4 && Math.hypot(tx - highEye[0], tz - highEye[2]) > HIGH_THIN * 1.6))) return;
-      if (view) {
-        const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z);
-        if (ahead < -TREE_BEHIND - (view.behind ?? 0) || d > TREE_FAR || (d > TREE_NEAR && !view.behind && ahead < d * TREE_CONE)) return;
-      }
-      // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
-      // not a wall of wood (and a third of the triangles); the trees set by hand always stand
-      if (view && !t.set && i % 3 !== 0 && Math.hypot(tx - view.eye[0], tz - view.eye[1]) > TREE_THIN) return;
-      const sp = treeSpecies(t.species);
-      const d = view ? Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10) : Infinity;
-      const level = d < TREE_NEAR ? 0 : d < (t.sown ? SOWN_MID : TREE_MID) || (view && t.set && d < TREE_THIN) ? 1 : 2;
-      const key = `${sp}-${t.sown || (sownTown && level) ? 0 : i % PLANT_SEEDS[sp][level]}-${level}`;   // each shape in sight is a draw call: where trees were sown, one shape does
-      const k = Math.max(1, t.height_m || 10) * (thin ? 1.12 : 1);
-      const a = i * 2.399963, c = Math.cos(a) * k * (t.slim ?? 1), sn = Math.sin(a) * k * (t.slim ?? 1);
-      // no two alike (round 19): each a little wider one way than the other, and leaning its own way; never wider where a roof is near
-      const h1 = (i * 0.6180) % 1, h2 = (i * 0.3871 + 0.3) % 1, over = (t.slim ?? 1) < 1 ? 0.16 : 0.3, wx = 0.84 + over * h1, wz = 0.84 + over * h2;
-      place(lists[key], [tx, t.y, tz], [c * wx, 0, sn * wx], [(h1 - 0.5) * 0.12 * k, k, (h2 - 0.5) * 0.12 * k], [-sn * wz, 0, c * wz], WHITE);
-    });
-    // a few trees at the middle distance join those drawn in full, where there are any: a call less for a few triangles more
-    if (sownTown) for (const sp of ['cypress', ...species]) { const full = lists[`${sp}-0-0`], mid = lists[`${sp}-0-1`]; if (full?.length && mid?.length && mid.length <= 14 * RECORD) full.push(...mid.splice(0)); }
-    for (const key of Object.keys(lists)) treePools[key].fill([lists[key]]);
+      if (t.at) return null;
+      const d = highEye ? Math.hypot(tx - highEye[0], t.y - highEye[1], tz - highEye[2]) : 0, thin = !t.set && d > HIGH_THIN * (was && !was.thin ? KEEP : 1);
+      if (!t.set && highEye && ((i % 2 && d > HIGH_THIN * keep) || (i % 4 && thin && Math.hypot(tx - highEye[0], tz - highEye[2]) > HIGH_THIN * 1.6 * keep))) return null;
+      return { key: keyOf(2), thin };
+    }
+    const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z), reach = (view.reach ?? 1) * keep;
+    if (ahead < -TREE_BEHIND - (view.behind ?? 0) || (d > TREE_NEAR && !view.behind && ahead < d * TREE_CONE)) return false;
+    // in a street view the far park thins to one tree in three: a few pines on the skyline, as the target has them,
+    // not a wall of wood (and a third of the triangles); the trees set by hand always stand
+    if (d > TREE_FAR * reach || (!t.set && i % 3 !== 0 && d > TREE_THIN * reach)) return null;
+    const seen = Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10);
+    const now = was ? Number(was.key.slice(-1)) : 3, k0 = now === 0 ? KEEP : 1, k1 = now <= 1 ? KEEP : 1;
+    return { key: keyOf(seen < TREE_NEAR * k0 ? 0 : seen < (t.sown ? SOWN_MID : TREE_MID) * k1 || (t.set && d < TREE_THIN * k1) ? 1 : 2), thin: false };
+  };
+  const putTree = (out, i, { thin }) => {
+    const t = placed[i], [tx, tz] = t.at ?? [t.x, t.z];
+    const k = Math.max(1, t.height_m || 10) * (thin ? 1.12 : 1);
+    const a = i * 2.399963, c = Math.cos(a) * k * (t.slim ?? 1), sn = Math.sin(a) * k * (t.slim ?? 1);
+    // no two alike (round 19): each a little wider one way than the other, and leaning its own way; never wider where a roof is near
+    const h1 = (i * 0.6180) % 1, h2 = (i * 0.3871 + 0.3) % 1, over = (t.slim ?? 1) < 1 ? 0.16 : 0.3, wx = 0.84 + over * h1, wz = 0.84 + over * h2;
+    place(out, [tx, t.y, tz], [c * wx, 0, sn * wx], [(h1 - 0.5) * 0.12 * k, k, (h2 - 0.5) * 0.12 * k], [-sn * wz, 0, c * wz], WHITE);
+  };
+  // per tree what is drawn of it: the drawing that stands (or comes), and those that go
+  const standing = [];   // i -> { of: { key, thin }, s: Switch } | undefined
+  let going = [];        // { i, of, s }
+  let treeView = null, treesEnd = 0;
+  const fillTrees = (view = null, atOnce = false) => {
+    if (!kitIn) return;
+    const now = time.value, lists = Object.fromEntries(Object.keys(treePools).map((k) => [k, { recs: [], codes: [] }]));
+    const back = new Map(), e = uniforms.uEye.value;
+    treeView = { eye: view ? [...view.eye] : null, forward: view ? [...view.forward] : null, behind: view?.behind ?? 0, reach: view?.reach ?? 1, y: e.y };
+    going = going.filter((g) => g.s.at(now) > 0);
+    for (const g of going) back.set(`${g.i} ${g.of.key}`, g);
+    for (let i = 0; i < placed.length; i++) {
+      const was = standing[i], of = treeFor(i, view, was?.of ?? null);
+      if (was && of && of.key === was.of.key) { was.of = of; continue; }
+      // not all in the same moment where many change together: each within a third of a second of its own
+      const wait = 0.35 * ((i * 0.6180) % 1), quick = atOnce || of === false || was === false;
+      if (was) { was.s.turn(false, time, wait, quick); if (was.s.at(now) > 0) { const g = { i, of: was.of, s: was.s }; going.push(g); } }
+      if (!of) { standing[i] = of === false ? false : undefined; continue; }
+      // one that was on its way out turns round
+      const g = back.get(`${i} ${of.key}`), s = g ? g.s : new Switch(false);
+      if (g) going.splice(going.indexOf(g), 1);
+      s.turn(true, time, wait, quick);
+      standing[i] = { of, s };
+    }
+    const put = (i, of, s) => { const l = lists[of.key], rec = []; putTree(rec, i, of); l.recs.push(rec); l.codes.push(s.code); };
+    standing.forEach((w, i) => { if (w) put(i, w.of, w.s); });
+    for (const g of going) put(g.i, g.of, g.s);
+    treesEnd = going.length ? Math.max(...going.map((g) => g.s.t)) + FADE_S : 0;
+    for (const key of Object.keys(lists)) treePools[key].fill(lists[key].recs, lists[key].codes);
+  };
+  /** The trees (and the bushes of the courts further off) asked again, where the eye has moved or turned enough, or the last of the going have gone. */
+  const treesFor = (view) => {
+    const v = treeView, e = uniforms.uEye.value;
+    if (v?.eye && !(treesEnd && time.value >= treesEnd)) {
+      const step = TREE_STEP + 0.1 * Math.max(0, e.y);
+      if (Math.hypot(view.eye[0] - v.eye[0], view.eye[1] - v.eye[1], e.y - v.y) < step && view.forward[0] * v.forward[0] + view.forward[1] * v.forward[1] > TREE_TURN
+        && Math.abs((view.behind ?? 0) - v.behind) < 10 && Math.abs((view.reach ?? 1) - v.reach) < 0.04) return;
+    }
+    const jump = !!v?.eye && Math.hypot(view.eye[0] - v.eye[0], view.eye[1] - v.eye[1]) > JUMP_M;
+    fillTrees(view, jump);
+    fillFarShrubs(view, jump);
   };
   const applyKit = () => {
     if (kitIn || !kit?.ready) return false;
@@ -1044,14 +1137,23 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     return true;
   };
   const cache = new Map();   // "index:eaves" -> built house
-  const near = { focus: null, mesh: null, ink: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null, ahead: null };
   const clearNear = () => {
     if (near.mesh) { group.remove(near.mesh); near.mesh.geometry.dispose(); near.mesh = null; }
     if (near.ink) { group.remove(near.ink); near.ink.geometry.dispose(); near.ink.material.dispose(); near.ink = null; }
     for (const p of Object.values(pools)) p.fill([]);
-    flags.fill(0);
-    flagTex.needsUpdate = true;
     Object.assign(near, { focus: null, houses: 0, triangles: 0, edges: 0, windows: 0, shutters: 0, balconies: 0, list: [], faceEye: null });
+  };
+  /** How far each house of the ring has taken over, into the texture both its drawings read. Returns whether the far houses must be listed again. */
+  const tell = () => {
+    let listAgain = false, any = false;
+    for (const [i, r] of near.ring) {
+      const at = r.s.at(time.value), byte = Math.round(at * 255), whole = r.s.on && at >= 1 ? 1 : 0;
+      if (flags[i] !== byte) { flags[i] = byte; any = true; }
+      if (taken[i] !== whole) { taken[i] = whole; listAgain = true; }
+      if (!r.s.on && at <= 0) near.ring.delete(i);
+    }
+    if (any) flagTex.needsUpdate = true;
+    return listAgain;
   };
   /** The ring's houses round focus f, in order: [lot index, with eave units]. */
   const ringOf = (eye, forward, f) => {
@@ -1060,7 +1162,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const d = Math.hypot(l.cx - f[0], l.cz - f[1]);
       if (d > NEAR_RADIUS) return;
       const ex = l.cx - eye[0], ez = l.cz - eye[1];
-      out.push([i, Math.hypot(ex, ez) <= EAVE_RADIUS && ex * forward[0] + ez * forward[1] > -15]);
+      const more = near.ring.get(i)?.eaves ? EAVE_KEEP : 0;
+      out.push([i, Math.hypot(ex, ez) <= EAVE_RADIUS + more && ex * forward[0] + ez * forward[1] > -15 - more]);
     });
     return out;
   };
@@ -1115,18 +1218,28 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
    *   and until then the houses stay as they are drawn (the far mesh, or the last ring), a frame or a few
    * @returns {boolean} whether the ring was refilled
    */
-  const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, behind = 0, enabled = true, budget = Infinity }) => {
-    const joined = applyKit();
+  const updateNear = ({ eye, forward, ahead = NEAR_AHEAD, behind = 0, enabled = true, budget = Infinity, reach = 1, fade = 0 }) => {
+    time.fade = fade;
+    time.value = clock();
+    const joined = applyKit(), listAgain = near.ring.size > 0 && tell();
     if (!enabled || !lots.length) {
       const e = uniforms.uEye.value, moved = e.y < 1e5 && (!highEye || Math.hypot(e.x - highEye[0], e.y - highEye[1], e.z - highEye[2]) > HIGH_STEP);
       if (moved) highEye = [e.x, e.y, e.z];
-      if (near.focus) clearNear(), fillTrees(), fillFarShrubs();
-      else if (moved) { fillTrees(); fillFarShrubs(); }
-      houseCullFor(null);
+      if (near.focus) {
+        near.focus = near.ahead = null;
+        for (const r of near.ring.values()) r.s.turn(false, time);
+        tell();
+        if (near.ring.size) fillFacing();
+        fillTrees(); fillFarShrubs();
+      } else if (moved || (treesEnd && time.value >= treesEnd)) { fillTrees(); fillFarShrubs(); }
+      if (near.mesh && !near.ring.size) clearNear();
+      if (listAgain && !houseView.eye) houseCull(null); else houseCullFor(null);
       return false;
     }
     if (joined) near.focus = null;
-    const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)];
+    const f = [eye[0] + forward[0] * Math.min(ahead, NEAR_AHEAD), eye[1] + forward[1] * Math.min(ahead, NEAR_AHEAD)], view = { eye, forward, behind, reach };
+    if (listAgain) houseCull(view);
+    if (near.focus) treesFor(view);
     if (near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) < NEAR_STEP) {
       houseCullFor({ eye, forward, behind });
       const e = uniforms.uEye.value;
@@ -1156,35 +1269,41 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const facing = near.ahead?.key ? near.ahead : null;
     near.ahead = null;
     group.userData.nearPending = false;
+    const jump = !!near.focus && Math.hypot(f[0] - near.focus[0], f[1] - near.focus[1]) > JUMP_M;
     clearNear();
     near.focus = f;
-    const houses = [];
+    const houses = [], now = new Map(ring.map(([i, eaves]) => [i, eaves]));
+    for (const [i, r] of near.ring) if (!now.has(i)) r.s.turn(false, time, 0, jump);
     for (const [i, eaves] of ring) {
-      const h = nearHouse(i, eaves);
+      const h = nearHouse(i, eaves), r = near.ring.get(i) ?? { s: new Switch(false), e: new Switch(false) };
+      near.ring.set(i, r);
+      r.s.turn(true, time, 0, jump);
+      if (eaves && !r.eaves) r.e = new Switch(false);
+      r.e.turn(eaves, time, 0, jump);
+      Object.assign(r, { h, eaves });
       houses.push(h);
-      flags[i] = 255;
       near.windows += h.windows;
       near.shutters += h.shutters;
       near.balconies += h.balcony ? 1 : 0;
     }
-    flagTex.needsUpdate = true;
-    houseCull({ eye, forward, behind });
+    tell();
+    houseCull(view);
     near.houses = houses.length;
-    fillTrees({ eye, forward, behind });
-    fillFarShrubs({ eye, forward });
-    if (!houses.length) return true;
-    const g = packHouses(houses);
+    if (!treeView?.eye || joined) { fillTrees(view, joined); fillFarShrubs(view, joined); }
+    else fillFarShrubs(view, jump);
+    if (!near.ring.size) return true;
+    near.list = [...near.ring.keys()];        // the ring's, and those on their way out of it
+    const g = packHouses(near.list.map((i) => near.ring.get(i).h), near.list);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(f[0], uniforms.uEye.value.y, f[1]), NEAR_RADIUS * 2);   // (to sort by: never culled; see joined)
     near.triangles = g.userData.triangles;
-    near.mesh = new THREE.Mesh(g, nearMaterial);
+    near.mesh = new THREE.Mesh(g, ringMaterial);
     near.mesh.frustumCulled = false;
     near.mesh.name = 'houses-near';
     group.add(near.mesh);
-    near.list = houses;
-    near.ink = createInkMesh([], uniforms);
+    near.ink = createInkMesh([], ringSide, { hids: new Float32Array(0) });
     near.ink.name = 'ink-near';
     group.add(near.ink);
-    fillFacing(budget < Infinity ? facing : null);
+    fillFacing(budget < Infinity ? facing : null, ring);
     return true;
   };
   // step 13: the ring's fittings, eave units and ink that face the eye (facingParts), again each time it moves FACE_STEP
@@ -1193,12 +1312,21 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     const parts = list.map((h) => ({ ...facingParts(h, eye), landmark: h.landmark }));
     return { eye, parts, segs: inkOf(parts) };
   }
-  function fillFacing(made = null) {
-    const { eye, parts, segs } = made ?? facingOf(near.list);
-    near.faceEye = eye;
-    near.edges = segs.length / 7;
-    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs); }
-    for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []));
+  /** @param {object|null} made facingOf the houses of `ring`, worked out a frame ahead */
+  function fillFacing(made = null, ring = null) {
+    const first = made ? ring.map(([i]) => i) : [], rest = made ? near.list.filter((i) => !first.includes(i)) : near.list.filter((i) => near.ring.has(i));
+    const ids = [...first, ...rest], more = made && !rest.length ? null : facingOf(rest.map((i) => near.ring.get(i).h));
+    const parts = [...(made?.parts ?? []), ...(more?.parts ?? [])], sets = [made?.segs, more?.segs].filter((q) => q?.length);
+    let segs = sets[0] ?? new Float32Array(0);
+    if (sets.length > 1) { segs = new Float32Array(sets[0].length + sets[1].length); segs.set(sets[0]); segs.set(sets[1], sets[0].length); }
+    const hids = new Float32Array(segs.length / 7);
+    let at = 0;
+    parts.forEach((p, k) => { const n = p.segs ? p.segs.length / 7 : p.edges.length; hids.fill(ids[k], at, at += n); });
+    near.faceEye = made?.eye ?? more.eye;
+    near.edges = hids.length;
+    if (near.ink) { near.ink.geometry.dispose(); near.ink.geometry = buildInkGeometry(segs, hids); }
+    const codes = ids.map((i) => near.ring.get(i).s.code), tiles_ = ids.map((i) => { const { s, e, eaves } = near.ring.get(i); return s.on && eaves ? e.code : s.code; });
+    for (const k of Object.keys(pools)) pools[k].fill(parts.map((h) => h.pieces[k] ?? []), EAVE_POOLS.has(k) ? tiles_ : codes);
   }
 
   // step 10: no tree whose crown would stand in a roof (a lot or a hall's wing): from the mid view they grew through the
@@ -1342,6 +1470,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       streets?.userData.dispose();
       shore?.userData.dispose();
       groundTex.dispose();
+      ringMaterial.dispose();
       group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     },
   };

@@ -1,6 +1,6 @@
 // What of a far house the eye can see (look army round 6: Paris drew 1.335 million triangles, the most of all towns). Each house's
 // triangles are laid in groups by the way they face, so that street-scene.js houseCull leaves out, house by house and without
-// looking at a triangle, the walls whose backs are turned to the eye (the house itself hides them), and beyond FINE_M the timbers,
+// looking at a triangle, the walls whose backs are turned to the eye (the house itself hides them), and beyond frameEnd (lod-fade.js) the timbers,
 // which are less than a pixel wide there. The picture stays the same.
 import { MAT } from './wash-material.js';
 import { ringArea } from './no-overlap.js';
@@ -9,8 +9,6 @@ import { ringArea } from './no-overlap.js';
 const WAYS = 16, UP = WAYS, DOWN = WAYS + 1;
 /** Groups a house: every way it faces, plain first, then its timbers. */
 export const GROUPS = (WAYS + 2) * 2;
-/** Beyond this many metres a timber (0.17 m) is under a pixel, and nearly all of them stand behind nearer roofs (24 pixels of the Paris start view differ). */
-export const FINE_M = 200;
 /** A face that leans back further than this looks up: roofs show from every side when the eye is high. */
 const LEAN = 0.35;
 
@@ -37,6 +35,8 @@ export function sortSides(h, whole = false, framed = true) {
     for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) dst[to[i] * size + k] = src[i * size + k];
     out[name] = dst;
   }
+  // its frame pales out by distance before it is left out (wash-material.js)
+  if (framed) out.mats = out.mats.map((m) => (m === MAT.timber ? MAT.frame : m));
   return { house: out, ends };
 }
 
@@ -55,7 +55,7 @@ export function seenSides(dx, dz, r) {
   }
   return bits;
 }
-/** Is group g among them (its timbers only within FINE_M)? */
+/** Is group g among them (its timbers only within frameEnd)? */
 export const groupSeen = (bits, g, near) => (g < WAYS + 2 ? bits >> g & 1 : near && bits >> (g - WAYS - 2) & 1);
 
 /** Every side: a line that may show from anywhere. */

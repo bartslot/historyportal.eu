@@ -11,6 +11,7 @@ import { askShares, crew, fleetHand, masonsFor, nearFrom } from './city/crew.js'
 import { townHeights } from './city/dem-heights.js';
 import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
+import { FADE_S } from './city/lod-fade.js';
 import { addStreetGround, cutOnce } from './city/ground-style.js';
 import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack } from './city/city-pack.js';
 import { styleOf } from './city/styles.js';
@@ -1012,7 +1013,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // The eye on the ground, in the plan's metres (x east, z south), and where it looks.
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
-        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(centreM * Math.cos(pitch), pitch, tanHalf, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8 };
+        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(centreM * Math.cos(pitch), pitch, tanHalf, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8, fade: FADE_S,
+          reach: 1 + 1.2 * (1 - smoothstep(NEAR_RING_ZOOM, NEAR_RING_ZOOM + 1, zoom)) };   // just inside the ring's zoom the trees stand as far out as they did from above, and thin a few at a time further down
         // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
         // back from it by a length that halves with each zoom step)
         if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {
@@ -1027,6 +1029,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           if (seen && !calm) walkOn();
         }
         if (st.spectators?.update({ now: peopleClock(), show: st.grounded && zoom >= SEATS_ZOOM }) && !calm) walkOn();
+        if (u.uNow && u.uNow.value < u.uNow.until + 0.05) map.triggerRepaint();   // something comes or goes (lod-fade.js)
         if (group.userData.nearPending || group.userData.greatPending?.()) map.triggerRepaint();   // the ring's houses are still being built: another frame
         // flat roofs behind parapets carry three lines where a tiled roof has one: a thinner pen from high up, or the town is a dark plate
         const town = styleOf(st.data.style)?.far, thin = !town ? 1 : town.roof === 'flat' ? 0.4 : 0.6;

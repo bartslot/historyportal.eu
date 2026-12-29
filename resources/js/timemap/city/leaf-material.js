@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LEAF_RAMPS, LEAF_INK, SKY_HORIZON } from './palette.js';
 import { createCityUniforms } from './wash-material.js';
+import { LOD_FRAG_DECL, LOD_VERT_DECL, nowUniform } from './lod-fade.js';
 
 // Drawn foliage: a hybrid of 3D volume and 2D drawing. A plant (foliage.js) is a smooth-union (metaball) crown that
 // gives the volume and the light, dressed with small leaf clumps that always face the eye, each a scalloped blob.
@@ -33,6 +34,7 @@ uniform vec3 uSunDir;
 uniform vec2 uResolution;
 uniform float uPx;
 uniform float uRise;
+${LOD_VERT_DECL}
 varying vec2 vQ;
 varying vec3 vCard;     // radius in metres, kind, metres in a pixel
 varying vec3 vTone;
@@ -46,8 +48,13 @@ void main() {
   float sty = uStyle[int(aTone.z + 0.5)];
   vSty = sty;
   mat4 M = modelMatrix;
+  vShare = uShare;
   #ifdef USE_INSTANCING
-    M = modelMatrix * instanceMatrix;
+    mat4 I = instanceMatrix;
+    vShare = shareOf(I[3][3]);      // (its last number: how far it has come or gone, lod-fade.js)
+    if (abs(vShare) < 0.003) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    I[3][3] = 1.0;
+    M = modelMatrix * I;
   #endif
   float kind = aCard.w;
   float s = length(M[1].xyz);
@@ -131,6 +138,7 @@ varying vec2 vFrom;
 varying float vPlant;
 varying float vSty;
 varying float vUnit;
+${LOD_FRAG_DECL}
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -227,7 +235,8 @@ float arc(vec2 q, vec2 m, float r, float a0, float span) {
   return min(length(q - e0), length(q - e1));
 }
 void main() {
-  if (hash(floor(gl_FragCoord.xy)) >= uFade) discard;
+  float drop = hash(floor(gl_FragCoord.xy));
+  if (drop >= uFade || notMine(drop)) discard;
   float R = vCard.x, kind = vCard.y, mpp = vCard.z;
   float seed = vTone.y;
   vec2 wp = vFrom + vPlant;
@@ -339,6 +348,8 @@ void main() {
  */
 export function createLeafMaterial(uniforms = createCityUniforms(), push = 0.17) {
   const ramp = LEAF_RAMPS.flat().map((h) => new THREE.Color(h));
+  uniforms.uNow ??= nowUniform();
+  uniforms.uShare ??= { value: 1 };
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uRamp: { value: ramp }, uStyle: { value: LEAF_STYLE.slice() }, uInk: { value: new THREE.Color(LEAF_INK) }, uPaper: { value: new THREE.Color(SKY_HORIZON) } },
     defines: { PUSH: push.toFixed(3), ROWS: LEAF_RAMPS.length, FROND_K: '1.7' },

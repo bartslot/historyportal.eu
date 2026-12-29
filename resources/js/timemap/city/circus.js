@@ -4,6 +4,7 @@ import { MAT, createWashMaterial, createCityUniforms } from './wash-material.js'
 import { createSolid, wallFrame, openingShape, dim, UP } from './solid.js';
 import { buildMonument } from './monuments.js';
 import { createInkMesh } from './ink-lines.js';
+import { Switch, nowUniform } from './lod-fade.js';
 import { mapLocal } from './no-overlap.js';
 
 // The great buildings south-west of the Colosseum in Rome, about AD 210: the Circus Maximus as Trajan rebuilt it (built here, from
@@ -28,6 +29,8 @@ const SKYLINE_M = 1500;
 const AHEAD_M = 120;
 /** At most this many milliseconds of building in a frame. */
 const SLICE_MS = 6;
+/** What shows keeps showing this much past its distance, or it would come and go at the very edge. */
+const KEEP = 1.07;
 
 const SAND = '#e4c388', SEAT = '#f7efdf', RISER = '#dccdb2', MARBLE = '#fbf6ec', STONE = '#f3e5cb', PLASTER = '#f6e6ca', DARK = '#8a6f58';
 const TILE = '#efac7e', GOLD = '#e3b34e', BRONZE = '#a98a52', WATER = '#a9cbd0', PEPERINO = '#d9cdb8';
@@ -365,7 +368,7 @@ const skylineParts = (parts) => parts.filter((p) => p.t === 'dome' || (p.t === '
  */
 export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pack, inkOf, ask = null, busy = () => false, lowAt = null, now = () => performance.now() } = {}) {
   if (!data.circus && !data.palaces?.length) return null;
-  const local = mapLocal(data.origin).to, group = new THREE.Group(), material = createWashMaterial(uniforms);
+  const local = mapLocal(data.origin).to, group = new THREE.Group(), time = uniforms.uNow ??= nowUniform();
   group.name = 'great';
   const jobs = [];
   if (data.circus) {
@@ -381,11 +384,15 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
   const far = { part: new THREE.Group(), built: false, triangles: 0, ends: {}, mesh: null };
   far.part.name = 'palaces-skyline';
   far.part.visible = false;
+  /** A group that comes or goes softly: its own switch and share (lod-fade.js). */
+  const soft = () => ({ s: new Switch(false), own: { ...uniforms, uShare: { value: 1 } } });
+  const turn = (c, want) => { c.s.turn(want, time); const v = c.own.uShare.value = c.s.share(time.value); c.part.visible = v !== 0; };
+  Object.assign(far, soft());
   group.add(far.part);
   const skyline = function* () {
     const list = [], tris = (l) => l.reduce((s, h) => s + h.triangles, 0);
     for (const q of palaces) { const parts = skylineParts(q.p.parts); if (parts.length) { list.push(buildMonument({ ...q.p, parts, skirt: 1.5 }, q.y, { podium: q.podium, deep: q.deep, origin: q.origin, detail: 0 })); far.ends[q.p.part ?? 'palaces'] = tris(list); } yield; }
-    const g = pack(list), mesh = new THREE.Mesh(g, material);
+    const g = pack(list), mesh = new THREE.Mesh(g, createWashMaterial(far.own));
     g.computeBoundingSphere();
     mesh.name = 'palaces-skyline-wash';
     far.part.add(mesh);
@@ -397,7 +404,7 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
     part.name = `${j.name}-${detail ? 'near' : 'far'}`;
     part.visible = false;
     group.add(part);
-    chunks.push({ job: j, detail, part, built: false, gen: null, list: [], triangles: 0, edges: 0 });
+    chunks.push({ job: j, detail, part, built: false, gen: null, list: [], triangles: 0, edges: 0, ...soft() });
   }
   // a chunk's sums, sliced: a record a step, then the wash's vertices, then the pen's lines
   const sums = function* (c) {
@@ -416,11 +423,11 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
       ask(chunks.indexOf(c)).then((d) => { made = d && { g: geometryFrom(d.g), segs: d.segs }; done = true; }, () => { ask = null; done = true; });
       while (!done && ask) yield 'wait';
     }
-    const { g, segs } = made ?? (yield* sums(c)), mesh = new THREE.Mesh(g, material);
+    const { g, segs } = made ?? (yield* sums(c)), mesh = new THREE.Mesh(g, createWashMaterial(c.own));
     mesh.name = `${c.part.name}-wash`;
     mesh.frustumCulled = true;
     yield;
-    const lines = createInkMesh(segs, uniforms);
+    const lines = createInkMesh(segs, c.own);
     lines.name = `${c.part.name}-ink`;
     c.part.add(mesh, lines);
     Object.assign(c, { built: true, gen: null, triangles: g.userData.triangles, edges: segs.length / 7 });
@@ -441,18 +448,19 @@ export function buildGreat(data, groundAt, uniforms = createCityUniforms(), { pa
     let next = null;
     for (const j of jobs) {
       const d = dist(j, e.x, e.z), slant = Math.hypot(d, Math.max(0, e.y - j.top));
-      const [away, near] = chunks.filter((c) => c.job === j), on = d < reach, close = slant < NEAR_M;
+      const [away, near] = chunks.filter((c) => c.job === j), on = d < reach * (away.s.on || near.s.on ? KEEP : 1), close = slant < NEAR_M * (near.s.on ? KEEP : 1);
       if (!away.built && d < reach + AHEAD_M) next ??= away;
       if (away.built && !near.built && slant < NEAR_M + AHEAD_M) next ??= near;
-      near.part.visible = on && close && near.built;
-      away.part.visible = on && away.built && !near.part.visible;
+      const full = on && close && near.built;
+      turn(near, full);
+      turn(away, on && away.built && !full);
     }
     if (parted.length) {
       // those not shown themselves, one stretch of the one mesh (the palaces lie first in it, then the fora)
-      const on = jobs.filter((j) => j.skyline && dist(j, e.x, e.z) < SKYLINE_M), bare = on.filter((j) => !chunks.some((c) => c.job === j && c.part.visible));
+      const on = jobs.filter((j) => j.skyline && dist(j, e.x, e.z) < SKYLINE_M), bare = on.filter((j) => !chunks.some((c) => c.job === j && c.s.on));
       if (!far.built && on.length) next ??= far;
-      far.part.visible = far.built && bare.length > 0;
-      if (far.part.visible) {
+      turn(far, far.built && bare.length > 0);
+      if (bare.length && far.built) {
         const from = bare[0].name === 'fora' ? far.ends.palaces ?? 0 : 0, to = far.ends[bare[bare.length - 1].name] ?? 0;
         far.mesh.geometry.setDrawRange(from * 3, (to - from) * 3);
         far.triangles = to - from;

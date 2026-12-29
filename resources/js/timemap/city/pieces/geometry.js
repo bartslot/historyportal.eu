@@ -98,16 +98,18 @@ export function createPiecePool(geometry, material, name, capacity = 256) {
     get mesh() { return mesh; },
     get count() { return mesh.count; },
     triangles: () => mesh.count * (geometry.userData.triangles ?? 0),
-    /** @param {ArrayLike<number>[]} lists flat record arrays to draw, in order */
-    fill(lists) {
+    /** @param {ArrayLike<number>[]} lists flat record arrays to draw, in order  @param {number[]|null} codes per list: whether its things come or go (lod-fade.js) */
+    fill(lists, codes = null) {
       let n = 0;
       for (const l of lists) n += l.length / RECORD;
       if (n > mesh.instanceMatrix.count) make(Math.ceil(n * 1.3));
       const m = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
-      let i = 0;
+      let i = 0, at = 0;
       for (const l of lists) {
+        const code = codes ? codes[at++] : 0;
         for (let k = 0; k < l.length; k += RECORD, i++) {
           for (let j = 0; j < 16; j++) m[i * 16 + j] = l[k + j];
+          if (code) m[i * 16 + 15] = code;
           c[i * 3] = l[k + 16]; c[i * 3 + 1] = l[k + 17]; c[i * 3 + 2] = l[k + 18];
         }
       }
