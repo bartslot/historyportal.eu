@@ -52,4 +52,4 @@ In the groups, the last places were Paris, Baghdad (more life: river traffic, a 
 2. Streets, quays and squares are too clean, straight planes. Isfahan, Paris, Venice.
 3. The same small figures, stalls, trees and boats at even distances. Hormuz, Carthage, Constantinople.
 
-My own view: I agree with 1 and see it most in the large flat roofs in front in Babylon, Baghdad and Cairo: big empty planes with straight edges close to the viewer. Things on those roofs (washing, mats, jars, a person) and a less straight parapet would help several towns at once. For Paris I would move the camera closer to the cathedral: Astra has put it last in every ranking, and each time over Notre-Dame or a generic look.
+My own view: I agree with 1 and see it most in the large flat roofs in front in Babylon, Baghdad and Cairo: big empty planes with straight edges close to the viewer. Things on those roofs (washing, mats, jars, a person) and a less straight parapet would help several towns at once. For Paris I would move the camera closer to the cathedral: Astra has put it last in every ranking since check 39, and this time names Notre-Dame both times.
