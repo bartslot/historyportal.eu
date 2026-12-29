@@ -77,6 +77,8 @@ ish += [dict(t='box', a=3, b=sg * 11, la=17, lb=4, y0=0, y1=15, c=BLUE, merlon='
 # Koldewey: rows of bulls and dragons by turns, one over the other, in white and yellow on the blue, each some 1.1 m high; five of the rows are drawn on the low gate and
 # those that rise over it on the high one, half as large again and fewer to a row, or they were lost from the street (our choice)
 DRAGON = [[-0.56, 0], [-0.46, 0], [-0.4, 0.24], [-0.3, 0.34], [-0.3, 0], [-0.2, 0], [-0.2, 0.3], [-0.14, 0.4], [0.1, 0.4], [0.1, 0], [0.2, 0], [0.2, 0.34], [0.26, 0.36], [0.34, 0], [0.44, 0], [0.36, 0.42], [0.34, 0.56], [0.42, 0.8], [0.5, 0.92], [0.7, 0.9], [0.72, 0.97], [0.54, 1.06], [0.5, 1.2], [0.45, 1.06], [0.36, 0.96], [0.26, 0.72], [0.16, 0.58], [-0.3, 0.56], [-0.42, 0.62], [-0.5, 0.8], [-0.5, 1.02], [-0.58, 1.08], [-0.58, 0.76], [-0.5, 0.5], [-0.46, 0.3]]
+BULL = [[-0.62, 0], [-0.5, 0], [-0.42, 0.3], [-0.3, 0.42], [-0.34, 0], [-0.22, 0], [-0.14, 0.42], [0.18, 0.4], [0.14, 0], [0.26, 0], [0.34, 0.4], [0.42, 0.4], [0.46, 0], [0.58, 0], [0.56, 0.46], [0.66, 0.6], [0.84, 0.62], [0.9, 0.72], [0.84, 0.9], [0.98, 1.08], [0.92, 1.2], [0.86, 1.02], [0.7, 1.02], [0.52, 1.0],
+        [0.3, 0.92], [-0.1, 0.84], [-0.5, 0.88], [-0.66, 0.8], [-0.74, 0.4], [-0.7, 0.12], [-0.64, 0.14], [-0.64, 0.42], [-0.58, 0.5]]
 WHITE_, YEL = '#fdf3da', '#efc566'
 
 
@@ -89,18 +91,24 @@ def beasts(a, b, turn, along, ys, face, k=1.65):
             if i % 2:
                 ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.24, c=WHITE_ if face else YEL, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in DRAGON]))
             else:
-                ish.append(dict(t='model', m='bull', a=x, b=z, y0=y, k=k * 1.15, turn=turn, c=YEL if face else WHITE_, press=0.3))
+                ish.append(dict(t='plate', a=x, b=z, y=y, turn=turn, d=0.24, c=YEL if face else WHITE_, pts=[[round(p * k, 2), round(q * k, 2)] for p, q in BULL]))
 
 
-rows = [1.6 + 3.4 * k for k in range(5)]
+rows = [0.9, 3.2, 6.45, 8.75, 11.95]   # two rows between every pair of yellow bands (5.5 m apart)
 for sg in (-1, 1):
     beasts(20.6, sg * 9.5, -sg * 90, (-2.4, 2.4), rows, 1)                       # the low gate's front, walking to the way through
-    beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [21.4, 24.6], 0)             # the high gate over it
-    beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [18.6, 21.9], 0)     # and the side to the town
+    beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [22.9, 25.2], 0)             # the high gate over it
+    beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [14.25, 17.45, 19.75], 0)     # and the side to the town
     beasts(16, sg * 4.9, 0, (-2.2, 2.2), rows, 1)
 C.mark('Ishtar Gate', at(207, 800), T, ish, 29, c=BLUE, on='low')
 for sg in (-1, 1):
     C.wall_line('Processional wall', LineString([at(207 + sg * 13, 828), at(207 + sg * 13, 1010)]), 9, 5, dict(every=26, size=7, h=10.5), 'step', seg=200, c=BLUE, bands=dict(step=3.4, h=0.5, c=GOLD))
+# the striding lions along the way, some sixty to a side (Koldewey), yellow and white by turns, walking out of the town to meet whoever comes; ours stand a little larger, one row
+LION = [[-1.35, 0], [-0.95, 0], [-0.9, 0.35], [-0.65, 0.75], [0.35, 0.72], [0.45, 0], [0.85, 0], [0.8, 0.8], [1.15, 0.4], [1.3, 0], [1.65, 0], [1.6, 0.25], [1.4, 0.5], [1.2, 1.05], [1.5, 1.12], [1.85, 1.3], [1.95, 1.5], [1.7, 1.72], [1.5, 2.0], [1.05, 2.1], [0.65, 1.9], [0.45, 1.5],
+        [-0.8, 1.42], [-1.35, 1.3], [-1.75, 0.95], [-2.1, 0.55], [-2.4, 0.5], [-2.4, 0.3], [-2.0, 0.3], [-1.65, 0.65], [-1.55, 0.35]]
+for sg in (-1, 1):
+    lions = [dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=0.14, c=(YEL, WHITE_)[(k + sg) % 2], pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in LION]) for k in range(34)]
+    C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.44, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
 WT = dict(every=40, size=13, h=19)
 C.wall_line('Inner town wall', LineString([at(-244, 782), at(186, 782)]), 14, 8, WT, 'step', seg=220, c=BRICK)
 C.wall_line('Inner town wall east', LineString([at(228, 796), at(1050, 770)]), 14, 8, WT, 'step', seg=210, c=BRICK)
@@ -137,6 +145,7 @@ C.grove(bar(-790, 265, WB - 14, 600), 27, 'palm', 13, 6)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, tamarisk=2)
 C.eye(at(-473, -174), 15, 71, pitch=79, fov=52, name='hero')   # over the street of the west bank, to the bridge and the tower beyond the river
+C.eye(at(203, 892), 9, (T + 180) % 360, pitch=79, fov=50, name='ishtar')   # on the Processional Way, before the Ishtar Gate
 C.view(at(60, 200), None, bearing=20, zoom=16.0, pitch=58)
 C.sign('babylon-etemenanki', 'The Tower of Babylon', at(0, 0), T, [dict(p) for p in tower if p['t'] == 'box' and p.get('la') == p.get('lb') or p.get('c') == BLUE], 100, -600, -480, c=BRICK, note='Etemenanki after the Esagila tablet; its height is argued over.')
 C.stands = (-590, -480)

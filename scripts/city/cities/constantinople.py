@@ -135,6 +135,7 @@ while d - seg > 6:
             pass
         p = way.interpolate(L - d + seg / 2)
         C.mark(f'Mese portico {k + 1}', (p.x + n[0] * s * 11.2, p.y + n[1] * s * 11.2), BR, portico(seg, s, PALE, TILE, 5.4, 5.4, r=0.48, shops='#f0d9b8'), 8.5, c=PALE, on='low')
+        C.square(rect(p.x + n[0] * s * 10.8, p.y + n[1] * s * 10.8, seg + gap + 0.4, 7.4, BR), 'Mese walk')   # the paving goes on under the roof: grass came up there
         k += 1
     d -= seg + gap
 forum = circle(FX, FY, 76)   # its paving runs on under the porticoes and the arches
@@ -145,10 +146,29 @@ C.square(forum, 'Forum of Constantine')
 cc = steps(5, 11.25, 0.4, 0.62) + pedestal(4.7, 2.0, 9.4) + shaft(1.45, 1.32, 9.4, 36.4, 7, PORPHYRY, WREATH) + [dict(t='turned', c=PALE, p=[[1.35, 36.4], [1.35, 37.1, 1], [1.2, 37.3]])]
 cc += [dict(t='model', m='sun', y0=37.3, k=3.5, c='#dcab4c')]
 ring = lambda r, t: (FX + r * math.sin(math.radians(t)), FY + r * math.cos(math.radians(t)))  # noqa: E731
+def victory(q, e):
+    """One of the winged Victories of the pedestal, cut in low relief: wings, a long dress blown back in folds, a wreath held up to the middle. In layers, 4 to 6 cm each."""
+    t, k = math.radians(q * 90), 0.36
+    def pl(d, c, pts, pen='hair'):
+        pts = pts if e > 0 else [[-u, v] for u, v in pts[::-1]]
+        r = 2.35 + d
+        return dict(t='plate', a=round(r * math.cos(t) - e * 1.12 * math.sin(t), 3), b=round(r * math.sin(t) + e * 1.12 * math.cos(t), 3), y=3.5, turn=q * 90 + 90, d=0.08, c=c, pts=[[round(u * k, 3), round(v * k, 3)] for u, v in pts], pen=pen)
+    LIT, MID, LOW = '#fff6e4', '#ecd9ba', '#d9bf9a'
+    return [pl(0.04, MID, [[0.3, 6.6], [1.2, 7.6], [2.0, 9.2], [2.5, 10.4], [2.75, 8.6], [2.7, 6.6], [2.35, 4.6], [1.9, 3.2], [1.5, 4.4], [0.9, 5.4]]),
+            pl(0.06, LOW, [[1.2, 6.6], [2.2, 8.6], [2.2, 8.2], [1.4, 6.3]], False), pl(0.06, LOW, [[1.25, 5.9], [2.3, 7.2], [2.3, 6.8], [1.4, 5.6]], False), pl(0.06, LOW, [[1.45, 5.2], [2.15, 5.8], [2.1, 5.4], [1.55, 4.9]], False),
+            pl(0.08, LIT, [[-0.9, 0.2], [-0.95, 1.6], [-0.75, 3.8], [-0.5, 5.2], [-0.85, 6.4], [-0.4, 7.3], [0.35, 7.3], [0.8, 6.4], [0.55, 5.2], [0.95, 3.6], [1.5, 1.8], [2.2, 0.9], [1.4, 0.7], [0.9, 0.1]]),
+            pl(0.1, LOW, [[-0.45, 0.3], [-0.35, 4.4], [-0.2, 4.4], [-0.2, 0.3]], False), pl(0.1, LOW, [[0.2, 0.3], [0.05, 4.4], [0.2, 4.4], [0.5, 0.3]], False), pl(0.1, LOW, [[0.95, 0.9], [0.35, 4.2], [0.5, 4.2], [1.3, 1.1]], False),
+            pl(0.12, MID, [[-0.62, 5.0], [-0.6, 5.35], [0.6, 5.35], [0.62, 5.0]], False),
+            pl(0.12, LIT, [[-0.5, 6.9], [-1.5, 7.7], [-2.35, 8.7], [-2.05, 9.0], [-1.2, 8.1], [-0.3, 7.4]]),
+            pl(0.12, '#cdb08a', [[round(0.62 * math.cos(math.pi * i / 6), 2), round(8.2 + 0.72 * math.sin(math.pi * i / 6), 2)] for i in range(12)]),
+            pl(0.15, LIT, [[-0.62, 8.05], [-0.5, 8.55], [0.1, 8.65], [0.25, 8.0], [0.0, 7.5], [-0.4, 7.55]], False),
+            *([] if e < 0 else [pl(0.1, '#c9c08a', [[round(-3.11 + 0.95 * math.cos(math.pi * i / 6), 2), round(9.2 + 0.95 * math.sin(math.pi * i / 6), 2)] for i in range(12)]),
+            pl(0.12, MID, [[round(-3.11 + 0.55 * math.cos(math.pi * i / 4), 2), round(9.2 + 0.55 * math.sin(math.pi * i / 4), 2)] for i in range(8)], False)])]
+
+
 for q in range(4):   # two Victories on each face, carved in the marble
     for e in (-1, 1):
-        t = math.radians(q * 90)
-        cc.append(dict(t='model', m='victory', a=round(2.36 * math.cos(t) - e * 1.05 * math.sin(t), 2), b=round(2.36 * math.sin(t) + e * 1.05 * math.cos(t), 2), y0=3.5, k=2.05, turn=q * 90, deep=0.32, c='#f3e3c8'))
+        cc += victory(q, e)
 C.mark('Column of Constantine', (FX, FY), 90, cc, 44, c=PALE, on='low', cast=[[5, 0, 2], [2.8, 2, 9.4], [1.45, 9.4, 33.5], [2, 33.5, 37.3], [0.9, 37.3, 43]])
 # old statues of bronze and marble stood all round it (Kaldellis): which, and where, is our guess
 for k, t in enumerate((24, 38, 52, 66, 114, 130, 146, 162, 198, 214, 230, 246, 294, 308, 322, 336)):
@@ -181,7 +201,7 @@ sen = [dict(t='box', a=-3, la=28, lb=27, y0=0.9, y1=14, c=STONE, roof='gable', r
 for q in (-8.4, -2.8, 2.8, 8.4):
     sen += [dict(t='box', a=17, b=q, la=2, lb=2, y0=0.9, y1=1.3, c=PALE, marks=False), dict(t='turned', a=17, b=q, n=12, c=PORPHYRY, p=[[0.9, 1.3], [0.9, 1.6, 1], [0.72, 1.8], [0.62, 10.6]]), dict(t='capital', a=17, b=q, r=0.62, y0=10.6, y1=12.0, n=10, c=PALE)]
 C.mark('Senate house on the forum', (SX, SY), 180, sen, 22, c=STONE, on='low')
-C.mark('Athena in bronze', (FX - 21, FY + 58), 180, [dict(t='box', la=4.2, lb=4.2, y0=0, y1=0.6, c=PALE, marks=False), dict(t='box', la=3, lb=3, y0=0.6, y1=3, c=PALE, marks=False), dict(t='box', la=3.6, lb=3.6, y0=3, y1=3.4, c=PALE, marks=False), dict(t='model', m='goddess', y0=3.4, k=4.6, c=BRONZE)], 12.5, c=PALE, on='low')
+C.mark('Athena in bronze', (FX - 21, FY + 58), 180, [dict(t='box', la=4.2, lb=4.2, y0=0, y1=0.6, c=PALE, marks=False), dict(t='box', la=3, lb=3, y0=0.6, y1=3, c=PALE, marks=False), dict(t='box', la=3.6, lb=3.6, y0=3, y1=3.4, c=PALE, marks=False), dict(t='model', m='athena', y0=3.4, k=4.6, c=BRONZE)], 12.5, c=PALE, on='low')
 
 # ---- the sea walls
 land = C.frame.difference(C.sea.buffer(1))

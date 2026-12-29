@@ -209,6 +209,58 @@ def skirt(y0, y1, r0, r1, n=9, x=0.0, sx=1.0):
     return np.vstack([lo, hi]), np.array(F)
 
 
+def robe(rings, n, x=0.0, folds=0.12, lean=0.0):
+    """A long dress in deep folds: rings of (height, radius, how deep the folds are there), from its hem up; the folds sway a little on their way down."""
+    V, F, m = [], [], n * 2
+    for k, (y, r, deep) in enumerate(rings):
+        for i in range(m):
+            t = 2 * math.pi * (i + 0.35 * math.sin(k * 1.3 + i * 0.7) * (deep > 0.3)) / m
+            q = r * (1 + folds * deep * (1 if i % 2 else -1) * (0.75 + 0.5 * ((i * 7) % 5) / 4))
+            V.append((x + math.cos(t) * q * 0.88 + lean * (1.2 - y), y + 0.015 * deep * (i % 3), math.sin(t) * q))
+    for k in range(len(rings) - 1):
+        for i in range(m):
+            j = (i + 1) % m
+            F += [(k * m + i, (k + 1) * m + i, k * m + j), (k * m + j, (k + 1) * m + i, (k + 1) * m + j)]
+    return np.array(V), np.array(F)
+
+
+def helmet(at, r, d=1):
+    """An Attic helmet: a round cap down to the brow, its guard over the neck, a peak turned up, and along the top from brow to shoulders a horsehair crest on its ridge."""
+    n, m = (16, 5) if d else (8, 3)
+    V, F = [], []
+    for k in range(m + 1):
+        for i in range(n):
+            t, e = 2 * math.pi * i / n, math.pi / 2 * (1 - k / m)
+            back = max(0.0, -math.cos(t)) if k == m else 0
+            V.append(at + np.array([math.cos(t) * math.cos(e) * r * (1.18 + 0.2 * back), math.sin(e) * r * 1.12 - back * r * 1.1, math.sin(t) * math.cos(e) * r * (1 + 0.1 * back)]))
+    for k in range(m):
+        for i in range(n):
+            j = (i + 1) % n
+            F += [(k * n + i, k * n + j, (k + 1) * n + i), (k * n + j, (k + 1) * n + j, (k + 1) * n + i)]
+    F += [(a, c, b) for a, b, c in F[-2 * n:]]
+    parts = [(np.array(V), np.array(F))]
+    q = len(V)
+    # the peak over the brow
+    W = [at + np.array([math.cos(t) * r * g, y * r, math.sin(t) * r * g]) for g, y in ((1.2, 0.02), (1.5, 0.42)) for t in (-0.8, -0.3, 0.3, 0.8)]
+    G = [f for i in range(3) for f in ((i, i + 4, i + 1), (i + 1, i + 4, i + 5))]
+    parts.append((np.array(W), np.array(G + [(a, c, b) for a, b, c in G])))
+    # the crest: a thick curved comb, high over the brow, falling to the shoulders
+    c = 11 if d else 5
+    C, H = [], []
+    for i in range(c):
+        t = math.radians(38 + 190 * i / (c - 1))
+        lo, hi = 1.12, 1.12 + 0.95 * math.sin(math.pi * min(1, 0.22 + 0.7 * i / (c - 1))) ** 0.7
+        for g, w in ((lo, 0.16), (hi, 0.24), (hi, -0.24), (lo, -0.16)):
+            C.append(at + np.array([math.cos(t) * r * 1.12 * g, math.sin(t) * r * 1.1 * g + (0.0 if t < math.pi else -0.25 * r), w * r]))
+    for i in range(c - 1):
+        for u in range(4):
+            a, b = i * 4 + u, i * 4 + (u + 1) % 4
+            H += [(a, a + 4, b), (b, a + 4, b + 4)]
+    H += [(0, 1, 2), (0, 2, 3), (4 * c - 4, 4 * c - 2, 4 * c - 3), (4 * c - 4, 4 * c - 1, 4 * c - 2)]
+    parts.append((np.array(C), np.array(H)))
+    return join(*parts)
+
+
 def cloak(y0, y1, w0, w1, x0, x1):
     """A cloak down the back: a sheet of four gores, both sides."""
     top = [(x1, y1, z * w1) for z in (-0.5, -0.25, 0, 0.25, 0.5)]
@@ -335,7 +387,7 @@ def main(folder):
     out = {'about': 'Bronzes for the monuments (scripts/city/statues/build_statues.py). p: whole centimetres, x ahead, y up, z right; f: triangles; e: pen lines; far: the same, coarser.', 'models': {}}
 
     def add(name, make):
-        out['models'][name] = dict(pack(*make(1)), far=pack(*make(0), deg=60, most=14))
+        out['models'][name] = dict(pack(*make(1), most=150 if name == 'athena' else 70), far=pack(*make(0), deg=60, most=14))
         print(name, len(out['models'][name]['f']) // 3, len(out['models'][name]['far']['f']) // 3)
 
     add('horse', lambda d: cut(H, np.array(F), 380 if d else 104))
@@ -376,6 +428,17 @@ def main(folder):
     # a goddess in a long robe with a crested helmet: the bronze Athena before the Senate house
     add('goddess', lambda d: (lambda b: join(b, skirt(0.02, 1.16, 0.32, 0.17, 11 if d else 6), cloak(0.3, 1.5, 0.7, 0.42, -0.34, -0.13), spikes(ours(fig.at['Head']) + [-0.05, 0.1, 0], 0.1, 0.24, 5 if d else 3, 26, -0.25, 0.06)))(
         man('Idle_Loop', 0.2, 250 if d else 90, {'upperarm_r': rot((1, 0, 0), -60), 'lowerarm_r': rot((1, 0, 0), -20)})))
+
+    # the great bronze Athena before the Senate house, as Niketas Choniates saw her (thirty feet, a robe to the feet, a helmet with a crest of horsehair, the left hand
+    # gathering up the folds of her dress, the right held out): close to the start view, so of many more faces than the rest
+    def athena(d):
+        b = man('Idle_Loop', 0.2, 620 if d else 130, {'upperarm_r': rot((1, 0, 0), -62) @ rot((0, 0, 1), -8), 'lowerarm_r': rot((1, 0, 0), -14), 'upperarm_l': rot((0, 0, 1), 10), 'lowerarm_l': rot((1, 0, 0), -42)})
+        head = ours(fig.at['Head'])
+        low = robe([(0.02, 0.36, 1), (0.3, 0.33, 1), (0.62, 0.285, 0.9), (0.92, 0.25, 0.6), (1.14, 0.185, 0.25)] if d else [(0.02, 0.36, 1), (1.14, 0.185, 0.2)], 15 if d else 5)
+        over = robe([(0.86, 0.285, 1), (1.02, 0.262, 0.8), (1.17, 0.2, 0.3), (1.32, 0.215, 0.15), (1.44, 0.17, 0.1)] if d else [(0.86, 0.285, 1), (1.17, 0.2, 0.3), (1.44, 0.17, 0.1)], 13 if d else 4)
+        return join(b, low, over, helmet(head + [0.02, 0.13, 0], 0.125, d))
+
+    add('athena', athena)
 
     def emperor(d):
         # Justinian (Procopius, Buildings 1.2): a breastplate, a helmet of swaying plumes, the globe with its cross in his left hand, his right hand held out to the east

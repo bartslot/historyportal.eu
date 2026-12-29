@@ -285,7 +285,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t), h = (o.d ?? 0.3) / 2, y0 = o.y ?? 0, n = o.pts.length;
       const Q = ([s, y], v) => P(o.a + s * ct - v * st, o.b + s * st + v * ct, y0 + y), dir = (x, z) => [fa[0] * x + fb[0] * z, 0, fa[1] * x + fb[1] * z];
       const V = o.pts.map(([x, y]) => new THREE.Vector2(x, y)), F = THREE.ShapeUtils.triangulateShape(V, []), cw = THREE.ShapeUtils.isClockWise(V) ? -1 : 1;
-      for (const e of [-1, 1]) { const out = dir(-st * e, ct * e); for (const f of F) S.tri(...f.map((i) => Q(o.pts[i], e * h)), out, o.c, 0, MAT.tomb, f.map((i) => o.pts[i])); if (detail) S.loop(o.pts.map((q) => Q(q, e * (h + 0.01))), o.pen ?? 'fine'); }
+      for (const e of [-1, 1]) { const out = dir(-st * e, ct * e); for (const f of F) S.tri(...f.map((i) => Q(o.pts[i], e * h)), out, o.c, 0, MAT.tomb, f.map((i) => o.pts[i])); if (detail && o.pen !== false) S.loop(o.pts.map((q) => Q(q, e * (h + 0.01))), o.pen ?? 'fine'); }
       if (h > 0.05) for (let i = 0; i < n; i++) { const p = o.pts[i], q = o.pts[(i + 1) % n], x = (q[1] - p[1]) * cw, y = -(q[0] - p[0]) * cw, d = dir(ct * x, st * x); S.quad(Q(p, -h), Q(q, -h), Q(q, h), Q(p, h), [d[0], y, d[2]], o.c, 0.1, MAT.tomb, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
     },
     pane(o) { slope(o.pts.map((p) => P(...p)), o.c); },

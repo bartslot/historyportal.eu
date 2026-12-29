@@ -1026,13 +1026,14 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         const x = lots[i].cx - view.eye[0], z = lots[i].cz - view.eye[1];
         on = x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND - (view.behind ?? 0) && Math.hypot(x, z) < TREE_THIN * (view.reach ?? 1) * keep;
       }
-      if (!was) { if (on) shrubs.set(i, new Switch(true)); } else was.turn(on, time, 0, atOnce);
+      if (!was && on) shrubs.set(i, new Switch(false));
+      shrubs.get(i)?.turn(on, time, 0, atOnce);
       const s = shrubs.get(i);
       if (s && (s.on || s.at(time.value) > 0)) { recs.push(f); codes.push(s.code); } else shrubs.delete(i);
     });
     for (const k of Object.keys(farPools)) farPools[k].fill(recs.map((r) => r[k]), codes);
   };
-  fillFarShrubs();
+  fillFarShrubs(null, true);
   // The Roman kit's pieces join when the file is in: the wares of the shops, and the trees (near and far level).
   const kit = opts.kit ?? null;
   const KIT_POTS = ['amphora', 'dolium', 'bowl'];

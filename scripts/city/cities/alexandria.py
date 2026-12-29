@@ -47,8 +47,13 @@ ROCK, LIGHT, DEEP = '#c4a679', '#eecb90', '#e3bb7e'   # stronger than the houses
 pha = [dict(t='cyl', a=4, b=-6, r=88, r1=76, n=13, y0=0, y1=2.2, c=ROCK), dict(t='cyl', a=34, b=30, r=44, r1=34, n=9, y0=0, y1=4, c=ROCK), dict(t='box', la=31, lb=31, y0=7, y1=61, c=LIGHT, win=pw), dict(t='box', la=33, lb=33, y0=61, y1=63, c=DEEP, merlon='square'),
        dict(t='cyl', r=9.4, n=8, y0=63, y1=91, c=LIGHT, win=dict(w=1.3, h=2.6, step=9, y=[72, 82], shape='rect')), dict(t='cyl', r=10, n=8, y0=91, y1=92.4, c=DEEP),
        dict(t='cyl', r=4.8, n=12, y0=92.4, y1=99, c=LIGHT)] + [dict(t='cyl', a=round(4 * math.cos(k * math.pi / 4), 2), b=round(4 * math.sin(k * math.pi / 4), 2), r=0.5, n=5, y0=99, y1=105, c=PALE) for k in range(8)]
-pha += [dict(t='cone', a=0, r=1.8, y0=99, h=4, n=6, c='#e58a4a'), dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='model', m='driver', y0=110.2, k=3.2, c='#c9a35c')]   # a saviour god with his sceptre (coins; Zeus Soter most likely)
+pha += [dict(t='cone', a=a, b=b, r=r, y0=99, h=h, n=6, c=c) for a, b, r, h, c in ((0, 0, 2.3, 5.6, '#ef7f2f'), (1.5, 1.2, 1.3, 3.6, '#f6b23c'), (-1.6, 0.6, 1.4, 4.2, '#f2952f'), (0.3, -1.8, 1.2, 3.2, '#f6b23c'))]
+pha += [ dict(t='cyl', r=5, n=12, y0=105, y1=106.2, c=PALE), dict(t='cone', r=5, y0=106.2, h=4, n=12, c=WARM), dict(t='model', m='driver', y0=110.2, k=3.2, c='#c9a35c')]   # a saviour god with his sceptre (coins; Zeus Soter most likely)
 pha += [dict(t='stairs', a=0, b=0, la=0.1, lb=0.1, y0=0, y1=0.1)][:0]
+# boulders of the island's own rock round its foot, thrown there against the waves
+for k in range(46):
+    q, r, z = k * 2.399963, 76 + (k * 37 % 11), 1.5 + (k * 13 % 7) * 0.5
+    pha += [dict(t='turned', a=round(4 + r * math.cos(q), 1), b=round(-6 + r * math.sin(q), 1), n=5 + k % 3, c=(ROCK, '#d6bd92', '#b99a70')[k % 3], p=[[z, 0], [round(z * 0.92, 2), 1.6 + k % 3 * 0.4, 1], [round(z * 0.45, 2), 2.7 + k % 4 * 0.4, 1], [0.05, 2.8 + k % 4 * 0.4]])]
 # a dark course under each storey's edge, and the corners in the shade: the pen has faded out at this distance
 EDGE = '#9c7c62'
 pha += [dict(t='box', la=q, lb=q, y0=y, y1=y + 1.5, c=EDGE) for q, y in ((32.4, 60.6),)]
@@ -115,11 +120,23 @@ ser += [dict(t='stairs', a=8, la=8, lb=20, y0=10, y1=13, n=8, c=PALE)]
 ser += [dict(t='box', a=-34, b=43, la=26, lb=10, y0=0, y1=10, c=WARM), dict(t='box', a=-34, b=38.6, la=16, lb=1.6, y0=10, y1=20, c='#fffaf0', win=dict(w=5, h=7.6, step=16, y=10.1, n=1, shape='rect')), dict(t='box', a=-34, b=42.4, la=9.4, lb=19, turn=90, y0=20, y1=21.6, c='#fffaf0', roof='gable', rise=4, rc=TILE, over=0.4)]
 for q in (-8.2, -2.9, 2.9, 8.2):
     ser += column(-34 + q, 46.2, 0.72, 10, 20, '#fffaf0')
-ser += [dict(t='box', a=-34, b=48 + k * 1.05, la=22, lb=1.05, y0=0, y1=round(10 - (k + 1) * 0.48, 2), c=PALE, noCorner=True, marks=False) for k in range(20)]
+ser += [dict(t='box', a=-34, b=48 + k * 1.05, la=22, lb=1.05, y0=0, y1=round(10 - (k + 1) * 0.48, 2), c=PALE, noCorner=True, marks=False, pen='hair') for k in range(20)]
 ser += [dict(t='flat', a=-34, b=0, la=18, lb=12, y=10.06, c='#8fc0c8'), dict(t='box', a=-34, b=20, la=3, lb=3, y0=10, y1=12.4, c=PALE, marks=False), dict(t='model', m='bull', a=-34, b=20, y0=12.4, k=3.4, turn=90, c='#8d6d58')]   # the Apis bull (one of black stone was found here)
 for q in (-1, 1):
     ser += [dict(t='box', a=1, b=q * 14, la=3, lb=3, y0=10, y1=11.6, c=PALE, marks=False), dict(t='cyl', a=1, b=q * 14, r=1.35, r1=0.9, n=4, turn=45, y0=11.6, y1=24, c='#e0a78c'), dict(t='cone', a=1, b=q * 14, r=0.9, y0=24, h=1.7, n=4, c='#e0a78c')]
 C.mark('Serapeum', (sx, sy), cb, ser, 34, c=PALE, on='low')
+# it stood in Rhakotis, the oldest quarter, not on a bare plain: a square before the stair, lanes and low houses round it (which stood where is invented)
+sr = lambda a, b: (sx + S(a, b)[0], sy + S(a, b)[1])
+C.square(Polygon([sr(-96, 40), sr(96, 40), sr(96, 101), sr(-96, 101)]), 'Before the Serapeum')
+C.street([sr(-34, 101), sr(-34, 250)], 'main', 12)
+C.street([sr(-215, 106), sr(-92, 106), sr(60, 106), sr(215, 106)], 'street', 7)
+C.street([sr(-101, 106), sr(-101, -60), sr(101, -60), sr(101, 106)], 'street', 7)
+rhak = Polygon([sr(-230, -150), sr(230, -150), sr(230, 250), sr(-230, 250)]).difference(Polygon([sr(-98, -57), sr(98, -57), sr(98, 103), sr(-98, 103)]))
+C.quarters(rhak, 3000, w=3.6, tilt=7, dead_ends=0.25)
+C.add(rhak, kind='extent')
+C.block(rhak, floors_min=1, floors_max=2, shops=False)
+C.row([sr(-88, 98), sr(-46, 98)], 9, 'palm', 11, 0.8)
+C.row([sr(-22, 98), sr(56, 98)], 9, 'palm', 11, 0.8)
 C.grid(town, D, 74, 92, w=6.5, off=at(CAN, 0), jitter=0)
 C.quarters(town, 3400, w=3.6, tilt=1.5, dead_ends=0)
 C.add(town, kind='extent')
@@ -185,7 +202,8 @@ C.eye(V(-279, -404), 12, 33, pitch=79.6, fov=47, name='hero')   # down the seame
 C.eye(V(-268, -418), 8, 32, pitch=79.5, fov=54, name='beach')   # by their boats
 C.eye(at(-150, -2), 20, cb % 360 - 9, pitch=79.8, fov=32, name='street')   # over the harbour street, with the Pharos across the water
 C.eye((h0[0] + 0.71 * (h1[0] - h0[0]), h0[1] + 0.71 * (h1[1] - h0[1])), 13, 346, pitch=79.5, fov=42, name='pharos')   # on the causeway, as near as one comes over land
+C.eye(sr(-34, 190), 24, (cb - 90) % 360, pitch=78, fov=50, name='serapeum')   # up the street to the stair of the Serapeum
 C.view(at(-200, 0), None, bearing=325, zoom=15.8, pitch=62)
-C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104 and p.get('c') != ROCK], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
+C.sign('alexandria-pharos', 'The Pharos', F, D - 90, [p for p in pha if p.get('la') != 104 and p.get('c') != ROCK and p['t'] != 'turned'], 34, -280, 1303, c=PALE, tall=1.0, note='After Thiersch (1909); its height is an estimate.')
 C.stands = (20, 365)
 C.write()

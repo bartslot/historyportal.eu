@@ -42,6 +42,39 @@ bas = [dict(t='box', la=70, lb=36, y0=0, y1=20, c=STONE, rc=LEAD, win=dict(w=2.4
 # the front as Gentile Bellini painted it in 1496 and as it stands: five deep porches between two rows of dark marble columns, gold mosaic in every arch, over the terrace the four bronze
 # horses before the great window, and over each upper arch a gilded crest that ends in a point with a statue on it, slender canopies between them
 GOLDEN, GILT, MARBLE = '#eec25c', '#dcae4a', ('#8fa79b', '#c98f7c', '#e9dfc8')
+
+
+SKIN, HAIRS = '#f2cda4', ('#8a6242', '#c9bda8', '#5d4433')
+
+
+def disc(r, v, n=12, u=0.0):
+    return [[round(u + r * math.cos(2 * math.pi * k / n), 3), round(v + r * math.sin(2 * math.pi * k / n), 3)] for k in range(n)]
+
+
+def saint(a, b, y, h, robe, mantle, pose=0, hair=0, beard=True):
+    """A figure of the gold mosaics, laid of flat pieces as they are: halo, long robe with a mantle over one shoulder, a face, and in the hands a book, a staff or a blessing."""
+    k, sg = h / 10.0, -1 if pose % 2 else 1
+    def pl(d, c, pts, pen='hair'):
+        return dict(t='plate', a=round(a - d, 3), b=b, y=y, turn=90, d=0.05, c=c, pts=[[round(sg * u * k, 3), round(v * k, 3)] for u, v in (pts if sg > 0 else pts[::-1])], pen=pen)
+    out = [pl(0.02, '#fff4d2', disc(1.36, 8.7), False), pl(0.05, '#d9a23f', disc(1.12, 8.7)),
+           pl(0.09, robe, [[1.35, 0.25], [1.5, 2.6], [1.25, 5.2], [1.45, 6.6], [0.75, 7.6], [-0.75, 7.6], [-1.45, 6.6], [-1.25, 5.2], [-1.5, 2.6], [-1.25, 0.25]]),
+           pl(0.13, mantle, [[1.6, 1.6], [1.75, 4.4], [1.55, 6.8], [0.8, 7.65], [0.25, 7.5], [0.35, 6], [-0.7, 4.6], [-1.6, 3.9], [-1.5, 3.1], [-0.2, 2.8]]),
+           pl(0.12, SKIN, [[0.9, 0], [0.8, 0.35], [0.15, 0.35], [0.1, 0]], False), pl(0.12, SKIN, [[-0.1, 0], [-0.15, 0.35], [-0.8, 0.35], [-0.9, 0]], False),
+           pl(0.15, HAIRS[hair], disc(0.84, 8.85), False), pl(0.19, SKIN, [[0.5, 8.15], [0.62, 8.75], [0.45, 9.25], [-0.45, 9.25], [-0.62, 8.75], [-0.5, 8.15], [-0.22, 7.7], [0.22, 7.7]], False)]
+    if beard:
+        out.append(pl(0.22, HAIRS[hair], [[0.55, 8.4], [0.2, 8.18], [-0.2, 8.18], [-0.55, 8.4], [-0.4, 7.6], [0, 7.2], [0.4, 7.6]], False))
+    out += [pl(0.24, '#3f2e28', [[u + 0.13, 8.66], [u + 0.13, 8.86], [u - 0.13, 8.86], [u - 0.13, 8.66]], False) for u in (-0.27, 0.27)]
+    if pose < 2:
+        out += [pl(0.18, '#fbeed2', [[-0.1, 4.7], [-0.1, 6.1], [-1.15, 6.1], [-1.15, 4.7]]), pl(0.21, SKIN, disc(0.27, 4.9, 6, -0.6), False)]
+    elif pose < 4:
+        out += [pl(0.18, '#8a5f3e', [[-1.75, 0.2], [-1.75, 9.6], [-1.95, 9.6], [-1.95, 0.2]]), pl(0.2, robe, [[-1.0, 6.2], [-1.85, 6.0], [-1.85, 5.4], [-0.9, 5.2]]), pl(0.23, SKIN, disc(0.3, 5.7, 6, -1.85), False)]
+    else:
+        out += [pl(0.18, robe, [[-0.9, 5.4], [-1.0, 6.6], [-1.9, 7.4], [-2.1, 6.9]]), pl(0.21, SKIN, [[-1.8, 7.0], [-1.75, 7.9], [-1.95, 8.2], [-2.2, 7.9], [-2.15, 7.0]], False)]
+    return out
+
+
+ROBES = (('#6f8fb0', '#c4796a'), ('#efe2c6', '#6f8fb0'), ('#7f9a7c', '#e8c9a0'), ('#c4796a', '#7f9a7c'), ('#b8a0b4', '#f1e3c4'))
+who = 0
 bays = [(-20.6, 7.2), (-10.9, 7.2), (0, 9.4), (10.9, 7.2), (20.6, 7.2)]
 for q, w in bays:
     big = w > 8
@@ -50,9 +83,10 @@ for q, w in bays:
     top = H_ - 1.9
     bas += [dict(t='box', a=-35.3, b=q, la=0.6, lb=w, y0=0, y1=6.2, c='#e3cfae', win=dict(w=2.4, h=4.4, step=9, y=0.1, n=1, c='#7a5a40', edge=0.3)), dict(t='plate', a=-35.4, b=q, y=6.2, turn=90, d=0.5, c=GOLDEN, pts=[[w / 2, 0], [w / 2, round(top - 6.2, 2)], [-w / 2, round(top - 6.2, 2)], [-w / 2, 0]])]
     # the saints of the mosaics, flat on their gold (which stood where is only known from Bellini's picture: ours are just figures)
-    bas += [dict(t='model', m='goddess', lite=1, a=-35.75, b=round(q + e, 2), y0=6.5, k=2 if e == 0 else 1.6, turn=180, deep=0.08, c=c) for e, c in ((0, '#6f8fb0'), (-w * 0.24, '#c4796a'), (w * 0.24, '#7f9a7c'))]
-    if not big:
-        bas += [dict(t='model', m='goddess', lite=1, a=-36.4, b=round(q + e, 2), y0=13.6, k=2.6 if e == 0 else 1.9, turn=180, deep=0.08, c=c) for e, c in ((0, '#c4796a'), (-w * 0.27, '#6f8fb0'), (w * 0.27, '#b99a6a'))]
+    for front, y, hs, spread in ((-35.9, 6.4, (3.7, 2.9), 0.25),) + (() if big else ((-36.15, 13.5, (4.6, 3.4), 0.28),)):
+        for e, h in ((0, hs[0]), (-w * spread, hs[1]), (w * spread, hs[1])):
+            who += 1
+            bas += saint(front, round(q + e, 2), y, h, *ROBES[who * 3 % 5], pose=(who * 7 + who // 5) % 6, hair=who % 3, beard=who % 4 != 0)
     # the upper arch: a gold mosaic (the great window in the middle), its crest a curve that sweeps up into a point
     r, y = w / 2 + 0.6, 14.2 if big else 13.2
     ux = -35.6
@@ -92,7 +126,16 @@ C.mark("Doge's Palace", (dx, dy), PB + 2, doge, 26, c=STONE, on='low')
 (ox, oy), *_ = C.find("^Torre dell'Orologio")
 C.mark('Clock tower', F(PL / 2 + 6, 0), PB, [dict(t='iwan', la=9, lb=10, y0=0, y1=22, w=4, h=6.5, shape='round', turn=0, face=[2, 0], c=STONE, frame='#d9b765', fw=0.4), dict(t='box', b=0.3, la=6.4, lb=10.2, y0=8, y1=14, c='#6f97bd', win=dict(w=5, h=5, step=9, y=8.5, shape='round', c='#d9b765')), dict(t='box', la=4, lb=4, y0=22, y1=23)], 24, c=STONE, on='low')
 for k, (lng, lat) in enumerate(((12.33991, 45.43335), (12.33954, 45.43327))):
-    C.mark(f'Column on the Molo {k + 1}', C.m(lng, lat), PB, [dict(t='box', la=4, lb=4, y0=0, y1=1.6), dict(t='cyl', r=0.95, n=8, y0=1.6, y1=13.4, c='#d9b8a2'), dict(t='box', la=2.4, lb=2.4, y0=13.4, y1=14.4), dict(t='box', la=3, lb=0.9, y0=14.4, y1=16.2, c='#b7965e')], 16, c=STONE, on='low')
+    # shafts of granite from the east, on them the winged lion of Saint Mark (nearest the palace) and Saint Theodore with spear and shield over his crocodile
+    top = [dict(t='turned', n=14, c='#d9b8a2' if k else '#c9c2ba', p=[[1.3, 1.9, 1], [1.3, 2.3, 1], [1.02, 2.6], [0.9, 12.2], [1.0, 12.4, 1], [1.35, 13.3], [1.5, 13.6, 1], [1.5, 13.7]]), dict(t='box', la=2.7, lb=2.7, y0=13.7, y1=14.3, marks=False)]
+    if k == 0:
+        for side in (-1, 1):
+            top += [dict(t='plate', a=0, b=side * 0.42, y=14.3, d=0.1, c='#c79a4e', pts=[[-0.5, 1.35], [-0.1, 1.5], [0.3, 1.45], [0.25, 1.9], [-0.35, 2.5], [-1.2, 2.95], [-1.75, 2.9], [-1.5, 2.6], [-1.65, 2.4], [-1.25, 2.2], [-1.3, 1.95], [-0.9, 1.8]])]
+        top += [dict(t='plate', a=0, b=0, y=14.3, d=0.62, c='#b7863f', pts=[[-1.35, 0], [-0.95, 0], [-0.9, 0.35], [-0.65, 0.75], [0.35, 0.72], [0.45, 0], [0.85, 0], [0.8, 0.8], [1.25, 0.55], [1.6, 0.6], [1.5, 0.85], [1.05, 1.15], [1.35, 1.3], [1.72, 1.4], [1.78, 1.62], [1.5, 1.85], [1.35, 2.12], [0.95, 2.15], [0.6, 1.85], [0.45, 1.45], [-0.8, 1.38], [-1.3, 1.25], [-1.6, 0.9], [-1.95, 1.0], [-2.2, 1.5], [-2.1, 1.85], [-2.3, 1.9], [-2.4, 1.5], [-2.1, 0.8], [-1.6, 0.65], [-1.5, 0.4]]),
+                dict(t='box', a=1.35, la=0.7, lb=0.5, y0=14.3, y1=14.85, c='#efe2c6', marks=False)]
+    else:
+        top += [dict(t='plate', y=14.3, d=0.7, c='#8f9a7c', pts=[[-1.3, 0], [1.2, 0], [1.5, 0.22], [1.1, 0.42], [-0.9, 0.42], [-1.5, 0.12]]), dict(t='model', m='driver', y0=14.7, k=1.35, turn=180, c='#efe2c6'), dict(t='turned', a=-0.55, b=0.5, n=10, c='#e6d3b0', p=[[0.3, 14.7], [0.34, 15.5, 1], [0.1, 15.7]])]
+    C.mark(f'Column on the Molo {k + 1}', C.m(lng, lat), PB, [dict(t='box', la=4.4, lb=4.4, y0=0, y1=0.5, marks=False), dict(t='box', la=3.6, lb=3.6, y0=0.5, y1=1, marks=False), dict(t='box', la=2.9, lb=2.9, y0=1, y1=1.9, marks=False)] + top, 17, c=STONE, on='low', cast=[[2.2, 0, 1.9], [1, 1.9, 13.7], [1.5, 13.7, 17]])
 # the quay of the Molo is one straight edge there, without the jetties of today
 molo = Polygon([(dx - 92, dy - 95), (dx + 48, dy - 70), (dx + 48, dy - 25), (dx - 92, dy - 25)])
 C.sea = C.sea.difference(molo.intersection(molo.difference(C.sea).buffer(9, join_style=2).buffer(-9, join_style=2))).buffer(0)

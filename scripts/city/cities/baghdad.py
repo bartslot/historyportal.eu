@@ -73,6 +73,7 @@ for s in (-1, 1):                                       # an arcade along every 
     for k in range(-4, 5):
         parts += [dict(t='cyl', a=k * 24.6, b=s * 100, r=2.6, n=10, y0=0, y1=14.4, merlon='step')] + ([dict(t='cyl', a=s * 100, b=k * 24.6, r=2.6, n=10, y0=0, y1=14.4, merlon='step')] if k or s < 0 else [])
 parts += [dict(t='iwan', a=94, la=20, lb=34, y0=0, y1=22, w=14, h=17, face=[1, 3], frame=GLAZE, fw=1.4, merlon='step')] + [dict(t='cyl', a=104, b=q * 17, r=3.2, n=12, y0=0, y1=24, merlon='step') for q in (-1, 1)]
+ring, parts = parts, []                                 # the court's outer range is a mark of its own, so that its garden can lie inside it
 parts += [dict(t='box', la=70, lb=70, y0=0, y1=1.6, c=PALE), dict(t='box', la=52, lb=52, y0=1.6, y1=14, merlon='step', win=dict(w=1.5, h=3, step=6, y=[3.4, 9], shape='pointed'), pilasters=dict(step=8.4, w=1.4, d=0.5))]
 for g in range(4):                                      # the four halls
     ca, cb_ = round(math.cos(g * math.pi / 2)), round(math.sin(g * math.pi / 2))
@@ -84,6 +85,20 @@ parts += [dict(t='box', la=36, lb=36, y0=14, y1=25, c=PALE, merlon='step', win=d
           dict(t='cyl', r=1.5, n=10, y0=45.6, y1=46.6, c=GREEN), dict(t='model', m='horse', a=0, b=0, y0=46.6, k=2.6, turn=90, c='#8a6a45'), dict(t='model', m='rider', a=0, b=-0.32, y0=50.43, k=2.6, turn=90, c='#8a6a45'),
           dict(t='rope', a0=-0.8, b0=-0.6, y0=50.2, a1=-0.8, b1=1.7, y1=56.5, cls='eave')]
 C.mark('Golden Gate palace', (0, 0), 45, parts, 52, c=BRICK, on='low')
+pat = lambda a, b: tuple(pol(a, 45)[k] + pol(b, 135)[k] for k in (0, 1))
+ring_g = rect(0, 0, 206, 206, 45).union(rect(*pat(104, 0), 10, 42, 45)).difference(rect(0, 0, 160, 160, 45)).difference(rect(*pat(-92, 60), 40, 0.8, 45))
+C.mark('Palace court', (0, 0), 45, ring, 14, c=BRICK, on='low', outline=ring_g)
+C.add(rect(0, 0, 162, 162, 45), kind='keep_out')
+# the garden in the court: four beds between paved ways from hall to gate, a round-ended pool in each, date palms along the edges (that the palaces had gardens is told, this plan is a guess)
+yard = rect(0, 0, 158, 158, 45)
+for i in (-1, 1):
+    for j in (-1, 1):
+        bed = rect(*pat(i * 42, j * 42), 62, 62, 45).difference(rect(0, 0, 82, 82, 45))
+        yard = yard.difference(bed)
+        C.garden(bed, 'palace garden')
+        C.mark(f'Garden pool {(i + 3) // 2 + (j + 1)}', pat(i * 57, j * 57), 45, [dict(t='box', la=15, lb=9, y0=0, y1=0.5, c=PALE, marks=False), dict(t='flat', la=13.6, lb=7.6, y=0.52, c='#8fc0c8')], 1, c=PALE, on='low')
+        C.row([pat(i * 16, j * 70), pat(i * 70, j * 70), pat(i * 70, j * 16)], 13, 'palm', 10, 0.8)
+C.square(yard.difference(rect(0, 0, 71, 71, 45)), 'Palace court')
 mq = [dict(t='box', a=-46, la=9, lb=100, y0=0, y1=11, merlon='step'), dict(t='box', a=22, la=57, lb=100, y0=0, y1=11, merlon='step', win=dict(w=1.6, h=3.4, step=8, y=5, shape='pointed')),
       dict(t='box', a=-24, b=-46, la=36, lb=8, y0=0, y1=11), dict(t='box', a=-24, b=46, la=36, lb=8, y0=0, y1=11),
       dict(t='arcade', a0=-41, b0=-42, a1=-41, b1=42, y0=0, y1=10, bays=12, shape='pointed'), dict(t='arcade', a0=-7, b0=-42, a1=-7, b1=42, y0=0, y1=10, bays=12, shape='pointed')]
@@ -147,6 +162,7 @@ C.trees = dict(palm=8, broadleaf=2)
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate
 C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman
+C.eye(pat(76, 22), 9, 236, pitch=76, fov=56, name='court')   # in the palace garden
 C.view(pol(1200, 225), (0, 0), zoom=15.6, pitch=58)
 C.sign('baghdad-round-city', 'Round City of Baghdad', (0, 0), 45, [
     dict(t='wall', pts=[[90 * math.cos(k * math.pi / 8), 90 * math.sin(k * math.pi / 8)] for k in range(16)], closed=True, h=24, w=14, tower=dict(every=70, size=26, h=32, round=True, n=8)),

@@ -37,6 +37,7 @@ KINDS = STALL, CART, HORSE, MULE, CAMEL = range(5)
 HALF = {CART: (0.85, 1.2), HORSE: (0.45, 1.2), MULE: (0.38, 0.95), CAMEL: (0.55, 1.4)}      # half as wide, half as long, metres
 LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                                      # from the middle of one that goes to the next behind it
 #          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
+QUIET = {'baghdad': {'Golden Gate palace': 108}}   # where nobody sells: within so many metres of a monument (the caliph's own garden)
 MARKET = {
     'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
     'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
@@ -384,6 +385,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
         return False
     n, tries, rows, put_ = 0, 0, [], []
     LEAST, views_ = 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
+    quiet = [(*local(l['center']), QUIET[city][l['name']]) for l in plan['landmarks'] if l['name'] in QUIET.get(city, {})]
+    hush = lambda x, z: any(math.dist((x, z), q[:2]) < q[2] for q in quiet)  # noqa: E731
+    views_ = [k for k in views_ if not all(hush(*q) for q in looks_of[k])]
     def staged(k):
         """The middle of the open ground in a picture: a sale there, or everybody stands along the edge round nothing."""
         e, best = eyes[k], (0, None)
@@ -451,7 +455,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if way is None:
                 if not any(q.contains(Point(p)) for q in squares) or not free(x, z, 3.5): continue
                 way = rnd.randrange(4) * math.pi / 2 + rnd.uniform(-0.2, 0.2)
-        if any(math.dist((x, z), q[:2]) < q[2] for q in mouths): continue
+        if any(math.dist((x, z), q[:2]) < q[2] for q in mouths) or hush(x, z): continue
         near_ = any(math.dist((x, z), q) < 45 for q in first_look)      # the street the class looks into has its sellers, and is a tight squeeze
         # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
         square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
