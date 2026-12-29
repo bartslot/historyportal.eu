@@ -87,6 +87,8 @@ export const TREE_THIN = 400;
 /** In a view from high up: past this many metres from the eye one tree in two that is not set by hand stands, a little bigger, and no
  *  shrub of a court is drawn; counted again once the eye has moved HIGH_STEP. */
 export const HIGH_THIN = 620;
+/** ... and the bushes of the courts, a few pixels each, no further than this. */
+const HIGH_SHRUBS = 400;
 const HIGH_STEP = 120;
 /** Which trees stand, and how fully drawn, is asked again once the eye has moved this far along the ground (and a tenth of its height), or
  *  turned ten degrees: a tree at a time as one walks. With the ring's 40 m a whole wood changed at once, and those off to the side stayed out. */
@@ -664,7 +666,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const want = showRing
         // (not a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze; and
         // the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
-        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : !t.userData.quarter && eye.y > 90 ? DENSE_HIGH_M : DENSE_M) * keep)
+        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : (style?.far || !t.userData.quarter) && eye.y > 90 ? DENSE_HIGH_M : DENSE_M) * keep)
         : ringFar;
       ringFades = ask(t, want) || ringFades;
     }
@@ -1023,7 +1025,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (!f || !(f.bush?.length || f.smallTree?.length)) return;
       const was = shrubs.get(i), keep = was?.on ? KEEP : 1;
       let on = !near.ring.get(i)?.on;
-      if (on && !view && highEye) on = Math.hypot(lots[i].cx - highEye[0], highEye[1], lots[i].cz - highEye[2]) <= HIGH_THIN * keep;
+      if (on && !view && highEye) on = Math.hypot(lots[i].cx - highEye[0], highEye[1], lots[i].cz - highEye[2]) <= HIGH_SHRUBS * keep;
       if (on && view) {
         const x = lots[i].cx - view.eye[0], z = lots[i].cz - view.eye[1];
         on = x * view.forward[0] + z * view.forward[1] > -TREE_BEHIND - (view.behind ?? 0) && Math.hypot(x, z) < TREE_THIN * (view.reach ?? 1) * keep;

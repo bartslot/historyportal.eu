@@ -539,6 +539,13 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-yard-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-bare-marks');
   }
+  // open ground inside the town where nothing grows (plan.json trodden: round Baghdad's palace), over those marks: they are
+  // laid over the hull of the plan's houses, whose straight edges crossed the round court as a green wedge
+  if (data.trodden && !map.getSource('m0-trodden')) {
+    map.addSource('m0-trodden', { type: 'geojson', data: feature(data.trodden) });
+    map.addLayer({ id: 'm0-trodden-fill', source: 'm0-trodden', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.5, 1], 'fill-antialias': false } }, underWater);
+    ids.push('m0-trodden-fill');
+  }
   // the country round the town (country.js): fields in flat washes, where it was one pale strip from the last roofs to the hills
   if (data.origin && G.fields !== 0) {
     map.addSource('m0-fields', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -593,12 +600,12 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (data.dense && !map.getSource('m0-dense')) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
   // the open ground round Rome's great buildings (plan.json open_ground, rome_circus.py): the Palatine's gardens; the Forum, the
   // imperial fora and the Capitoline precinct paved, kept free of invented houses until they are built
-  if (data.open_ground?.length && !map.getSource('m0-open')) {
-    map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: [...data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })), ...quarterGround(data.quarter)] } });
+  if ((data.open_ground?.length || data.quarter) && !map.getSource('m0-open')) {
+    map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: [...(data.open_ground ?? []).map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })), ...quarterGround(data.quarter)] } });
     const on = (k) => ['==', ['get', 'look'], k], lay = (id, type, filter, paint, minzoom = 12.8) => { map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type, minzoom, filter, paint }, before); ids.push(`m0-open-${id}`); };
     if (data.quarter) {   // look6: the crowded streets round the Circus: the shade of their courts, and the paved lanes between the rows
       const W = (add) => ['interpolate', ['exponential', 2], ['zoom'], 12.8, ['*', 0.122, ['+', add, ['get', 'w']]], 19, ['*', 9, ['+', add, ['get', 'w']]]], round = { 'line-cap': 'round', 'line-join': 'round' };
-      lay('quarter', 'fill', on('quarter'), { 'fill-color': '#d9bf98', 'fill-opacity': yardFade(0.8), 'fill-antialias': false });
+      lay('quarter', 'fill', on('quarter'), { 'fill-color': G.court ?? '#d9bf98', 'fill-opacity': yardFade(0.8), 'fill-antialias': false });
       for (const [id, colour, opacity, width] of [['lane-ink', INK, 0.4, W(0.9)], ['lane', hex(paving), 0.98, W(0)]]) {
         map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type: 'line', minzoom: 12.8, filter: on('lane'), layout: round, paint: { 'line-color': colour, 'line-opacity': fadeIn(opacity), 'line-width': width } }, before); ids.push(`m0-open-${id}`);
       }
@@ -768,7 +775,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   return () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['open', 'dense', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['open', 'dense', 'trodden', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come

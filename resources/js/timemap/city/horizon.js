@@ -18,7 +18,7 @@ uniform vec2 uTanHalf;
 varying vec2 vNdc;
 void main() {
   float axis = atan(uHorizon * uTanHalf.y);                              // the horizon's angle above the view axis
-  float y = tan(axis + radians(mix(-1.2, 7.5, position.y))) / uTanHalf.y;
+  float y = tan(axis + radians(mix(-4.0, 7.5, position.y))) / uTanHalf.y;
   vNdc = vec2(position.x, y);
   gl_Position = vec4(position.x, y, 0.99995, 1.0);
 }`;
@@ -33,6 +33,7 @@ uniform vec3 uFar;
 uniform vec3 uFoot;
 uniform vec3 uSea;    // under the horizon, on from where the map leaves off
 uniform vec3 uInk;
+uniform float uPlain;
 uniform float uShow;
 uniform float uTrees;   // 0..1: how many trees stand on the nearer hills
 uniform float uLow;     // the low line of a plain: 0 none, 1 palm groves, 2 hedges and copses, 3 a flat shore
@@ -155,7 +156,7 @@ void main() {
   if (el < 0.0) {
     // the far shore: a strip of paper, then the sea in a thin wash with a wavering edge (a flat cream band stood between Carthage's sea and its hills)
     float shore = -0.05 - 0.10 * vnoise(vec2(az * 0.9, 12.0)) - 0.05 * vnoise(vec2(az * 4.0, 15.0));
-    vec3 under = mix(uFoot, uSea, clamp((shore - el) / px + 0.5, 0.0, 1.0));
+    vec3 under = mix(uFoot, uSea, uPlain > 0.5 ? 1.0 - smoothstep(-2.4, -0.2, el) : clamp((shore - el) / px + 0.5, 0.0, 1.0));   // a plain: the ground's own tone comes up through the air, with no edge
     col = vec4(mix(under, col.rgb, col.a * smoothstep(-0.25, 0.0, el)), 1.0);
   }                      // under the horizon line, whatever the map leaves open
   if (col.a < 0.004) discard;
@@ -190,6 +191,7 @@ export function createHorizonHills() {
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
     uSea: { value: new THREE.Color(SKY_HORIZON) },
+    uPlain: { value: 0 },
     uInk: { value: new THREE.Color(INK) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -197,7 +199,7 @@ export function createHorizonHills() {
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
   mesh.userData.uniforms = uniforms;
-  /** The hills round another town (styles.js hills: {near, far, foot, trees, low, sea: a town whose view ends on open water}); Rome's without. city: whose skyline. */
+  /** The hills round another town (styles.js hills: {near, far, foot, trees, low, sea: a town whose view ends on open water, plain: on bare land}); Rome's without. city: whose skyline. */
   mesh.userData.paint = (hills, city = 'rome') => {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
@@ -205,7 +207,8 @@ export function createHorizonHills() {
     uniforms.uTrees.value = hills?.trees ?? 0.3;
     uniforms.uLow.value = LOW[hills?.low] ?? 0;
     uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
-    uniforms.uSea.value.set(hills?.sea ?? hills?.foot ?? SKY_HORIZON);
+    uniforms.uPlain.value = hills?.plain ? 1 : 0;
+    uniforms.uSea.value.set(hills?.sea ?? hills?.plain ?? hills?.foot ?? SKY_HORIZON);
   };
   return mesh;
 }

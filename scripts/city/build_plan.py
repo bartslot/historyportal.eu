@@ -239,6 +239,7 @@ def build(fc, proj, seed, paved=True):
     # late: great buildings added to a plan that is already laid out (rome_circus.py): the lots give way to them, nothing else
     # moves; opened: the open ground round them, clear: where the town beyond the plan sows no house, dense: where it stands closer
     late_marks, opened, clear, dense, late_roads, quarter, lanes = [], [], [], [], [], [], []
+    trodden = []    # ground kept free that is bare earth, not grown over (`rough`)
     gutters = []
     drawn = []      # houses the source drew itself (kind `house`)
     for f in fc['features']:
@@ -280,6 +281,8 @@ def build(fc, proj, seed, paved=True):
                     clear.append(part)
                 elif kind == 'open':
                     opened.append((part, pr))
+                elif kind == 'trodden':
+                    trodden.append(part)
                 elif kind == 'dense':
                     dense.append(part)
                 elif kind == 'quarter':
@@ -496,7 +499,10 @@ def build(fc, proj, seed, paved=True):
     # step 12: the scarps and unknown ground the plan keeps free (keep_out) were left bare, the pale paper showing through
     # as a white patch among the yards (Mac step 10, mid view, the Carinae scarp north of the Colosseum): painted with the
     # gardens' wash, as a grown-over slope, its outline wandering as the kitchen gardens' do
-    kp_paint = wobble(kp.intersection(extent).difference(houses.buffer(1.0)).difference(street.buffer(0.5)).difference(lm.buffer(1.0)).buffer(-1.5)).simplify(1.6) if not kp.is_empty else Polygon()
+    if trodden:
+        bare_g = unary_union(trodden)
+        yards, yard_gardens = yards.difference(bare_g), yard_gardens.difference(bare_g)
+    kp_paint = wobble((kp.difference(unary_union(trodden)) if trodden else kp).intersection(extent).difference(houses.buffer(1.0)).difference(street.buffer(0.5)).difference(lm.buffer(1.0)).buffer(-1.5)).simplify(1.6) if not kp.is_empty else Polygon()
     # step 12: country roads carrying the plan's streets out into the town round it (outer_roads); the city's water from
     # water.geojson next to the source (its areas and its river lines, 15 m wide)
     water_g = sea_g = None      # sea_g: where there is water in it, islands taken out
@@ -626,7 +632,7 @@ def build(fc, proj, seed, paved=True):
     return dict(gutters=gutters, street=paint, street_ink=street_ink, sidewalk=sidewalk, kerb=kerb, carriage=carriage.intersection(paint).simplify(0.05), squares=sq.difference(lg).buffer(0) if look_gardens else sq,
                 gardens=unary_union([gd, lg]) if look_gardens else gd, rough=kp_paint, yards=yards, yard_gardens=yard_gardens, worn=worn, dirt=dirt, lots=lots, trees=trees, shadow=shadow, wall=wall,
                 edge_bands=edge_bands, roads=roads, views=views, view=vw, origin=proj.ll((mid.x, mid.y)), marks=marks, landmarks=landmarks, lines=lines, n_main=len(mains),
-                extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, dense=dense, quarter=quarter, lanes=lanes)
+                extent=extent, c=c, bearing=bearing, appia=ap, opened=opened, clear=clear_g, trodden=trodden, dense=dense, quarter=quarter, lanes=lanes)
 
 
 
@@ -805,7 +811,7 @@ def main():
                       for (p, pr), (_, h) in zip(b['marks'], b['landmarks'])],
         # (rome_circus.py) the open ground: {look: 'paved' | 'garden', name, geometry}; clear, dense: far-roofs.js; circus, palaces: circus.js
         **({'open_ground': [dict(look=pr.get('look', 'paved'), name=pr.get('name', ''), **({'site': True} if pr.get('site') else {}), geometry=G(poly_only(p, 2.0))) for p, pr in b['opened'] if not p.is_empty]} if b['opened'] else {}),
-        **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}),
+        **({'clear': G(poly_only(b['clear'].simplify(0.3)))} if b['clear'] is not None else {}), **({'dense': G(poly_only(unary_union(b['dense'])))} if b['dense'] else {}), **({'trodden': G(poly_only(unary_union(b['trodden'])))} if b['trodden'] else {}),
         # (rome_quarter.py) rows of insulae along these lanes in this ground, in place of the loose quarters beyond the plan
         **({'quarter': dict(area=G(poly_only(unary_union(b['quarter']))), lanes=G(MultiLineString([list(r.coords) for _, r in b['lanes']])), widths=[w for w, _ in b['lanes']])} if b['quarter'] else {}),
         **({'circus': fc['circus']} if fc.get('circus') else {}),

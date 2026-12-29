@@ -6,6 +6,7 @@ an inner wall, and in the open middle the Golden Gate palace (its Green Dome wit
 Diameter about 2.6 km. Its middle lies near today's 33.3475 N 44.335 E; the exact spot is not known.
 Houses, lanes and the suburb are invented by rule."""
 import math
+import random
 
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
@@ -29,6 +30,10 @@ def pol(r, brg):
 def arc(r, a, b, step=2.0):
     n = max(2, round(abs(b - a) / step))
     return [pol(r, a + (b - a) * k / n) for k in range(n + 1)]
+
+
+def ring_part(r0, r1, a, b):
+    return Polygon(arc(r1, a, b) + arc(r0, a, b)[::-1])
 
 
 def wall_arc(name, r, a, b, h, w, tower=None, merlon='big'):
@@ -125,7 +130,7 @@ C.square(circle(*way(3), 13), 'Before the bridge')   # the street widens where p
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
 C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=1.7, spring=0.2, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
-sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1800, a) for a in range(243, 206, -3)])
+sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1660, a) for a in range(243, 206, -3)])
 ring = Polygon([pol(1204, a) for a in range(205, 246, 2)] + [pol(856, a) for a in range(245, 204, -2)])
 C.street(arc(1194, 198, 252), 'street', 6)
 C.street(arc(1030, 199, 251), 'street', 5)
@@ -150,8 +155,27 @@ for r in range(190, 460, 22):
             x, y = pol(r, 45)
             C.tree(x + s * 10 * math.cos(math.radians(45)), y - s * 10 * math.sin(math.radians(45)), 'palm', 11 + r % 3)
 C.add(circle(0, 0, 838).difference(offices), kind='clear')
-C.add(Polygon(circle(0, 0, R_MAIN - 18, 120).exterior, [circle(0, 0, R_IN + 8, 120).exterior.coords]).difference(ring.buffer(8)), kind='dense')   # the ring between the walls was built over all round
+# the ring between the walls was built over all round: beyond the planned houses rows of them along lanes (far-roofs.js insulaRows), on the far side looser ones
+near_ring = [ring_part(R_IN + 6, R_MAIN - 15, a, b) for a, b in ((143, 204.4), (245.6, 307))]
+for q in near_ring:
+    C.add(q, kind='quarter')
+r_lane, wide = [], random.Random(8)
+r = 885
+while r < R_MAIN - 30:                                  # lanes along the walls, two houses deep between them
+    r_lane.append(r)
+    r += wide.uniform(29, 35)
+for a, b in ((143, 204.4), (245.6, 307)):
+    for r in r_lane:
+        C.add(LineString([pol(r + 1.6 * math.sin(k * 0.9 + r), a + (b - a) * k / 40) for k in range(41)]), kind='road', quarter=True, width_m=3.6)
+    t = a + 3
+    while t < b - 1:                                    # and lanes across, not one behind the other all the way
+        c = wide.uniform(-0.6, 0.6)
+        C.add(LineString([pol(R_IN + 8, t), pol(1030, t + c), pol(R_MAIN - 17, t - c)]), kind='road', quarter=True, width_m=wide.choice((3, 4, 6)))
+        t += wide.uniform(4.2, 6.4)
+C.add(ring_part(R_IN + 8, R_MAIN - 18, 309, 501), kind='dense')
 C.add(Polygon(circle(0, 0, R_OUT + 26, 120).exterior, [circle(0, 0, R_MAIN - 14, 120).exterior.coords]), kind='clear')
+C.add(circle(0, 0, R_IN + 4).difference(offices), kind='trodden')   # the open ground round the palace: bare earth
+C.add(Polygon(circle(0, 0, R_OUT - 5, 120).exterior, [circle(0, 0, R_MAIN + 7, 120).exterior.coords]), kind='trodden')   # and between the two walls
 for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -1), (1405, -1), (1385, 1), (1450, 1), (1700, 1), (1725, 1)):
     x, y = way(d - 1352)
     C.tree(x + s * 33 * math.cos(math.radians(58)), y - s * 33 * math.sin(math.radians(58)), 'palm', 13)
@@ -161,7 +185,7 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.ships = [dict(model='river-boat', at=C.ll(pol(r, g)), bearing=(g + t) % 360, size=[1.2] * 3) for r, g, t in ((1337, 220.4, 88), (1326, 227.6, 268), (1346, 231, 80), (1330, 240, 95), (1337, 205, 90), (1322, 218.9, 262), (1343, 223.3, 90), (1328, 229.6, 86), (1338, 235, 270))]   # boats on the moat: a guess
-C.eye(pol(1690, 222.5), 200, 46, pitch=65, fov=65, name='hero')   # high enough to see it is a round city: both walls bend away to either side, the ring of houses inside
+C.eye(pol(1520, 223), 170, 45.5, pitch=63, fov=68, name='hero')   # high enough to see it is a round city: both walls bend away to either side, the ring of houses inside
 C.eye(pol(1360, 217.5), 30, 326, pitch=76, fov=63, name='moat')   # over the last roofs on the bank: the moat and the double wall bend away together, the gate with its dome, the round town behind it
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='bridge')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate

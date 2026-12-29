@@ -443,3 +443,5 @@ Round 47:
 Round 48: Carthage opens over the roofs of the ship sheds, so that the war harbour shows as the ring it was (the view along the causeway is `causeway`). The ring, the island and the causeway are known (see above); how many galleys lay on the water is a guess.
 
 Round 49: Baghdad opens from 200 m up before the Kufa Gate, so that its two round walls show as a circle (the view along the moat is `moat`). The ring between the walls was built over all round; round the palace the ground lay open (Le Strange), so no fields there any more. The place of each house is invented.
+
+Round 50: the view on Baghdad stands closer (170 m up, over the last houses before the moat). Left and right of the planned houses the ring has rows of houses along invented lanes (`quarter`), further round looser ones (`dense`). The ground round the palace and between the walls is bare earth (`trodden`): that it lay open is known (Le Strange), how it looked is a guess.
