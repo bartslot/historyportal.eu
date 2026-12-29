@@ -1,0 +1,17 @@
+// node film36.cjs <chrome|brave> <walk|zoom> <out>  fixed camera path, 180 steps (6 s at 30 a second), one picture a step, and what the scene draws at each step
+const {chromium}=require('/private/tmp/colosseum-preview/node_modules/playwright');const fs=require('fs');const[,,who,kind,out,city='constantinople']=process.argv,N=1;setTimeout(()=>{console.log('HARD STOP');process.exit(2)},900000);
+(async()=>{const o={headless:true,args:['--use-angle=metal','--mute-audio']};if(who==='brave')o.executablePath='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';else o.channel='chromium';const b=await chromium.launch(o),er=new Set();const p=await b.newPage({viewport:{width:1400,height:788}});p.on('pageerror',x=>er.add('PAGE '+x.message.slice(0,200)));
+let hit=0;if(process.env.OLD)await p.route(/city\/people\.js/,async r=>{const x=await r.fetch();const t=await x.text(),n=t.replace('- 0.87, 0.0, 0.7)','- 0.87, 0.0, 0.0)');console.log('old figures',n!==t);r.fulfill({response:x,body:n})});await p.route(/map-landmarks\.js/,async r=>{const x=await r.fetch();const t=await x.text(),n=t.replace('const arrived = () =>','window.__streets = streets; const arrived = () =>');hit+=n!==t;r.fulfill({response:x,body:n})});
+await p.goto('http://localhost:5197/cities.html?lookTest=street&city='+city);await p.waitForFunction(()=>window.lm?.map?.loaded?.()&&lm.landmarks,null,{timeout:40000});await p.addStyleTag({content:'#bar,.maplibregl-control-container{visibility:hidden!important}'});await p.waitForFunction(c=>window.__streets?.get(c)?.people&&!lm.map.isMoving(),city,{timeout:60000});await p.waitForTimeout(6000);
+
+const O=JSON.parse(fs.readFileSync('/private/tmp/colosseum-preview/public/map-cities/'+city+'/plan.json')).origin;fs.mkdirSync(out,{recursive:true});
+const base=await p.evaluate(()=>{const c=lm.map.getCenter();return{center:[c.lng,c.lat],zoom:lm.map.getZoom(),bearing:lm.map.getBearing()}});
+await p.evaluate(b=>lm.map.jumpTo({...b,zoom:19.6,pitch:40}),base);await p.waitForTimeout(6000);
+const at=await p.evaluate(c=>{const g=__streets.get(c).group,q=[];g.traverse(x=>{const G=x.geometry,A=G?.getAttribute?.('iAt'),L=G?.getAttribute?.('iLook');if(A&&L&&x.visible&&!x.name.includes('ship'))for(let k=0;k<G.instanceCount;k++)q.push([A.array[k*4],A.array[k*4+2]])});let best=[0];for(const a of q){const n=q.filter(b=>Math.hypot(a[0]-b[0],a[1]-b[1])<2.5&&Math.hypot(a[0]-b[0],a[1]-b[1])>.3).length;if(n>best[0])best=[n,...a]}return best},city);
+const C=[O[0]+at[1]/(111320*Math.cos(O[1]*Math.PI/180)),O[1]-at[2]/110574];console.log('ring',JSON.stringify(at),C.join());
+const go=async(z,pi,tb=0)=>{await p.evaluate(v=>lm.map.jumpTo(v),{center:C,zoom:z,pitch:pi,bearing:base.bearing+tb})};
+
+await go(18.9,0);await p.waitForTimeout(4000);await p.evaluate(()=>{const real=performance.now.bind(performance),b=real();window.__f=0;performance.now=()=>b});
+const film=async(n,N,f)=>{for(let i=0;i<N;i++){await go(...f(i/(N-1)));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await p.screenshot({path:`${out}/${n}-${String(i).padStart(3,'0')}.png`,clip:{x:600,y:304,width:200,height:180}})}};
+await film('tilt',21,k=>[18.9,5*k]);await film('turn',21,k=>[18.9,5*k,20*k]);await film('full',41,k=>[18.9,70*k,60*k]);
+console.log('errors',[...er].join('|')||'none');await Promise.race([b.close(),new Promise(r=>setTimeout(r,3000))]);process.exit(0)})().catch(x=>{console.error(x.message);process.exit(1)});
