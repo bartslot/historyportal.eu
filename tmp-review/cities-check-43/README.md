@@ -6,7 +6,7 @@ Build `87550c9a2`. Mac, headless, muted, Metal; "Chrome" is Playwright's Chromiu
 
 | | |
 |---|---|
-| Rugs | **Solved.** Full colour in the start views of Baghdad and Babylon, none half gone. I did not go back to the one rug in Cairo. |
+| Rugs | **Solved.** Full colour in the start views of Baghdad and Babylon and from above in Cairo; none half gone in those views. |
 | Jars | **Solved** at normal distance: rings and shadow. Enlarged, the body still has no outline, only the two rings. |
 | Cairo, bare wall | **Mostly solved.** Square, minarets and dome are open. A house still fills the right edge, about an eighth of the width, now with windows. |
 | Paris, west front | **Solved.** Unmistakably Notre-Dame. |
@@ -17,7 +17,7 @@ Build `87550c9a2`. Mac, headless, muted, Metal; "Chrome" is Playwright's Chromiu
 Pictures from 20, 22, 40, 45, 62, 110, 200 and 450 m and both sides; films of 120 pictures each: pulling back from 28 to 504 m (Chrome) and sliding past the front at 34 m (Brave).
 
 - No flicker, nothing sinking into the wall, and no jump between near and far detail in the pictures I looked through.
-- **No house in the square.** A clothes stall stands in the middle of the Rue Neuve, just before the square, and takes about half its width.
+- **No house in the square.** A clothes stall stands in the middle of the Rue Neuve, just before the square, and takes about a quarter of its width.
 - **From 20 m the doors hold up only partly.** They read as doors, but they are the plainest thing in the picture:
   1. The arches are round; Notre-Dame's are pointed. This matters most, it makes the front Romanesque.
   2. Two thin loose lines cross each arch, running over the rings.
