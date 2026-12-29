@@ -33,7 +33,7 @@ Chrome, one town kept. Paris to Cairo, turned back at zoom 10.4 to 10.5 (twice) 
 
 One thing per weak town, with my remark:
 - **Hormuz**: a busier trading town: bazaar, warehouses, more ships, a royal citadel. The bazaar and ships are the safe part. Check a source before drawing a fort: the known one is Portuguese, from 1507.
-- **Florence**: Brunelleschi's dome and the tower of the Palazzo Vecchio clearly in view. Right for 1480.
+- **Florence**: Brunelleschi's dome and the tower of the Palazzo Vecchio clearly in view. The dome is already in the middle of the picture; the Palazzo Vecchio tower would be the gain.
 - **Baghdad**: a more prominent wall or gate, and more boats. The wall is already large; more boats is a cheap gain (I count one near boat and two far ones).
 - **Rome**: a street with columns, temples and statues near the Colosseum. Right for the period.
-- **Carthage**: make the round harbour unmistakable. Third time in two checks; the start view is too low to show the circle. A higher camera would.
+- **Carthage**: make the round harbour unmistakable. Second check in a row; the start view is too low to show the circle. A higher camera would.
