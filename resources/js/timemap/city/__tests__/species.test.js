@@ -21,7 +21,7 @@ const h = (arr) => Array.prototype.reduce.call(arr, (s, v, i) => (s + v * ((i % 
 const deg = 180 / Math.PI, sub = (a, b) => a.map((x, i) => x - b[i]);
 const angle = (a, b) => Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0) / Math.hypot(...a) / Math.hypot(...b))) * deg;
 const NEW = TREE_SPECIES.filter((s) => s !== 'pine' && s !== 'cypress');
-const BUDGET = [5500, 2400, 560];      // a pine's: close by, mid, the far sketch
+const BUDGET = [5500, 2400, 560, 260];      // a pine's: close by, mid, the far sketch, the furthest
 
 describe('the trees of the other cities', () => {
   it('has a colour row and a style for every row the plants use', () => {
@@ -31,7 +31,7 @@ describe('the trees of the other cities', () => {
   });
 
   it('builds every species at every level, inked, about a metre tall, inside a pine\'s budget', () => {
-    for (const sp of NEW) for (const level of [0, 1, 2]) for (let seed = 0; seed < PLANT_SEEDS[sp][level]; seed++) {
+    for (const sp of NEW) for (const level of [0, 1, 2, 3]) for (let seed = 0; seed < PLANT_SEEDS[sp][level]; seed++) {
       const g = makePlant(sp, [seed, level]), wash = cards(g, LEAF.wash);
       expect(cards(g, LEAF.ink).length, `${sp} ${level}`).toBe(wash.length);
       expect(wash.length).toBeGreaterThan(sp === 'palm' ? 8 : 25);
@@ -54,17 +54,17 @@ describe('the trees of the other cities', () => {
   });
 
   it('keeps a palm\'s fronds round its crown: none too far out, none above the tree or down to the ground', () => {
-    for (let seed = 0; seed < 6; seed++) for (const level of [0, 1, 2]) {
+    for (let seed = 0; seed < 6; seed++) for (const level of [0, 1, 2, 3]) {
       const { top, fronds } = palmFronds(seed, level);
       for (const { wood } of fronds) {
         for (const { p, r } of boughPoints(wood, 8)) {
           expect(Math.hypot(p[0] - top[0], p[2] - top[2])).toBeLessThan(0.45);
           expect(p[1]).toBeGreaterThan(0.45);
           expect(p[1]).toBeLessThan(1.04);
-          expect(r).toBeLessThan(0.04);
+          expect(r).toBeLessThan(level > 2 ? 0.08 : 0.04);   // (the furthest has fewer fronds, broader ones)
         }
-        const q = boughPoints(wood, [9, 6, 3][level]).map((x) => x.p);
-        for (let i = 2; i < q.length; i++) expect(angle(sub(q[i], q[i - 1]), sub(q[i - 1], q[i - 2]))).toBeLessThan(30);
+        const q = boughPoints(wood, [9, 6, 3, 2][level]).map((x) => x.p);
+        for (let i = 2; i < q.length; i++) expect(angle(sub(q[i], q[i - 1]), sub(q[i - 1], q[i - 2]))).toBeLessThan(level > 2 ? 40 : 30);
       }
       // and one at a time round the heart, never two the same way
       const az = fronds.map(({ wood }) => { const d = sub(wood.at(1), wood.at(0)); return Math.atan2(d[2], d[0]); });
@@ -111,7 +111,7 @@ describe('the trees of the other cities', () => {
     expect(extraSpecies([{ species: 'pine' }, { species: 'cypress' }, {}])).toEqual([]);
     expect(extraSpecies([{ species: 'palm' }, { species: 'baobab' }, { species: 'pine' }])).toEqual(['palm', 'plane']);
     expect(plantList().length).toBe(plantList([]).length);
-    expect(plantList(['palm']).filter(([k]) => k.startsWith('palm-')).length).toBe(5);
+    expect(plantList(['palm']).filter(([k]) => k.startsWith('palm-')).length).toBe(6);
   });
 
 });

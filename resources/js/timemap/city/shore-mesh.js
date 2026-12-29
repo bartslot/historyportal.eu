@@ -10,6 +10,7 @@ import { fill, splat, polysOf, ringsOf, hollow } from './street-mesh.js';
 
 /** Metres: how far the distance to the shore reaches, how far a bank is drawn up the land, how far the sheet goes past the plan. */
 const REACH = 16, BANK = 15, PAST = 90;
+const BLOCK = 4;   // cells to a side where the ground is level
 const QUAD = 8, STEP = 4, SHADOW_REACH = 4, H_MAX = 32;
 
 const hash = (x, y, k = 0) => {
@@ -426,6 +427,13 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, s
   return d && shoreMesh(d, plan, uniforms, style);
 }
 /** Its arrays alone (town-work.js works them out in a worker), and the mesh made of them. */
+/** Is the ground level over a whole block of cells and one cell round it (a corner's height looks at its neighbours')? */
+const flat = (at, x, z) => {
+  const h = at(x, z);
+  for (let b = -1; b <= BLOCK + 1; b++) for (let a = -1; a <= BLOCK + 1; a++) if (Math.abs(at(x + a * QUAD, z + b * QUAD) - h) > 0.01) return false;
+  return true;
+};
+
 export function* shoreDataSteps(plan, water, local, heightAt, style, ships = []) {
   const banks = style.banks ?? {}, walled = walledAt(banks, local);
   const f = yield* shoreFieldSteps(plan, water, local, walled);
@@ -441,13 +449,16 @@ export function* shoreDataSteps(plan, water, local, heightAt, style, ships = [])
     return v;
   };
   const nx = Math.floor((f.W * f.texel) / QUAD), nz = Math.floor((f.H * f.texel) / QUAD), reach = QUAD * 0.75;
-  for (let j = 0; j < nz; j++) {
-    if (j % 6 === 5) yield;
-    for (let i = 0; i < nx; i++) {
-      const x = f.x0 + i * QUAD, z = f.z0 + j * QUAD, d = f.sd(x + QUAD / 2, z + QUAD / 2);
-      if (d < -BANK - reach + 0.1 || (d < -reach && walled(x + QUAD / 2, z + QUAD / 2))) continue;
-      // two triangles, wound to face up
-      out.quad(vertex(x, z), vertex(x, z + QUAD), vertex(x + QUAD, z + QUAD), vertex(x + QUAD, z));
+  // where the ground lies level (most of a river does) sixteen cells are one: the picture is made per pixel, not per corner
+  const drawn = (i, j) => { const x = f.x0 + (i + 0.5) * QUAD, z = f.z0 + (j + 0.5) * QUAD, d = f.sd(x, z); return !(d < -BANK - reach + 0.1 || (d < -reach && walled(x, z))); };
+  const cell = (i, j, n) => { const x = f.x0 + i * QUAD, z = f.z0 + j * QUAD, w = n * QUAD; out.quad(vertex(x, z), vertex(x, z + w), vertex(x + w, z + w), vertex(x + w, z)); };
+  for (let j = 0; j < nz; j += BLOCK) {
+    if (j) yield;
+    for (let i = 0; i < nx; i += BLOCK) {
+      const cells = [];
+      for (let b = j; b < Math.min(nz, j + BLOCK); b++) for (let a = i; a < Math.min(nx, i + BLOCK); a++) if (drawn(a, b)) cells.push([a, b]);
+      if (cells.length === BLOCK * BLOCK && flat(at, f.x0 + i * QUAD, f.z0 + j * QUAD)) cell(i, j, BLOCK);
+      else for (const [a, b] of cells) cell(a, b, 1);
     }
   }
   yield;

@@ -47,6 +47,21 @@ describe('the water of the towns', () => {
     expect(partsOf(other.geometry, 3).filter(([x, , z]) => Math.hypot(x - px, z - pz) < 1)).toEqual([]);
   });
 
+  it('where the water lies level sixteen cells are one, covering the same water; on rolling ground every cell stays', () => {
+    const { plan, water, local } = town('baghdad');
+    const sheet = (heightAt) => {   // [triangles, square metres] of the drawn water and banks
+      const [{ geometry: g }] = run(shoreMeshSteps(plan, water, local, heightAt, createCityUniforms(), { ...STYLES.baghdad, banks: {} }));
+      const p = g.attributes.position, i = g.index.array;
+      let area = 0;
+      for (let k = 0; k < i.length; k += 3) area += Math.abs((p.getX(i[k + 1]) - p.getX(i[k])) * (p.getZ(i[k + 2]) - p.getZ(i[k])) - (p.getX(i[k + 2]) - p.getX(i[k])) * (p.getZ(i[k + 1]) - p.getZ(i[k]))) / 2;
+      return [i.length / 3, area];
+    };
+    const [few, a] = sheet(() => 3), [all, b] = sheet((x) => 3 + 0.02 * x);
+    expect(a).toBeCloseTo(b, 0);
+    expect(all).toBe(b / 32);
+    expect(few).toBeLessThan(all * 0.6);
+  });
+
   it('Florence: a wall along the right bank, a grown bank across the river', () => {
     const { plan, water, local, banks } = town('florence'), walled = walledAt(banks, local);
     const [mesh] = run(shoreMeshSteps(plan, water, local, () => 0, createCityUniforms(), STYLES.florence));

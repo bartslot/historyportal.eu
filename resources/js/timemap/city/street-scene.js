@@ -60,6 +60,8 @@ const QUARTER_TILE_M = 600, QUARTER_AT = [1250, 990];
 const QUARTER_LOW_M = 480;
 /** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
 export const RING_EDGE_M = 170;
+/** The streets close by (street-mesh.js) go between these heights of the eye, metres: the map's own paving carries on. */
+const STREETS_TOP = [100, 150];
 /** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
 export const RING_MERGE = 12;
 /** The rows that are there for plan.json `dense` alone are drawn along the ground only within this of a tile's middle. */
@@ -70,6 +72,8 @@ const DENSE_HIGH_M = 2600;
  *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
 export const TREE_NEAR = 65;
 export const TREE_MID = 120;
+/** ... and past this as a speck, a third of the sketch (foliage.js level 3): some forty pixels tall. */
+const TREE_SPECK = (species) => (species === 'palm' ? 720 : 420);   // (a palm is all crown and stem: with fewer fronds it is a stick)
 /** ... of the trees sown by plant.py this near: they stand by the hundred, and those further off are small in the picture. */
 const SOWN_MID = 85;
 export { PLANT_SEEDS };
@@ -1060,7 +1064,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       if (t.at) return null;
       const d = highEye ? Math.hypot(tx - highEye[0], t.y - highEye[1], tz - highEye[2]) : 0, thin = !t.set && d > HIGH_THIN * (was && !was.thin ? KEEP : 1);
       if (!t.set && highEye && ((i % 2 && d > HIGH_THIN * keep) || (i % 4 && thin && Math.hypot(tx - highEye[0], tz - highEye[2]) > HIGH_THIN * 1.6 * keep))) return null;
-      return { key: keyOf(2), thin };
+      const small = highEye && d * 15 / (t.height_m || 10) > TREE_SPECK(sp) * (was?.key.endsWith('-3') ? 1 / KEEP : 1);
+      return { key: keyOf(small ? 3 : 2), thin };
     }
     const x = tx - view.eye[0], z = tz - view.eye[1], ahead = x * view.forward[0] + z * view.forward[1], d = Math.hypot(x, z), reach = (view.reach ?? 1) * keep;
     if (ahead < -TREE_BEHIND - (view.behind ?? 0) || (d > TREE_NEAR && !view.behind && ahead < d * TREE_CONE)) return false;
@@ -1068,8 +1073,8 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
     // not a wall of wood (and a third of the triangles); the trees set by hand always stand
     if (d > TREE_FAR * reach || (!t.set && i % 3 !== 0 && d > TREE_THIN * reach)) return null;
     const seen = Math.hypot(tx - view.eye[0], tz - view.eye[1], uniforms.uEye.value.y - t.y) * 15 / (t.height_m || 10);
-    const now = was ? Number(was.key.slice(-1)) : 3, k0 = now === 0 ? KEEP : 1, k1 = now <= 1 ? KEEP : 1;
-    return { key: keyOf(seen < TREE_NEAR * k0 ? 0 : seen < (t.sown ? SOWN_MID : TREE_MID) * k1 || (t.set && d < TREE_THIN * k1) ? 1 : 2), thin: false };
+    const now = was ? Number(was.key.slice(-1)) : 4, k0 = now === 0 ? KEEP : 1, k1 = now <= 1 ? KEEP : 1;
+    return { key: keyOf(seen < TREE_NEAR * k0 ? 0 : seen < (t.sown ? SOWN_MID : TREE_MID) * k1 || (t.set && d < TREE_THIN * k1) ? 1 : seen < TREE_SPECK(sp) * (now <= 2 ? KEEP : 1) ? 2 : 3), thin: false };
   };
   const putTree = (out, i, { thin }) => {
     const t = placed[i], [tx, tz] = t.at ?? [t.x, t.z];
@@ -1412,11 +1417,13 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   yield;
   const shore = shoreData && shoreMesh(shoreData, data, uniforms, style);
   if (shore) group.add(shore);
+  if (made) made.streets = made.shore = null;   // the meshes have what they need of it
   yield;
   /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
   const showStreets = (zoom) => {
     const t = clamp01((zoom - STREET_FADE[0]) / (STREET_FADE[1] - STREET_FADE[0]));
-    for (const m of [streets, shore]) if (m) { m.material.uniforms.uStreet.value = t; m.visible = t > 0; }
+    const high = clamp01((uniforms.uEye.value.y - STREETS_TOP[0]) / (STREETS_TOP[1] - STREETS_TOP[0]));   // from high up its stones are under a pixel, and it cost 2.6 ms a frame (Mac, check 50)
+    for (const [m, k] of [[streets, t * (1 - high)], [shore, t]]) if (m) { m.material.uniforms.uStreet.value = k; m.visible = k > 0; }
   };
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
@@ -1435,7 +1442,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       nearHouses: near.houses,
       triangles: (streets?.visible ? streets.userData.triangles : 0) + (shore?.visible ? shore.userData.triangles : 0) + farShown() + ringShown() + near.triangles + pieceTriangles + treeTris + ((farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges) * 2,
       ringTriangles, ringShown: ringShown(), ringTiles: ringTiles.length, ringTilesShown: ringMeshes().filter((t) => t.visible).length,
-      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
+      farTriangles, farShown: farShown(), tiles: tiles.length + backTiles.length, tilesShown: [...tiles, ...backTiles].filter((t) => t.visible).length, nearTriangles: near.triangles, pieceTriangles, streetTriangles: streets?.visible ? streets.userData.triangles : 0, shoreTriangles: shore?.visible ? shore.userData.triangles : 0, treeTriangles: treeTris, trees: Object.fromEntries(Object.entries(treePools).map(([k, p]) => [k, p.count])), inkEdges: (farInk.shown ?? farEdges) + (backInk?.visible ? backEdges : 0) + near.edges,
       pieces, windows: near.windows, shutters: near.shutters, balconies: near.balconies,
       drawCalls: [...tiles, ...backTiles].filter((t) => t.visible).length + ringMeshes().filter((t) => t.visible).length + (lots.length ? 1 : 0) + (backInk?.visible ? 1 : 0) + (near.mesh ? 2 : 0) + pieceCalls + treeCalls + (streets?.visible ? 1 : 0) + (shore?.visible ? shore.userData.calls : 0),
       vertexBytes: vertexBytes + near.triangles * 3 * VERTEX_BYTES,

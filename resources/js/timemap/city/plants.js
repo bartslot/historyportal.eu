@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import { pineGeometry, cypressGeometry, bushGeometry, roundTreeGeometry, poplarGeometry, tamariskGeometry, palmGeometry } from './foliage.js';
 
 /**
- * How many different plants of a species stand in a town at each level (near, mid, far), so no two neighbours are alike
+ * How many different plants of a species stand in a town at each level (near, mid, far, a speck), so no two neighbours are alike
  * (each that shows is a draw call). Rome has pines and cypresses; the other species join a town only when its plan names them.
  */
 export const PLANT_SEEDS = {
-  pine: [3, 3, 1], cypress: [1, 1, 1],
-  palm: [2, 2, 1], plane: [3, 2, 1], lime: [2, 1, 1], oak: [2, 1, 1], poplar: [2, 1, 1], olive: [2, 1, 1], orange: [1, 1, 1], fig: [2, 1, 1], tamarisk: [1, 1, 1],
+  pine: [3, 3, 1, 1], cypress: [1, 1, 1, 1],
+  palm: [2, 2, 1, 1], plane: [3, 2, 1, 1], lime: [2, 1, 1, 1], oak: [2, 1, 1, 1], poplar: [2, 1, 1, 1], olive: [2, 1, 1, 1], orange: [1, 1, 1, 1], fig: [2, 1, 1, 1], tamarisk: [1, 1, 1, 1],
 };
 /** The trees a plan may name (plan.trees[].species), in the order their pools join a scene. */
 export const TREE_SPECIES = Object.keys(PLANT_SEEDS);

@@ -243,7 +243,7 @@ function* insulaRows(quarter, groundY, o, out) {
         // roofs of many ages: a fresh red one here and there, bleached and mossy ones between
         const age = r(51), tone = age < 0.16 ? OLD_ROOF : age < 0.3 ? FRESH_ROOF : null;
         const low = !!o.far;   // a town of its own style: its low houses, no insulae
-        const blk = low ? farBlock(cx, cz, g, X, Z, w, dp, r(45) * 0.6, r(46), r(47), r(48), 0.75 + 0.35 * r(49), o.plaster, o.roofs, ft.podium, ft.deep, o.far, 0.2, r(53), r(50))
+        const blk = low ? farBlock(cx, cz, g, X, Z, w, dp, r(45) * 0.6, 0.3 + 0.7 * r(46), r(47), r(48), 1 + 0.4 * r(49), o.plaster, o.roofs, ft.podium, ft.deep, o.far, 0.2, r(53), r(50))
           : farBlock(cx, cz, g, X, Z, w, dp, 0, r(46), r(47), r(48), tone ? 0.7 : r(49) * 1.5 - 0.3, o.plaster, tone ? [tone] : o.roofs, ft.podium, ft.deep, null, 0.04, 0.9, r(50) < 0.62 && r(52) < 0.85 ? 0.62 + 0.38 * r(50) : r(50), floors);   // (fewer courts: 26 triangles to a plain roof's 14)
         blk.d = o.distTo(cx, cz);
         blk.quarter = true;
@@ -307,7 +307,7 @@ function farBlock(cx, cz, g, ux, uz, w, dp, rh, rr, rw, rc, rs, plaster, roofs, 
     const slab = (a, b, u, y, c) => { const e = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, y)); tri(e[0], e[1], e[2], c, MAT.outline, Q); tri(e[0], e[2], e[3], c, MAT.outline, Q2); };
     const plain = [[0, 0], [1, 0], [1, 1]], plain2 = [[0, 0], [1, 1], [0, 1]];
     { const e = c4.map(([p, q]) => P(p, q, h)); tri(e[0], e[1], e[2], roof, MAT.outline, penRoof ? plain : eave(plain)); tri(e[0], e[2], e[3], roof, MAT.outline, penRoof ? plain2 : eave(plain2)); }
-    if (rr < 0.45) {
+    if (rr < 0.45 * (1 - 0.8 * away)) {   // (fewer of them further off: ten triangles each, a few pixels)
       const a = hw * (0.35 + 0.3 * rs), b = hd * 0.55, u = (rs - 0.5) * hw * 0.6, y = h + (look.domes ? 1.4 : 2.7), k = look.domes ? 0.45 : 1;
       const lo = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p + u, q, h)), hi = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => P(p * k + u, q * k, y));
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; tri(lo[i], lo[j], hi[j], wall, MAT.outline, Q); tri(lo[i], hi[j], hi[i], wall, MAT.outline, Q2); }

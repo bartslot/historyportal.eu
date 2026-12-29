@@ -4,7 +4,8 @@
 // the fora came (six trees over 590 m off went, some of the hill's moved) and when the far town was sown anew, far-roofs.js (a few
 // give way to its blocks): the town's own kept their places and numbers; on 2026-12-25 each tree got its own width and lean, the
 // counts in every view the same; on 2026-12-29 a tree keeps its drawing a little past where it changes, and none of the middle ones is
-// drawn in full to save a call: a few more in the second and third view).
+// drawn in full to save a call: a few more in the second and third view; later that day the furthest went over to a lighter
+// drawing, level 3: levels 2 and 3 together hold what level 2 held).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
