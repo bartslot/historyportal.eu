@@ -178,6 +178,8 @@ describe('the crowd in view', () => {
     one.lod = 1;
     expect(from(112)[0].gone).toBe(false); expect(from(125)[0].gone).toBe(true);
     one.lod = 0; expect(from(125)).toHaveLength(0);
+    // in the picture but too far: from there on they blend in like everybody, also who had been outside it
+    one.away = true; from(125); expect(one.away).toBe(false);
   });
   it('stays under 150,000 triangles, line and shadow included', () => {
     const [near, light] = ['near', 'far'].map((k) => Math.max(...Object.values(index.kinds).map((b) => b[k])));

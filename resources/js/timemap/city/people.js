@@ -383,10 +383,13 @@ void main() {
   vec2 lo = min(min(xs.xy, xs.zw), min(fs.xy, fs.zw)), hi = max(max(xs.xy, xs.zw), max(fs.xy, fs.zw));
   float left = min(lo.x, lo.y) - 0.3, right = max(hi.x, hi.y) + 0.3, top = max(vHead.y + (basket ? 0.44 : 0.22), max(vHand.y, vHand.w) + 0.08);
   vQ = vec4(mix(left, right, position.x * 0.5 + 0.5), position.y * top, atan(dot(ahead, side), dot(ahead, here)), mix(0.72, 1.0, abs(dot(across, side))) * broad);
-  vec3 p = iAt.xyz + vec3(side.x * vQ.x, vQ.y * uRise, side.y * vQ.x) * iLook.w;
+  // from steep above a flat figure is a sliver, or only its shadow: it leans back from the eye, by up to 40 degrees of those past 50
+  float lean = clamp(asin(clamp(to.y / far, 0.0, 1.0)) - 0.87, 0.0, 0.7);
+  vec3 tall = vec3(-here.x * sin(lean), cos(lean), -here.y * sin(lean)) * uRise;
+  vec3 p = iAt.xyz + (vec3(side.x, 0.0, side.y) * vQ.x + tall * vQ.y) * iLook.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   vec4 near = projectionMatrix * modelViewMatrix * vec4(p + to / far * clamp(0.35 + 0.0085 * far + 2.0 * OVER_M * floor(iLook.x / uFrames) - (p.y - iAt.y), 0.15, 0.5 * far), 1.0);
-  vec4 a = projectionMatrix * modelViewMatrix * vec4(iAt.xyz, 1.0), b = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + vec3(0.0, 1.8 * iLook.w, 0.0), 1.0);
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(iAt.xyz, 1.0), b = projectionMatrix * modelViewMatrix * vec4(iAt.xyz + tall * 1.8 * iLook.w, 1.0);
   vSkin = vec4(dye(0, look), gl_Position.w);
   gl_Position.z = near.z / near.w * gl_Position.w;
   vTop = vec4((worn & 496) != 0 ? dye(4, look) : dye(1, look), smoothstep(0.25, 0.55, fract(float(look) * 0.7548 + float(clip) * 0.569)));   // turban, cap, hood or veil, else the hair
@@ -664,6 +667,7 @@ export function inView(people, eye, up, forward, now, seen = null) {
     // whole from the first moment, never small: grown into sight, whoever stood at the edge of it was knee-high for as long as the view stood still
     const stay = p.lod ? STAY : 1, gone = d > (p.beast ? BEAST_M : FAR_M) * stay || (!p.beast && p.rare >= shareAt(d, up) * stay);
     if (!gone || p.lod || p.was) out.push({ p, d, gone });
+    else p.away = false;      // in the picture and too far to be drawn: coming nearer they blend in, only from outside it they are there at once
   }
   // who has a body already keeps it a little longer than another gets one
   const rank = (o) => o.d * (o.p.lod === 3 ? 1 / STAY / STAY : o.p.lod === 2 ? 1 / STAY : 1);
