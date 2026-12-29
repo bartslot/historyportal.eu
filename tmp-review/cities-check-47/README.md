@@ -17,7 +17,7 @@ Headless and muted, on the Mac's graphics chip, Chrome and Brave. The preview co
 - The picture taken at the moment of landing shows all ships in view. The ships arriving well after the people, as in your slow test pictures, does not happen on this Mac.
 
 **Overlaps.** Seen from the start view, the pier, the harbour, close by and straight from above:
-- No people or stalls inside a boat. What looks like two people in the brown boat are its oars. One man by the black boat on the beach stands partly in its side (faults 2).
+- No people or stalls inside a boat. What looks like two people in the brown boat are its oars. One man by the black boat on the beach stands right against its side, so close that he seems to touch the hull (faults 2). A step back would be better.
 - No hull cuts into a pier or another hull. Two ships lie so close that their yards hang over the pier, which looks natural.
 - Not every one of the 56 ships was looked at from close by, only those round the beach and the piers.
 
