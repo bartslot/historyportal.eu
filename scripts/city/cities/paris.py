@@ -43,6 +43,15 @@ C.mark('Notre-Dame', (nx, ny), F, nd, 78, c=STONE, on='low')
 u = (math.sin(math.radians(F)), math.cos(math.radians(F)))
 C.square(rect(nx + u[0] * 84, ny + u[1] * 84, 36, 46, F), 'Parvis Notre-Dame')
 
+# behind the choir the island ended in an open mound, the Motte-aux-Papelards, of rubble from the building of the cathedral (13th century); on the
+# river side stood the bishop's palace of about 1170, joined to the church by a gallery. Its form and place along the water, and the garden, are a guess
+nd_ = lambda a, b: (nx + u[0] * a + math.cos(math.radians(F)) * b, ny + u[1] * a - math.sin(math.radians(F)) * b)
+C.mark("Bishop's palace", nd_(-8, -42), F, [dict(t='box', a=0, la=46, lb=11, y0=0, y1=9.5, c=STONE, roof='gable', rise=6, rc=SLATE, over=0.3, win=dict(w=1.4, h=3.4, step=5, y=[1.6, 5.4], shape='pointed')), dict(t='box', a=25, la=9, lb=13, y0=0, y1=13, c=STONE, merlon='step', win=dict(w=1.1, h=2.4, step=4, y=[2, 8], shape='pointed')), dict(t='box', a=6, b=12, la=5, lb=13, y0=0, y1=7.5, c=OLD, roof='gableb', rise=3, rc=SLATE, over=0.2)], 16, c=STONE, on='low')
+C.square(Polygon([nd_(-84, -52), nd_(-84, 30), nd_(-205, 40), nd_(-205, -40)]).intersection(C.frame.difference(C.river.buffer(4))), 'Motte-aux-Papelards', garden=True)
+C.square(Polygon([nd_(-80, -54), nd_(-80, -26), nd_(-34, -26), nd_(-34, -54)]).difference(C.river.buffer(4)), "The bishop's garden", garden=True)
+for a_, b_, h_ in ((-92, -28, 8), (-104, 8, 9), (-122, -22, 7), (-140, 14, 8), (-66, -42, 6), (-52, -38, 6)):
+    C.tree(*nd_(a_, b_), 'broadleaf', h_)
+
 # ---- the Palais
 (sx, sy), SL, SW, SB = C.find('Sainte-Chapelle')
 SB = F
@@ -190,8 +199,8 @@ tv = lambda f, r: C.ll((TX + math.sin(math.radians(314)) * f + math.cos(math.rad
 C.ships += [dict(at=tv(24, 29), model='river-boat', bearing=306), dict(at=tv(37, 25), model='river-boat', bearing=318), dict(at=tv(47, 21), model='river-boat', bearing=128),
             dict(at=tv(72, 14), model='river-barge-sail', bearing=136), dict(at=tv(62, 40), model='river-boat', bearing=310), dict(at=tv(104, 10), model='river-boat', bearing=322), dict(at=tv(128, 14), model='river-barge-sail', bearing=318)]
 dice = random.Random(1380)
-C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=(TX, TY), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))
-C.eye((TX, TY), 13, 314, pitch=79.5, fov=52, name='hero')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
+C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=C.m(2.35155, 48.8513), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))
+C.eye(C.m(2.35155, 48.8513), 13, 316, pitch=80, fov=62, name='hero')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
 C.eye(EYE, 19, 201, pitch=80, fov=42, name='greve')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
 C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)

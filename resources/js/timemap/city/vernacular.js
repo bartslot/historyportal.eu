@@ -675,8 +675,11 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
   const dir = [sw.dir[0], sw.dir[2]], inn = [-sw.out[0], -sw.out[2]];
   const at = (u, v) => { const p = sw.at(u * sw.len, 0); return [p[0] + inn[0] * v * depth, p[2] + inn[1] * v * depth]; };
   /** An upright box on the roof: u along the street 0..1, v back from it 0..1. */
+  const busy = [];   // [x, z, how far round it]: where something stands on the roof
   const hut = (u, v, w0, d0, ya, yb, c, o = {}) => {
     const p = at(u, v), a = w0 / 2, b = d0 / 2;
+    // a long low wall is kept clear of along its whole length
+    for (let k = Math.ceil(d0 / 2.5), i = 0; i < k; i++) { const t = ((i + 0.5) / k - 0.5) * d0; busy.push([p[0] + inn[0] * t, p[1] + inn[1] * t, Math.hypot(a, d0 / k / 2)]); }
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, p[1] + dir[1] * s + inn[1] * t]);
     const h = [yb, yb, yb, yb];
     for (let i = 0; i < 4; i++) {
@@ -703,7 +706,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
    */
   const windCatcher = (u, v, z) => {
     const r = (j) => ((lot.seed ?? 1) * 0.618 + j * 0.377) % 1, boards = r(1) < 0.72, p = at(u, v);
-    const most = Math.min(width, depth) * 0.42, w0 = Math.min(most, z * (0.62 + 0.36 * r(2))), d0 = Math.min(most, z * (0.6 + 0.3 * r(3))), lo = top + 0.7 + 0.35 * r(4), hi = lo + d0 * (0.5 + 0.2 * r(5));   // a wedge: low at the back, the lid rising steeply to the wind (cairo-sources.md 17)
+    const most = Math.min(width, depth) * 0.42, w0 = Math.min(most, z * (0.62 + 0.36 * r(2))), d0 = Math.min(most, z * (0.6 + 0.3 * r(3))), lo = top + 0.7 + 0.35 * r(4), hi = lo + d0 * (0.5 + 0.2 * r(5)); busy.push([...p, Math.hypot(w0, d0) / 2 + 0.4]);   // a wedge: low at the back, the lid rising steeply to the wind (cairo-sources.md 17)
     const f = [sw.out, sw.out.map((q) => -q), sw.dir, sw.dir.map((q) => -q)].reduce((a, b) => (b[2] < a[2] ? b : a)), e = [-f[2], 0, f[0]];   // f: the side that looks north
     const Q = (a, y, b) => [p[0] + e[0] * a + f[0] * b, y, p[1] + e[2] * a + f[2] * b], a = w0 / 2, b = d0 / 2, back = f.map((q) => -q);
     const c = boards ? ink3(['#b8804f', '#ab7246', '#c28d5d'][Math.floor(r(6) * 3)]) : dim(wall, 0.98), wood = ink3('#b07a4b'), mat = boards ? MAT.timber : MAT.plaster, tl = boards ? (h0, h1) => [[0, 0], [0, d0], [h1, d0], [h0, 0]] : () => undefined;
@@ -840,16 +843,69 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     if (b > 0.6) {
     const q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [p[0] + dir[0] * s + inn[0] * t, y, p[1] + dir[1] * s + inn[1] * t]);
     q[0][1] -= 0.18; q[2][1] += 0.1; S.quad(...q, UP, c, 0, MAT.cloth, clothUv(2 * a, 1, 0, 5)); S.loop(q, 'fine'); for (const v of q) { if (near) pole([v[0], top, v[2]], v, 0.07); else S.ink(v, [v[0], top, v[2]], 'fine'); }
-    features.push('mat');
+    features.push('mat'); busy.push([...p, Math.hypot(a, b)]);
     }
   }
   if (X.cistern && !tiled && !courtOn && !small) hut(0.7, 0.6, 1.0, 1.0, top, top + 0.7, dim(wall, 0.96), { tc: '#8f7862' });
+  if (near && !tiled && !courtTiled && !small && !X.dome && !X.altana && !X.tower) terrace();
   if (X.pots && near && free(street) && sw.len > 4 && clearAt(street, groundY)) for (let m = 0; m < (style.jars ?? 1); m++) {
     const k = 0.9 - 0.12 * (m % 3), p = sw.at(sw.len - 0.7 - m * 0.62, groundY, m % 3 === 1 ? 0.8 : 0.45);
     place(pieces.amphora, p, [k, 0, 0], [0, k, 0], [0, 0, k], { r: 1.12, g: 1.5, b: 1.7 });   // pale clay (the piece's own colour is a dark red)
     for (const [r, h] of [[0.13, 0.62], [0.17, 0.42]]) for (let i = 0; i < 8; i++) { const c = (j) => [p[0] + Math.cos((j * Math.PI) / 4) * r * k, p[1] + h * k, p[2] + Math.sin((j * Math.PI) / 4) * r * k]; S.ink(c(i), c(i + 1), 'hair'); }
   }
 
+  /**
+   * What people leave on a flat roof: a line of washing, a rug or two, mats with fruit laid out to dry, jars by the wall.
+   * (Mac check 41: the big bare roofs in front of Babylon, Baghdad and Cairo looked most like a computer's.) Near only.
+   */
+  function terrace() {
+    const r = ownStream(lot.seed, 53), wing = courtOn ? (1 - courtK) / 2 : 0, y = top + 0.06;
+    if (r() > (style.terrace ?? 0.88) && width * depth < 120) return;   // a big roof never stays bare
+    /** A free place, `m` metres round it. */
+    const spotFor = (m) => {
+      for (let k = 0; k < 14; k++) {
+        const u = 0.08 + 0.84 * r(), v = 0.08 + 0.84 * r(), p = at(u, v);
+        if (courtOn && Math.abs(u - 0.5) * width < (0.5 - wing * 0.62) * width + m && Math.abs(v - 0.5) * depth < (0.5 - wing * 0.62) * depth + m) continue;
+        if (!inside(p[0], p[1], m + 0.35) || busy.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[2] + m)) continue;
+        busy.push([...p, m]);
+        return p;
+      }
+      return null;
+    };
+    const pick = (list) => ink3(list[Math.floor(r() * list.length)]), CLOTHS = ['#f6efe0', '#f6efe0', '#efe0c2', '#c9836a', '#7f9fae', '#d8ae62', '#a9b48a'];
+    const area_ = width * depth * (courtOn ? 0.6 : 1), turned = () => { const a = Math.atan2(dir[1], dir[0]) + (r() < 0.5 ? 0 : Math.PI / 2) + (r() - 0.5) * 0.5; return [Math.cos(a), Math.sin(a)]; };
+    if (r() < 0.75) {   // washing on a line between two poles, a little slack
+      const half = 1.3 + r() * 0.9, p = spotFor(half), d = turned();
+      if (p) {
+        const h = 1.75 + r() * 0.3, E = [-1, 1].map((g) => [p[0] + d[0] * half * g, top + h, p[1] + d[1] * half * g]), dip = (t) => h - 0.22 * (1 - (2 * t - 1) ** 2), L = (t, dy = 0) => [p[0] + d[0] * half * (2 * t - 1), top + dip(t) - dy, p[1] + d[1] * half * (2 * t - 1)];
+        for (const e of E) pole([e[0], top, e[2]], [e[0], e[1] + 0.12, e[2]], 0.08);
+        for (let k = 0; k < 6; k++) S.ink(L(k / 6), L((k + 1) / 6), 'fine');
+        for (let t = 0.05 + r() * 0.08; t < 0.86;) {
+          const w = (0.55 + r() * 0.75) / (2 * half), t1 = Math.min(0.96, t + w), drop = 0.65 + r() * 0.65, a = L(t), b = L(t1), blow = (r() - 0.5) * 0.3, n3 = [-d[1], 0, d[0]];
+          const lo = (q, j) => [q[0] + n3[0] * blow * j, q[1] - drop * (0.94 + 0.12 * r()), q[2] + n3[2] * blow * j], q = [lo(a, 1), lo(b, 0.6), b, a], c = pick(CLOTHS);
+          S.quad(...q, [n3[0], 0.3, n3[2]], c, 0, MAT.cloth, clothUv(w * 2 * half, 1, 0, 3 + Math.floor(r() * 40))); S.loop(q, 'fine');
+          t = t1 + 0.02 + r() * 0.07;
+        }
+        features.push('washing');
+      }
+    }
+    for (let k = 0, most = area_ > 180 ? 5 : area_ > 90 ? 4 : 2; k < most; k++) {   // rugs, a mat with dates or figs on it
+      if (r() < 0.15) continue;
+      const a = 0.75 + r() * 0.45, b = a * (0.5 + 0.2 * r()), p = spotFor(a), d = turned();
+      if (!p) continue;
+      const Q = (s, t, up = 0) => [p[0] + d[0] * s - d[1] * t, y + up, p[1] + d[1] * s + d[0] * t], flat = (s0, t0, s1, t1, c, up) => S.quad(Q(s0, t0, up), Q(s1, t0, up), Q(s1, t1, up), Q(s0, t1, up), UP, c, 0, MAT.plaster);
+      const dry = r() < 0.45, c = dry ? ink3('#dcc089') : pick(['#b9604f', '#7f9fae', '#c9836a', '#d8ae62']);
+      flat(-a, -b, a, b, c, 0);
+      if (dry) for (let i = 0; i < 3; i++) { const s = (i - 1) * a * 0.62, w = a * (0.2 + 0.06 * r()), t = b * (0.55 + 0.2 * r()); flat(s - w, -t, s + w, t, pick(['#a8593f', '#c98a3f', '#8a5a3c']), 0.03); S.loop([Q(s - w, -t, 0.03), Q(s + w, -t, 0.03), Q(s + w, t, 0.03), Q(s - w, t, 0.03)], 'hair'); }
+      else { const e = pick(['#f1dfb8', '#efe0c2', '#5f7f8e']); for (const g of [-1, 1]) flat(g * a * 0.82 - a * 0.07, -b, g * a * 0.82 + a * 0.07, b, e, 0.02); flat(-a * 0.5, -b * 0.3, a * 0.5, b * 0.3, e, 0.02); }
+      S.loop([Q(-a, -b), Q(a, -b), Q(a, b), Q(-a, b)], 'fine');
+      features.push('rug');
+    }
+    if (r() < 0.6) {
+      const p = spotFor(0.6);
+      if (p) for (let k = 0, most = r() < 0.5 ? 2 : 3; k < most; k++) { const f = 0.5 + 0.22 * r(), a = k * 2.2 + r(); place(pieces.amphora, [p[0] + Math.cos(a) * 0.36, top, p[1] + Math.sin(a) * 0.36], [f, 0, 0], [0, f, 0], [0, 0, f], { r: 1.12, g: 1.5, b: 1.7 }); }
+    }
+  }
   /** A room built up over the middle of a tiled roof, under a small hipped or ridged roof of its own. */
   function roofRoom() {
     const w0 = Math.min(5.4, Math.max(3, (width - 3) * (0.42 + 0.4 * h[10]))), d0 = Math.min(4.8, Math.max(3, (depth - 3) * (0.42 + 0.4 * h[11])));

@@ -393,3 +393,12 @@ and a proper head (`capital`); bronze is cast in one piece. Known from sources, 
 | Hormuz, beach | see the piers above | where each heap of cargo lay |
 
 `scripts/city/sky.py` draws any camera over a plan as plain boxes in two seconds. Try a view there first, before anything is rebuilt.
+
+Round 42:
+
+| View | Known | Our guess |
+|---|---|---|
+| Paris, behind the choir of Notre-Dame | [the Motte-aux-Papelards](https://www.pariszigzag.fr/sortir-paris/tendances-culture/square-ile-de-france/), an open heap of the cathedral's building waste, 13th century | its outline, that grass and a few trees grew on it by 1380 |
+| Paris, the bishop's palace | [finished about 1170, joined to the cathedral by a gallery](https://www.notredamedeparis.fr/en/?p=3417) | its form, its garden, its place on the river side |
+| Cairo, before Qalawun's complex | [Bayn al-Qasrayn](https://en.wikipedia.org/wiki/Bayn_al-Qasrayn): a parade ground of the Fatimids that shrank under the Mamluks to a stretch of the main street | how wide it still was about 1340, the market on it |
+| Flat roofs | | washing, rugs, drying fruit and jars on them |

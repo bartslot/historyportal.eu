@@ -20,6 +20,8 @@ STONE, PALE, WARM, GREEN = '#f0d5a6', '#f9ead0', '#e7c48e', '#a4bfa0'
 WP = dict(w=1.5, h=4.4, step=4.6, y=[3, 10], shape='pointed')
 way = LineString([C.m(*p) for p in ((31.25776, 30.04300), (31.25860, 30.04470), (31.25985, 30.04650), (31.26085, 30.04790), (31.26128, 30.04905), (31.26155, 30.05020), (31.26180, 30.05160), (31.26260, 30.05330), (31.26345, 30.05530))])
 C.street(way, 'main', 9)
+# Bayn al-Qasrayn, "between the two palaces": the Fatimid parade ground, by now built up to a wide stretch of the main street. How wide it still was is a guess
+C.square(LineString([C.m(31.26148, 30.05047), C.m(31.26142, 30.0502), C.m(31.26133, 30.0498)]).buffer(11), 'Bayn al-Qasrayn')
 sb = 22.0
 
 # ---- Qalawun and its neighbours along the west side
@@ -114,7 +116,8 @@ for f, l in ((62, 44), (70, -40), (96, 52), (118, -44), (150, 56)):          # w
         C.tree(gx + a, gy + b, sp, hh)
 h = way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))
 e = way.interpolate(way.project(h) + 62)
-C.eye((e.x + 33 * math.sin(math.radians(17)) - 3 * math.cos(math.radians(17)), e.y + 33 * math.cos(math.radians(17)) + 3 * math.sin(math.radians(17))), 18, 199, pitch=80, fov=46, name='hero')   # low over the street of the two palaces, past its wooden bay windows
+C.eye(C.m(31.26155, 30.05063), 16, 205, pitch=80, fov=64, name='hero')   # over the open stretch between the two palaces: its market, Qalawun's front, dome and minaret
+C.eye((e.x + 33 * math.sin(math.radians(17)) - 3 * math.cos(math.radians(17)), e.y + 33 * math.cos(math.radians(17)) + 3 * math.sin(math.radians(17))), 18, 199, pitch=80, fov=46, name='street')   # low over the street of the two palaces, past its wooden bay windows
 C.view((40, 520), None, bearing=195, zoom=16.4, pitch=62)
 C.sign('cairo-qalawun', "Sultan Qalawun's minaret", (qx, qy), QB, qal, 68, 1285, None, c=STONE, tall=1.1)
 C.stands = (1326, 1420)
