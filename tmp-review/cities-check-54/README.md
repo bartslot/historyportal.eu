@@ -67,7 +67,7 @@ Read these as good to about half a millisecond. In one flat colour the new far r
 | 95 m | the street's brick begins, in front only |
 | 85 to 30 m | herringbone brick; it was bare at 85 and 60 m |
 
-- No jump in the film of the descent. Tone is even: the square's mean is within 5 of 255 from 125 to 95 m.
+- No jump in the film of the descent. The tone shifts slowly: the square gets about 10 of 255 lighter from 125 to 95 m, a little less than before (11).
 - The pattern does change from rows to herringbone, but the nearly bare stretch hides the change.
 - To close the gap: let the street's brick start about 15 m higher, or keep the map's until 90 m. Not tested.
 - Flicker (view sliding a quarter of a pixel a frame, ground alone): zoom 17.4 3.7 -> 2.1 %, zoom 17.9 4.2 -> 1.8 %. Rome is unchanged at 2.8 and 3.1 %.
@@ -77,7 +77,7 @@ Read these as good to about half a millisecond. In one flat colour the new far r
 - All 13 beside round 53: nothing broken, missing or blotchy. Washes and stains lie in other places, as expected. Mean brightness moves by 3 of 255 at most.
 - Repeats: straight down on Isfahan, Hormuz, Venice and Carthage at zoom 17.6, 18.6 and 19.6, strongest repeat in the picture measured on both builds. The same within 0.02. None seen by eye either.
 - Brave: Rome (start, high) and Venice (start, square) ran without errors.
-- No shader or page errors. One new warning, once, in Baghdad on the new build: `Image "chart-sea-grain" could not be loaded`. It did not come back in the other runs that listed warnings (two timing runs and four first visits), so probably a matter of timing. The usual 404 is there on both.
+- No shader or page errors. One new warning, once, in Baghdad on the new build: `Image "chart-sea-grain" could not be loaded`. It did not come back in one more timing run and two first visits there, so probably a matter of timing. The usual 404 is there on both.
 
 ## E. First visit
 
