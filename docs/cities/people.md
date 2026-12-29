@@ -90,3 +90,9 @@ Who wears what where: every wash of a list in `dress.js` has its turn before one
 On top of the captured movement everybody who stands has the weight on one leg, that hip out, that shoulder lower and the head the other way (`stance` in `people.js`). Hormuz: the coloured cloths over the white shirts are our choice, so that the men can be told apart; Barbosa names the shirts and the sashes only.
 
 Where a view opens, two knots keep `APART` metres of empty ground between them (`walks.py`): evenly spread, a crowd reads as a pattern. Heads are lifted (`looking_up` in `build_people.py`; only who stoops still looks down), because the class sees everybody from above and a bent head has no face. Long coats and cloaks fall out to one side (`aslant`). The paving beside a quay is drawn nearer the eye than it lies; `overAt` in `people.js` brings people as much nearer, or it covers their feet.
+
+## Coming into sight
+
+Nobody pops up or away (`goOver` in people.js). Who comes near enough, goes too far, or turns from a flat figure into a light or a full
+body does so over 0.8 s: each pixel is either the old or the new. Once shown, somebody stays about 7 percent past the distance where they
+came in. Outside the picture people come and go at once, and so they do for whoever asked their device for less movement.

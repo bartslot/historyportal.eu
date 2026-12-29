@@ -19,6 +19,12 @@ export const NEAR_M = 32, LIGHT_M = 100, FAR_M = 420;
 export const BEAST_M = 280;
 /** So many at the most of each, the nearest first: with the full crowd in view under 150,000 triangles. Of the light bodies `beasts` are kept for the animals, carts and stalls. */
 export const MOST = { near: 13, light: 90, beasts: 36, flat: 600 };
+/** What of each is kept free for those who are just going over from one to the next, and are drawn twice. */
+const SPARE = { near: 2, light: 9, beasts: 3 };
+/** Seconds in which somebody comes into sight, goes out of it, or turns from a flat figure into a body: each pixel is the one or the other, more and more of them the new. */
+export const FADE_S = 0.8;
+/** So much further than where they came in somebody goes out again: who stood right at the edge flickered. */
+const STAY = 1.07;
 /** The share of the people drawn at `d` metres by an eye `up` metres high: all of them close by, fewer and fewer down a street, where they closed up into a dark swarm. From above they lie apart, and a square without them looks deserted. */
 export const shareAt = (d, up = 0) => Math.min(1, (55 + 3 * Math.max(0, up - 15)) / Math.max(d, 1));
 /** Their shadows on the paving, up to here. */
@@ -137,12 +143,21 @@ vec3 stance(int code, vec3 p) {
   return p;
 }
 `;
+/** Which pixels are somebody's own while they come in (1..126: so many of 127) or go out (128 more: all but those); 0: all. The one and the other never share a pixel, nor leave one bare. */
+const MINE = /* glsl */`
+flat varying float vThere;
+bool notMine() {
+  if (vThere < 0.5) return false;
+  float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))), f = mod(vThere, 128.0) / 127.0;
+  return vThere < 128.0 ? n >= f : n < f;
+}
+`;
 const VERT = /* glsl */`
 precision highp float;
 precision highp sampler2D;
 precision highp usampler2D;
 attribute vec4 iAt;        // x, y, z, the way they face
-attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 16 x body + 128 where it is mirrored + 256 x how far they turn at the waist (0..15, 8: not), look + how much broader or slimmer, height
+attribute vec4 iLook;      // clip frame (0..) + uFrames for every OVER_M the paving is drawn nearer the eye here (street-mesh.js aOver), clip (index.walks of them walk, the rest stand) + 16 x body + 128 where it is mirrored + 256 x how far they turn at the waist (0..15, 8: not) + 4096 x how much of them is there (MINE), look + how much broader or slimmer, height
 uniform usampler2D uList;  // the corners of every triangle of every body: corner, part, slot
 uniform vec3 uRuns[KINDS]; // where a body's begin, how many, and the first row of its frames
 uniform int uLongest;
@@ -166,11 +181,13 @@ varying vec3 vTo;
 varying float vStuff;       // 1: a crate full of small things, 2: a horse or a mule
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
 ${STANCE}
+flat varying float vThere;
 void main() {
   int look = int(iLook.z + 0.5);
   int worn = int(texelFetch(uLooks, ivec2(8, look), 0).r * 255.0 + 0.5) + 256 * int(texelFetch(uLooks, ivec2(8, look), 0).g * 255.0 + 0.5);
   // the body first, then the same once more swollen by a pen's width: only its back faces show, a line round the figure
   int code = int(iLook.y + 0.5), clip = code & 15, body = (code >> 4) & 7;
+  vThere = float(code >> 12);
   bool mirror = (code & 128) != 0; vStuff = 0.0;
   int corner = gl_VertexID;
   vPen = corner >= uLongest ? 1.0 : 0.0;
@@ -241,7 +258,9 @@ varying float vStuff;
 uniform float uEdge;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+${MINE}
 void main() {
+  if (notMine()) discard;
   // which side of a face one sees, by the face itself and not by gl_FrontFacing: on the Mac's Metal that came out the other way
   // round, and every awning and white dress stood in its own shade
   vec3 face = cross(dFdx(vTo), dFdy(vTo));
@@ -330,9 +349,11 @@ varying vec4 vLegs;         // w: the pattern of the cloth (dress.js PATTERNS)
 varying vec4 vTrim;         // w: the hem of the mantle
 flat varying int vWorn;     // 1 a mantle, 2 a basket, 4 a sack, 8 under one great cloth without arms, 16 a hood, 32 a veil, 64 and 128 the one hand and the other behind the body, 256 left for right
 ${STANCE}
+flat varying float vThere;
 vec3 dye(int part, int look) { vec3 c = texelFetch(uLooks, ivec2(part, look), 0).rgb; return c * c; }
 void main() {
   int look = int(iLook.z + 0.5), code = int(iLook.y + 0.5), clip = code & 15, body = (code >> 4) & 7;
+  vThere = float(code >> 12);
   float mirror = (code & 128) != 0 ? -1.0 : 1.0;
   vec2 w8 = texelFetch(uLooks, ivec2(8, look), 0).rg * 255.0 + 0.5;
   int worn = int(w8.x) + 256 * int(w8.y);
@@ -397,7 +418,9 @@ varying vec4 vLegs;
 varying vec4 vTrim;
 flat varying int vWorn;
 float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, l = b - a; return length(q - l * clamp(dot(q, l) / max(dot(l, l), 1e-5), 0.0, 1.0)) - r; }
+${MINE}
 void main() {
+  if (notMine()) discard;
   vec2 q = vQ.xy, hips = vHips.xy, up = vHead.zw - hips;
   bool wrap = (vWorn & 8) != 0;
   float hem = vGown.w, ahead = cos(vQ.z), slim = vQ.w, long_ = max(length(up), 0.1);
@@ -471,7 +494,9 @@ uniform vec3 uSunDir;
 uniform vec3 uEye;
 uniform float uRise;
 varying vec2 vQ;
+varying float vDark;       // iLook.z: how much of whoever casts it is there
 void main() {
+  vDark = iLook.z;
   vec2 away = normalize(-uSunDir.xz + vec2(1e-5));
   float len = clamp(length(uSunDir.xz) / max(uSunDir.y, 0.2), 0.3, 1.8) * iLook.w * 1.6 * uRise;
   vec2 side = vec2(-away.y, away.x);
@@ -486,10 +511,12 @@ void main() {
 const SHADOW_FRAG = /* glsl */`
 uniform vec3 uTint;
 varying vec2 vQ;
+varying float vDark;
 void main() {
   float w = mix(0.75, 0.9, smoothstep(-1.0, 0.2, vQ.y)) * (1.0 - smoothstep(0.55, 1.0, vQ.y) * 0.45);   // the feet, the body, the head
   float a = 1.0 - smoothstep(w - 0.16, w, abs(vQ.x));
   a *= 1.0 - smoothstep(0.86, 1.0, abs(vQ.y));
+  a *= vDark;
   if (a < 0.02) discard;
   gl_FragColor = vec4(uTint, a * mix(0.8, 0.4, smoothstep(-0.95, -0.5, vQ.y)));   // darkest under the feet: they stand on it
   #include <colorspace_fragment>
@@ -616,10 +643,11 @@ export function whereIs(p, t, out) {
 
 /**
  * Who is drawn for this eye, the nearest first: those ahead of it, and of those further off only a share (shareAt). Who is
- * left out is each one's own (p.rare), so nobody comes and goes while the view stands still. Animals grow into sight as one nears.
+ * left out is each one's own (p.rare), so nobody comes and goes while the view stands still. Who was drawn till now and no longer
+ * should be is there too, `gone`, for as long as it takes to fade; who is outside the picture has no part in that (`p.hid`).
  * @param {number[]|null} seen the picture's matrix, local metres to the screen: who stands outside the picture is left out. Without it
  *   the full bodies went to the crowd just under its lower edge, and the first people one saw were flat figures
- * @returns {Array<{p: Object, d: number, grown: number}>}
+ * @returns {Array<{p: Object, d: number, gone: boolean}>}
  */
 export function inView(people, eye, up, forward, now, seen = null) {
   const EDGE_M = 3, m = seen, wide = m && EDGE_M * Math.hypot(m[0], m[4], m[8]), high = m && EDGE_M * Math.hypot(m[1], m[5], m[9]);   // their shadows, and an awning
@@ -627,16 +655,31 @@ export function inView(people, eye, up, forward, now, seen = null) {
   for (const p of people) {
     whereIs(p, now, at);
     const dx = at[0] - eye[0], dz = at[2] - eye[1], flat = Math.hypot(dx, dz), d = Math.hypot(flat, up);
-    if (d > (p.beast ? BEAST_M : FAR_M) || (flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat)) continue;
+    p.hid = flat > up && dx * forward[0] + dz * forward[1] < 0.5 * flat;
+    if (p.hid) continue;
     if (m) {
       const x = at[0], y = at[1] + 0.9, z = at[2], w = m[3] * x + m[7] * y + m[11] * z + m[15];
-      if (w <= 0 || Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > w + wide || Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > w + high) continue;
+      if (w <= 0 || Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > w + wide || Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > w + high) { p.hid = true; continue; }
     }
-    if (p.beast) { out.push({ p, d, grown: Math.min(1, (BEAST_M - d) / 20) }); continue; }
-    const share = shareAt(d, up);
-    if (p.rare < share) out.push({ p, d, grown: 1 });      // at once and whole: grown into sight, whoever stood at the edge of it was knee-high for as long as the view stood still
+    // whole from the first moment, never small: grown into sight, whoever stood at the edge of it was knee-high for as long as the view stood still
+    const stay = p.lod ? STAY : 1, gone = d > (p.beast ? BEAST_M : FAR_M) * stay || (!p.beast && p.rare >= shareAt(d, up) * stay);
+    if (!gone || p.lod || p.was) out.push({ p, d, gone });
   }
-  return out.sort((a, b) => a.d - b.d);
+  // who has a body already keeps it a little longer than another gets one
+  const rank = (o) => o.d * (o.p.lod === 3 ? 1 / STAY / STAY : o.p.lod === 2 ? 1 / STAY : 1);
+  return out.sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * From what somebody is drawn as (p.lod: 0 not, 1 flat, 2 a light body, 3 the full one) to what they should be: over FADE_S, and once
+ * begun to its end. `at once`: who was outside the picture, or where nothing moves. Returns how much of the new is there, 0..1.
+ */
+export function goOver(p, want, now, atOnce = false) {
+  if (atOnce) { p.lod = p.was = want; p.since = -Infinity; return 1; }
+  p.lod ??= 0; p.was ??= 0; p.since ??= -Infinity;
+  let f = (now - p.since) / FADE_S;
+  if (f >= 1 || f < 0) { p.was = p.lod; f = 1; if (want !== p.lod) { p.lod = want; p.since = now; f = 0; } }
+  return f;
 }
 
 /**
@@ -703,6 +746,8 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   const put = (set, p, a, b, c, d) => { const o = set.n++ * 4, l = set.look.array; set.at.array.set(p, o); l[o] = a; l[o + 1] = b; l[o + 2] = c; l[o + 3] = d; };
   // in a hollow the paving is drawn nearer the eye than it lies, and hid them to the waist: they come as much nearer (in steps of OVER_M, a square of 4 m
   // at a time, by the most of nine spots in it: by its middle alone the paving beside a quay still lay over their feet and half their shadow)
+  let before = null, drawn = 0;
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const overs = new Map();
   const overAt = (x, z) => {
     const i = Math.round(x / 4), j = Math.round(z / 4), k = (i + 32768) * 65536 + j + 32768;
@@ -714,27 +759,53 @@ export async function addPeople(group, city, levelAt = () => 0, given = null) {
   const update = ({ eye, up = 0, forward, seen = null, now, show = true, dpr = 1 }) => {
     for (const s of Object.values(sets)) s.n = 0;
     penPx.near.value = 0.95 * dpr; penPx.light.value = 0.75 * dpr;
-    let beasts = 0, edge = 0;
-    for (const { p, d, grown } of show ? inView(people, eye, up, forward, now, seen) : []) {
-      const set = d < NEAR_M && sets.near.n < MOST.near ? sets.near : p.beast || (d < LIGHT_M && sets.light.n - beasts < MOST.light - MOST.beasts) ? sets.light : sets.flat;
-      if (set.n >= set.most || (p.beast && set === sets.light && beasts >= MOST.beasts)) continue;
-      if (p.beast && set === sets.light) beasts++;
-      else if (set === sets.light) edge = d;
+    // where the clock stands still (someone who asked for less movement) nothing fades: it would stay half there
+    let near = 0, light = 0, beasts = 0, edge = 0;
+    const twice = [];
+    const list = show || drawn ? inView(people, eye, up, forward, now, seen) : [];
+    for (const p of people) if (p.hid) { p.lod = p.was = 0; p.away = true; }
+    for (const { p, d, gone } of list) {
+      // what they should be: the nearest in full, the next in a light body, the rest flat
+      let want = 0;
+      if (show && !gone) {
+        if (d < NEAR_M * (p.lod === 3 ? STAY : 1) && near < MOST.near - SPARE.near) { want = 3; near++; }
+        else if (p.beast) { if (beasts < MOST.beasts - SPARE.beasts) { want = 2; beasts++; } }
+        else if (d < LIGHT_M * (p.lod === 2 ? STAY : 1) && light < MOST.light - MOST.beasts - SPARE.light + SPARE.beasts) { want = 2; light++; edge = d; }
+        else want = 1;
+      }
+      const f = goOver(p, want, now, calm || p.away);
+      p.away = false;
+      if (!p.lod && (f >= 1 || !p.was)) continue;
       whereIs(p, now, p4);
       p4[1] += stepUp(p4[0], p4[2]);   // onto the drawn street, or up on its raised walk
-      const body = bodies[looks[p.look].body], tall = p.size * grown;
+      const body = bodies[looks[p.look].body];
       const round = p.round ? (now * p.round.v) / (body.round_m[p.clip] * p.size) : (now * p.pace) / body.round_s[p.clip];
       const over = p.round?.deck ? 0 : overAt(p4[0], p4[2]);
-      put(set, p4, ((round + p.phase) % 1 + over) * index.frames, p.clip + 16 * body.n + (p.mirror ? 128 : 0) + 256 * (p.turn ?? 8), p.look + p.broad, tall);
-      if (d < SHADE_M) put(sets.shade, p4, SHADE[p.beast] ?? 0.27, over * OVER_M, 0, p.beast ? (tall * body.height_m) / 1.7 : tall);
+      const step = ((round + p.phase) % 1 + over) * index.frames, code = p.clip + 16 * body.n + (p.mirror ? 128 : 0) + 256 * (p.turn ?? 8);
+      const part = f < 1 ? 1 + Math.floor(f * 126) : 0;      // 1..126 of 127, see MINE
+      const draw = (lod, how) => {
+        const set = lod === 3 && sets.near.n < MOST.near ? sets.near : lod > 1 && sets.light.n < MOST.light ? sets.light : p.beast ? null : sets.flat;
+        if (set && set.n < set.most) put(set, p4, step, code + 4096 * how, p.look + p.broad, p.size);
+      };
+      if (p.lod) draw(p.lod, part);
+      if (part && p.was) twice.push([p.was, [...p4], step, code + 4096 * (part + 128), p.look + p.broad, p.size, p.beast]);
+      const there = part ? (p.lod ? (p.was ? 1 : f) : 1 - f) : 1, dark = there * Math.min(1, (SHADE_M - d) / 40);
+      if (dark > 0) put(sets.shade, p4, SHADE[p.beast] ?? 0.27, over * OVER_M, dark, p.beast ? (p.size * body.height_m) / 1.7 : p.size);
     }
-    // where the light bodies end: at LIGHT_M, or nearer in a crowd that has used them up
-    worn.uEdge.value = sets.light.n - beasts >= MOST.light - MOST.beasts ? Math.max(40, edge) : LIGHT_M;
+    // what they were till now, where there is room left
+    for (const [lod, at, step, code, look, size, beast] of twice) {
+      const set = lod === 3 ? sets.near : lod === 2 ? sets.light : beast ? null : sets.flat;
+      if (set && set.n < set.most) put(set, at, step, code, look, size);
+    }
+    // where the light bodies end: at LIGHT_M, or nearer in a crowd that has used them up. Not from one moment to the next: everybody's line changes with it
+    const ends = light >= MOST.light - MOST.beasts - SPARE.light + SPARE.beasts ? Math.max(40, edge) : LIGHT_M;
+    worn.uEdge.value += (ends - worn.uEdge.value) * (calm || before === null ? 1 : Math.min(1, Math.max(0, now - before) / FADE_S));
+    before = now;
     for (const s of Object.values(sets)) {
       s.mesh.geometry.instanceCount = s.n; s.mesh.visible = s.n > 0;
       if (s.n) for (const a of [s.at, s.look]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; }
     }
-    return sets.near.n + sets.light.n + sets.flat.n;
+    return (drawn = sets.near.n + sets.light.n + sets.flat.n);
   };
   return { update, holder, people, credits: index.credits };
 }

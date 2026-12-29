@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import catalogue from '../../landmarks.json';
 import { DRESS, PATTERNS, beastLooks, looksOf } from '../dress.js';
-import { FAR_M, KINDS, MOST, bodyNormals, inView, peopleOf, placesOf, shareAt, whereIs } from '../people.js';
+import { FADE_S, FAR_M, KINDS, MOST, bodyNormals, goOver, inView, peopleOf, placesOf, shareAt, whereIs } from '../people.js';
 
 const root = resolve(import.meta.dirname, '../../../../../public/map-cities');
 const index = JSON.parse(readFileSync(resolve(root, 'people/people.json'), 'utf8'));
@@ -148,7 +148,7 @@ describe('the crowd in view', () => {
   it('comes nearest first and thins out down the street', () => {
     const seen = inView(people, [0, 0], 14, [-1, 0], 40);
     expect(seen.length).toBeGreaterThan(30);
-    seen.forEach((o, i) => { if (i) expect(o.d).toBeGreaterThanOrEqual(seen[i - 1].d); expect(o.d).toBeLessThanOrEqual(FAR_M); expect(o.grown).toBeGreaterThanOrEqual(0); });
+    seen.forEach((o, i) => { if (i) expect(o.d).toBeGreaterThanOrEqual(seen[i - 1].d); expect(o.d).toBeLessThanOrEqual(FAR_M); expect(o.gone).toBe(false); });
     expect(shareAt(20)).toBe(1);
     expect(shareAt(300)).toBeLessThan(0.2);
   });
@@ -159,6 +159,25 @@ describe('the crowd in view', () => {
     expect(seen.length).toBeLessThan(all.length);
     for (const { p } of seen) { whereIs(p, 40, at); expect(Math.max(Math.abs(at[0]), Math.abs(at[2]))).toBeLessThanOrEqual(23); }
     for (const { p } of all) { whereIs(p, 40, at); if (Math.max(Math.abs(at[0]), Math.abs(at[2])) < 20) expect(seen.some((o) => o.p === p)).toBe(true); }
+  });
+  it('nobody pops up or away: they go over in FADE_S, once begun to its end, and are kept a little past where they came in', () => {
+    const p = {};
+    expect(goOver(p, 1, 10)).toBe(0);
+    expect(goOver(p, 1, 10 + FADE_S / 2)).toBeCloseTo(0.5);
+    expect(goOver(p, 2, 10 + FADE_S * 0.75)).toBeCloseTo(0.75);      // a body now: first the one, then the other
+    expect([p.was, p.lod]).toEqual([0, 1]);
+    expect(goOver(p, 2, 10 + FADE_S * 1.01)).toBe(0);
+    expect([p.was, p.lod]).toEqual([1, 2]);
+    expect(goOver(p, 0, 20)).toBe(0);
+    expect(goOver(p, 0, 20 + FADE_S * 1.01)).toBe(1);
+    expect([p.was, p.lod]).toEqual([0, 0]);
+    expect(goOver(p, 3, 30, true)).toBe(1);
+    // one who stands: drawn at 100 m, still there a little further, then `gone` for as long as it has something of them to fade
+    const one = { x: 0, y: 0, z: 0, way: 0, rare: 0.5 }, from = (d) => inView([one], [d, 0], 0, [-1, 0], 0);
+    expect(from(109)).toHaveLength(1); expect(from(112)).toHaveLength(0);
+    one.lod = 1;
+    expect(from(112)[0].gone).toBe(false); expect(from(125)[0].gone).toBe(true);
+    one.lod = 0; expect(from(125)).toHaveLength(0);
   });
   it('stays under 150,000 triangles, line and shadow included', () => {
     const [near, light] = ['near', 'far'].map((k) => Math.max(...Object.values(index.kinds).map((b) => b[k])));
