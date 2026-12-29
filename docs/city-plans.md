@@ -439,3 +439,5 @@ Round 47:
 | Hormuz, the market on the beach | [a busy market town](https://iranicaonline.org/articles/hormuz-ii); linen shades over the merchants (Barbosa, 1518, same source as the ships) | that a market stood on this beach, and its form |
 | Baghdad, the walls | towers along the outer wall (Le Strange) | a tower at every bend; the boats |
 | Carthage, the slips | ship sheds with slips down to the water (Hurst, see the head of carthage.py) | their slope and their boards |
+
+Round 48: Carthage opens over the roofs of the ship sheds, so that the war harbour shows as the ring it was (the view along the causeway is `causeway`). The ring, the island and the causeway are known (see above); how many galleys lay on the water is a guess.

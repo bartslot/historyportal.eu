@@ -117,7 +117,7 @@ ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
 dice, lane = random.Random(146), LineString([top, (foot[0] + ux * 90, foot[1] + uy * 90)])
 heaps = [Point(foot[0] - 20 + dice.uniform(-42, 42), foot[1] + 34 + dice.uniform(-42, 42)) for _ in range(300)]
 C.cargo([p for p in heaps if sq.buffer(-7).contains(p) and p.distance(Point(hx, hy)) > R + 56 and p.distance(lane) > 5], None, 9, clear=top)
-C.cargo([Point(beside(r, 2.7)) for r in (143, 131, 116, 103, 87, 76)], None, 6, clear=d(R + 3, HB + 181), kinds=('bale', 'jar'))     # naval stores (what lay there is a guess)
+C.cargo([Point(beside(r, 2.2)) for r in (143, 131, 116, 103, 87, 76)], None, 6, clear=d(R + 3, HB + 181), kinds=('bale', 'jar'))     # naval stores (what lay there is a guess)
 ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
 for i in range(int(ring.length / 12)):
     p = ring.interpolate(i * 12 + 4)
@@ -146,9 +146,10 @@ for i in range(-14, 15):
             C.garden(q, 'Megara orchards')
             C.grove(q.buffer(-6), 23, C.rng.choice(['olive', 'olive', 'sycamore', 'orange', 'palm']), 6.5, jitter=2)
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
-C.ships = [g(126, HB + 180 + 15, HB + 186), g(104, HB + 180 - 21, HB + 8), g(128, HB + 180 - 40, HB + 100), g(112, HB + 180 + 47, HB + 70), g(114, HB + 60, HB + 150), g(114, HB - 62, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
+C.ships = [g(126, HB + 180 + 15, HB + 186), g(104, HB + 180 - 21, HB + 8), g(128, HB + 180 - 40, HB + 100), g(112, HB + 180 + 47, HB + 70), g(114, HB + 60, HB + 150), g(114, HB - 62, HB + 170), g(92, HB + 180 + 78, HB + 20), g(132, HB + 180 + 100, HB + 95), g(130, HB + 180 - 78, HB + 70), g(96, HB + 180 - 118, HB + 200), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
-C.eye(d(R + 3, HB + 180 + 1), 14, (HB - 2) % 360, pitch=79.5, fov=60, name='hero')   # from the head of the causeway: the admiral's island, galleys on both sides, the ring of ship sheds with their columns
+C.eye(d(202, HB + 200), 43, HB + 14.5, pitch=71.5, fov=62, name='hero')   # over the roofs of the sheds: the whole ring round the water, the round island in it, the causeway between
+C.eye(d(R + 3, HB + 180 + 1), 14, (HB - 2) % 360, pitch=79.5, fov=60, name='causeway')   # from the head of the causeway: the admiral's island, galleys on both sides, the ring of ship sheds with their columns
 C.eye(mid(.85), 25, BB, pitch=78.7, fov=46, name='street')   # over the street down from the Byrsa: the market at its foot, the round harbour behind
 C.eye(d(R + 142, BB + 180), 22, BB + 4, pitch=78, fov=48, name='market')   # over the market before the harbour gate; from here one looks over the wall, onto the water of the round harbour
 C.eye(d(R + 40, BB + 178), 30, BB + 180, pitch=80, fov=46, name='byrsa')

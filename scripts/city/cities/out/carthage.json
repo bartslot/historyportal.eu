@@ -1207,13 +1207,13 @@
  },
  "view": {
   "center": [
-   10.3261864,
-   36.8462142
+   10.3264507,
+   36.8459265
   ],
-  "zoom": 18.96,
-  "pitch": 79.5,
-  "bearing": 194.0,
-  "fov": 60
+  "zoom": 18.08,
+  "pitch": 71.5,
+  "bearing": 210.5,
+  "fov": 62
  },
  "signs": [
   {
@@ -1316,13 +1316,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3261864,
-     36.8462142
+     10.3264507,
+     36.8459265
     ],
-    "zoom": 18.96,
-    "pitch": 79.5,
-    "bearing": 194.0,
-    "fov": 60
+    "zoom": 18.08,
+    "pitch": 71.5,
+    "bearing": 210.5,
+    "fov": 62
    }
   }
  ],
@@ -1374,6 +1374,38 @@
     36.8447338
    ],
    "bearing": 6.0
+  },
+  {
+   "model": "galley-square-sail",
+   "at": [
+    10.3268803,
+    36.845392
+   ],
+   "bearing": 216.0
+  },
+  {
+   "model": "galley-square-sail",
+   "at": [
+    10.3271818,
+    36.8449267
+   ],
+   "bearing": 326.0
+  },
+  {
+   "model": "galley-square-sail",
+   "at": [
+    10.3245615,
+    36.8460019
+   ],
+   "bearing": 266.0
+  },
+  {
+   "model": "galley-square-sail",
+   "at": [
+    10.3247959,
+    36.8452695
+   ],
+   "bearing": 336.0
   },
   {
    "model": "galley-square-sail",
