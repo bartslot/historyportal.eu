@@ -187,7 +187,7 @@ EYE = (gx - 4, gy + 5)
 off = lambda b, r: C.ll((EYE[0] + math.sin(math.radians(b)) * r, EYE[1] + math.cos(math.radians(b)) * r))
 C.ships += [dict(ship(*off(206, 94), 105, 'river-boat'), dry=True), dict(ship(*off(193, 104), 268, 'river-boat'), dry=True), ship(*off(200, 134), 285, 'river-boat'), ship(*off(184, 132), 110, 'river-boat'), ship(*off(196, 160), 296, 'river-barge-sail'), ship(*off(179, 176), 112, 'river-boat')]
 tv = lambda f, r: C.ll((TX + math.sin(math.radians(314)) * f + math.cos(math.radians(314)) * r, TY + math.cos(math.radians(314)) * f - math.sin(math.radians(314)) * r))
-C.ships += [dict(at=tv(26, 19), model='river-boat', bearing=286, dry=True), dict(at=tv(37, 25), model='river-boat', bearing=318), dict(at=tv(47, 21), model='river-boat', bearing=128),
+C.ships += [dict(at=tv(24, 29), model='river-boat', bearing=306), dict(at=tv(37, 25), model='river-boat', bearing=318), dict(at=tv(47, 21), model='river-boat', bearing=128),
             dict(at=tv(72, 14), model='river-barge-sail', bearing=136), dict(at=tv(62, 40), model='river-boat', bearing=310), dict(at=tv(104, 10), model='river-boat', bearing=322), dict(at=tv(128, 14), model='river-barge-sail', bearing=318)]
 dice = random.Random(1380)
 C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=(TX, TY), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))

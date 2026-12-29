@@ -38,7 +38,7 @@ HALF = {CART: (0.85, 1.2), HORSE: (0.45, 1.2), MULE: (0.38, 0.95), CAMEL: (0.55,
 LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                                      # from the middle of one that goes to the next behind it
 #          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
 QUIET = {'baghdad': {'Golden Gate palace': 108}}   # where nobody sells: within so many metres of a monument (the caliph's own garden)
-FULL = {'baghdad': 8, 'carthage': 15, 'hormuz': 5}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
+FULL = {'baghdad': 8, 'carthage': 15, 'hormuz': 5, 'cordoba': 12}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
 MARKET = {
     'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
     'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),

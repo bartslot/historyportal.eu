@@ -530,7 +530,7 @@ def build(fc, proj, seed, paved=True):
     landmarks = [(p, float(pr.get('height_m', LANDMARK_H))) for p, pr in marks]
     if late_marks:   # their shadows fall on the open ground too (make_shadows keeps to the streets and the houses)
         houses = unary_union([houses] + [p for p, _ in late_marks] + [p for p, _ in opened])
-    shadow = cg.make_shadows(lots, trees + late_trees, landmarks, unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g,
+    shadow = cg.make_shadows(lots, trees + late_trees, [(p, 0.0 if pr.get('loose') else h) for (p, h), (_, pr) in zip(landmarks, marks)], unary_union([street, sq]), houses, {i for i, (_, pr) in enumerate(marks) if any(q.get('piles') for q in pr.get('parts') or [])}, sea_g,
                              {i: (*proj.to_m(pr['at']), pr['cast']) for i, (_, pr) in enumerate(marks) if pr.get('cast')}) if (lots or landmarks) else MultiPolygon()
     if ap:
         # its trees join the plan's after the town's (their variant counts on), so not one of the town's moves; their shadows and
@@ -542,6 +542,16 @@ def build(fc, proj, seed, paved=True):
     trees += late_trees   # last, so no other tree's number moves
     if fc.get('loose_shade') and not shadow.is_empty:   # on bare sand a shadow's straight edge reads as a grey plate: a brush's edge
         shadow = cg.polys(wobble(shadow, *fc['loose_shade']).difference(unary_union([cg.Polygon(l['ring']) for l in lots])).simplify(0.2))
+    pieces = []                                        # loose goods: each piece its own shadow
+    for _, pr in marks:
+        if not pr.get('loose'): continue
+        (x, y), t = proj.to_m(pr['at']), math.radians(pr.get('bearing') or 0)
+        for q in pr['parts']:
+            r, h = (max(e[0] for e in q['p']), max(e[1] for e in q['p'])) if q['t'] == 'turned' else (math.sqrt(q['la'] * q['lb']) / 2, q['y1'])
+            a, b = q.get('a', 0), q.get('b', 0)
+            pieces.append(cg.sweep(cg.Point(x + math.sin(t) * a + math.cos(t) * b, y + math.cos(t) * a - math.sin(t) * b).buffer(r, 3), h))
+    if pieces:
+        shadow = cg.MultiPolygon(cg._polys(unary_union([shadow.buffer(0), *pieces]).difference(unary_union([cg.Polygon(l['ring']) for l in lots]))))
     wall = cg.wall_shade(lots, shadow)
 
     mains_road = unary_union([vbuf(it, lambda k, w: w / 2) for it in items if it[0] == 'main']).intersection(street) if mains else Polygon()

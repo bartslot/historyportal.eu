@@ -387,6 +387,7 @@ and a proper head (`capital`); bronze is cast in one piece. Known from sources, 
 | View | Known | Our guess |
 |---|---|---|
 | Paris, left bank below the Tournelle | the bank was open here (see the quays above) | the width of the strand, its setts, the market, boats, casks and bales on it |
+| Cordoba, square before the mosque | the mosque as it stood after its last widening (987) | that there was an open square with a market here (no source found), its size, trees and stalls |
 | Cordoba, square with a well | narrow lanes of trodden gravel | the square, its well, the stalls |
 | Carthage, square before the harbour | Appian, Punica 127: the forum lay near the harbour | its size, the goods in heaps |
 | Hormuz, beach | see the piers above | where each heap of cargo lay |

@@ -292,7 +292,7 @@ class City:
                 elif kind == 'cask':
                     out.append(dict(t='turned', a=a, b=b, n=9, c=r.choice(['#b98a5a', '#c99c68', '#a97b4e']), p=[[0.3, 0], [0.38, 0.3], [0.4, 0.5, 1], [0.38, 0.7], [0.3, 1.0, 1]]))
                 elif kind == 'bale':
-                    out.append(dict(t='box', a=a, b=b, la=1.05, lb=0.62, turn=round(r.uniform(-30, 30)), y0=0, y1=r.choice([0.5, 0.55, 1.05]), c=r.choice(['#e8d6ae', '#c9836a', '#7fa3ab', '#d9b98a', '#a8695a']), marks=False, pen='hair', noCorner=True))
+                    out.append(dict(t='box', a=a, b=b, la=1.05, lb=0.62, turn=round(r.uniform(-30, 30)), y0=0, y1=r.choice([0.5, 0.55, 1.05]), c=r.choice(['#b98f5e', '#c9836a', '#7fa3ab', '#c79a5e', '#a8695a']), marks=False, pen='hair', noCorner=True))
                 else:
                     out.append(dict(t='turned', a=a, b=b, n=9, c='#c9a063', p=[[0.3, 0], [0.38, 0.25], [0.42, 0.5, 1], [0.34, 0.6]]))
             self.mark(f'Cargo {len(laid) + 1}', (p.x, p.y), r.uniform(0, 180), out, 1.2, c='#c9a27a', loose=True)     # loose: no worn band of earth round it, as round a wall

@@ -6,6 +6,7 @@ old town are largely still those of the Muslim city (OpenStreetMap). The caliphs
 its form. Single houses are invented by rule. The river mill (Albolafia, 1136) and the Calahorra tower's present shape (1369)
 are later."""
 import math
+import random
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -77,6 +78,10 @@ wx, wy = C.m(-4.7790425, 37.8806576)
 C.square(LineString([(wx, wy), C.m(-4.77887, 37.88081)]).buffer(8.5), 'Square with a well')   # wide enough for a little market, as the start view looks down on it
 C.mark('Well', (wx, wy), B, [dict(t='cyl', r=1.0, n=12, y0=0, y1=1.0, c='#e0c99b'), dict(t='cyl', r=0.72, n=12, y0=1.0, y1=1.03, c='#4a4038', plain=True)] + [dict(t='box', b=q * 0.95, la=0.16, lb=0.16, y0=0, y1=2.3, c='#8a6844') for q in (-1, 1)] + [dict(t='box', la=0.18, lb=2.3, y0=2.3, y1=2.48, c='#8a6844')], 2.5, c=STONE, on='low')
 C.tree(wx - 2.4, wy + 1.6, 'orange', 5)
+# the open ground before the mosque's north-east corner, where the start view stands. The square, its width, its market and its trees are a guess: no source found
+C.square(Polygon([at(-L / 2 - 58, -W / 2 - 34), at(-L / 2 - 58, -W / 2 + 6), at(-L / 2 - 36, 26), at(-L / 2 - 0.9, 26), at(-L / 2 - 0.9, -W / 2 - 1.9), at(L / 2 - 60, -W / 2 - 1.9), at(L / 2 - 60, -W / 2 - 22), at(-L / 2 - 20, -W / 2 - 34)]), 'Square before the mosque')
+for a_, b_, kind in ((-9, -W / 2 + 20, 'orange'), (-9, -W / 2 + 34, 'orange'), (-9, -W / 2 + 48, 'orange'), (-27, 2, 'palm'), (-33, -W / 2 + 2, 'orange'), (-38, -W / 2 + 22, 'orange'), (8, -W / 2 - 16, 'orange'), (24, -W / 2 - 16, 'orange')):
+    C.tree(*at(-L / 2 + a_, b_), kind, 9 if kind == 'palm' else 5)
 C.quarters(town, 2600, w=2.8, tilt=10, dead_ends=0.45)
 C.add(town, kind='extent')
 C.block(rect(mx, my, L + 60, W + 60, B), floors_min=1, floors_max=2, shops=True)
@@ -85,7 +90,10 @@ C.grove(Polygon([C.m(-4.7802, 37.8742), C.m(-4.7735, 37.8752), C.m(-4.7728, 37.8
 C.lot_scale = [1.35, 1.1, 0.4]
 C.trees = dict(orange=4, palm=3, cypress=3, olive=2)
 C.ships = [dict(model='river-boat', at=C.ll(p), bearing=b) for p, b in (((m[0] - 60, m[1] + 6), 250), ((m[0] + 66, m[1] - 20), 70))]
-C.eye(C.m(-4.77885, 37.88085), 10, 201, pitch=79, fov=56, name='hero')   # from an upper window over the little square with its well, down the lane to the tower
+dice, eye = random.Random(987), C.m(-4.77930, 37.88040)
+C.cargo([Point(at(dice.uniform(-L / 2 - 46, -L / 2 - 8), dice.uniform(-W / 2 - 24, 10))) for _ in range(300)], None, 9, clear=eye, near=(0, 0))
+C.eye(eye, 16, 215, pitch=79.5, fov=54, name='hero')   # over the square: the mosque's long walls with their red doors, the oranges of its court, the tower
+C.eye(C.m(-4.77885, 37.88085), 10, 201, pitch=79, fov=56, name='well')   # from an upper window over the little square with its well, down the lane to the tower
 C.eye(at(-L / 2 - 60, -W / 2 - 20), 24, 190, pitch=79, fov=50, name='roofs')   # over the roofs to the mosque: its orange court, the tower, the ridges of the hall, the river's country behind
 C.view((m[0] - 34, m[1] - 6), None, bearing=(br + 180 + 14) % 360, zoom=18.3, pitch=77, name='bridge')
 C.view(at(0, 0), None, bearing=170, zoom=16.6, pitch=60)
