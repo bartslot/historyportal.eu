@@ -5172,7 +5172,8 @@
        "shape": "horseshoe",
        "c": "#8f6a4c",
        "frame": "#d98a6a",
-       "fw": 0.7
+       "stripe": "#f8ead0",
+       "fw": 1.0
       }
      },
      {
@@ -5214,14 +5215,15 @@
       "c": "#f0d9ac",
       "merlon": "step",
       "win": {
-       "w": 2.2,
-       "h": 4,
+       "w": 2.6,
+       "h": 4.8,
        "step": 11,
-       "y": 1,
+       "y": 0.6,
        "shape": "horseshoe",
        "c": "#8f6a4c",
        "frame": "#d98a6a",
-       "fw": 0.6
+       "stripe": "#f8ead0",
+       "fw": 1.1
       }
      },
      {
@@ -5235,14 +5237,15 @@
       "c": "#f0d9ac",
       "merlon": "step",
       "win": {
-       "w": 2.2,
-       "h": 4,
+       "w": 2.6,
+       "h": 4.8,
        "step": 11,
-       "y": 1,
+       "y": 0.6,
        "shape": "horseshoe",
        "c": "#8f6a4c",
        "frame": "#d98a6a",
-       "fw": 0.6
+       "stripe": "#f8ead0",
+       "fw": 1.1
       }
      },
      {
@@ -5255,14 +5258,15 @@
       "c": "#f0d9ac",
       "merlon": "step",
       "win": {
-       "w": 2.2,
-       "h": 4,
+       "w": 2.6,
+       "h": 4.8,
        "step": 11,
-       "y": 1,
+       "y": 0.6,
        "shape": "horseshoe",
        "c": "#8f6a4c",
        "frame": "#d98a6a",
-       "fw": 0.6
+       "stripe": "#f8ead0",
+       "fw": 1.1
       }
      },
      {
@@ -5278,6 +5282,7 @@
       "shape": "horseshoe",
       "oh": 6.6,
       "frame": "#d98a6a",
+      "stripe": "#f8ead0",
       "c": "#f8ead0"
      },
      {

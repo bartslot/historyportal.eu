@@ -27,7 +27,7 @@ hall, court = 114, 60
 n = 19
 aw = (W - 4) / n
 ho = L / 2 - hall / 2
-mq = [dict(t='box', a=ho, la=hall, lb=W, y0=0, y1=9.4, c=STONE, pilasters=dict(step=14, w=3, d=1.5), merlon='step', win=dict(w=2.4, h=4.4, step=14, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.7))]
+mq = [dict(t='box', a=ho, la=hall, lb=W, y0=0, y1=9.4, c=STONE, pilasters=dict(step=14, w=3, d=1.5), merlon='step', win=dict(w=2.4, h=4.4, step=14, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, stripe=PALE, fw=1.0))]
 mq += [dict(t='box', a=ho, b=round(-W / 2 + 2 + aw * (k + 0.5), 2), la=hall - 3, lb=round(aw - 1.1, 2), y0=9.2, y1=10, c=PALE, roof='gable', rise=2.3, rc=TILE, over=0.1) for k in range(n)]
 mq += [dict(t='box', a=ho + hall / 2 - 7, b=-W / 2 + 2 + aw * 7.5 + s, la=9, lb=9, y0=10, y1=14, c=PALE, roof='pyramid', rise=3, rc=TILE, over=0.2, win=dict(w=0.9, h=1.8, step=2.4, y=11.2, shape='horseshoe')) for s in (-10, 0, 10)]
 mq += [dict(t='box', a=ho - 4, b=-W / 2 + 2 + aw * 7.5, la=10, lb=9, y0=10, y1=14.5, c=PALE, roof='pyramid', rise=3, rc=TILE, over=0.2, win=dict(w=0.9, h=1.8, step=2.4, y=11.6, shape='horseshoe'))]
@@ -35,9 +35,9 @@ ca = -L / 2 + court / 2
 # the galleries round the court: low tiled ridges behind the teeth, like the hall's
 mq += [dict(t='box', a=ca + 3, b=s * (W / 2 - 4), la=court - 8, lb=5.6, y0=8.8, y1=9.3, c=PALE, roof='gable', rise=1.5, rc=TILE, over=0.1) for s in (-1, 1)]
 mq += [dict(t='box', a=-L / 2 + 4, b=s * (W / 4 + 1), la=5.6, lb=W / 2 - 22, y0=8.8, y1=9.3, c=PALE, roof='gableb', rise=1.5, rc=TILE, over=0.1) for s in (-1, 1)]
-mq += [dict(t='box', a=ca, b=s * (W / 2 - 4), la=court, lb=8, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)) for s in (-1, 1)]
-mq += [dict(t='box', a=-L / 2 + 4, la=8, lb=W - 16, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.2, h=4, step=11, y=1, shape='horseshoe', c='#8f6a4c', frame=RED, fw=0.6)),
-       dict(t='arcade', a0=ho - hall / 2 - 0.8, b0=-W / 2 + 9, a1=ho - hall / 2 - 0.8, b1=W / 2 - 9, y0=0, y1=9, bays=17, d=1.4, shape='horseshoe', oh=6.6, frame=RED, c=PALE)]
+mq += [dict(t='box', a=ca, b=s * (W / 2 - 4), la=court, lb=8, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.6, h=4.8, step=11, y=0.6, shape='horseshoe', c='#8f6a4c', frame=RED, stripe=PALE, fw=1.1)) for s in (-1, 1)]
+mq += [dict(t='box', a=-L / 2 + 4, la=8, lb=W - 16, y0=0, y1=9, c=STONE, merlon='step', win=dict(w=2.6, h=4.8, step=11, y=0.6, shape='horseshoe', c='#8f6a4c', frame=RED, stripe=PALE, fw=1.1)),
+       dict(t='arcade', a0=ho - hall / 2 - 0.8, b0=-W / 2 + 9, a1=ho - hall / 2 - 0.8, b1=W / 2 - 9, y0=0, y1=9, bays=17, d=1.4, shape='horseshoe', oh=6.6, frame=RED, stripe=PALE, c=PALE)]
 mt = minaret(47, 8.6, PALE, -L / 2 + 5, 4, 'square')
 mt[0]['bands'] = dict(step=6.4, h=0.7, c='#e6b48e')
 # its ground, the court left open (a slit in the side keeps it one outline), so the orange trees can stand in it

@@ -169,6 +169,17 @@ def sow(plan, water, rule, seed=5):
     return out
 
 
+def dry(trees, water):
+    """The trees that do not stand in the water or on its very edge (a town's own trees too: one stood in the Seine)."""
+    if not trees:
+        return trees
+    lat0 = trees[0]['lat']
+    kx, ky = 111320 * math.cos(math.radians(lat0)), 110574
+    rings = lambda g: [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
+    wet = prep(unary_union([Polygon([(p[0] * kx, p[1] * ky) for p in r[0]], [[(p[0] * kx, p[1] * ky) for p in h] for h in r[1:]]).buffer(0) for f in water['features'] if f['properties'].get('kind') == 'area' for r in rings(f['geometry'])]).buffer(1.5))
+    return [t for t in trees if not wet.contains(Point(t['lng'] * kx, t['lat'] * ky))]
+
+
 def build(city):
     base = os.path.join(ROOT, 'public', 'map-cities', city)
     path = os.path.join(base, 'plan.json')
@@ -176,7 +187,9 @@ def build(city):
     plan['trees'] = [t for t in plan['trees'] if not t.get('sown')]
     src = json.load(open(os.path.join(base, 'plan-src.geojson'), encoding='utf-8'))
     plan['trees'] = clear_view(plan, {tuple(round(c, 5) for c in f['geometry']['coordinates'][:2]) for f in src['features'] if f['properties'].get('kind') == 'tree'})
-    new = sow(plan, json.load(open(os.path.join(base, 'water.geojson'), encoding='utf-8')), RULES[city])
+    water = json.load(open(os.path.join(base, 'water.geojson'), encoding='utf-8'))
+    plan['trees'] = dry(plan['trees'], water)
+    new = sow(plan, water, RULES[city])
     before = len(plan['trees'])
     plan['trees'] += new
     with open(path, 'w', encoding='utf-8') as f:

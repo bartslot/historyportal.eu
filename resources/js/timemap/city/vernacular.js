@@ -859,7 +859,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
    * (Mac check 41: the big bare roofs in front of Babylon, Baghdad and Cairo looked most like a computer's.) Near only.
    */
   function terrace() {
-    const r = ownStream(lot.seed, 53), wing = courtOn ? (1 - courtK) / 2 : 0, y = top + 0.06;
+    const r = ownStream(lot.seed, 53), wing = courtOn ? (1 - courtK) / 2 : 0, y = top + 0.18;   // a hand's roof dips and rises: lower than this it comes through a rug
     if (r() > (style.terrace ?? 0.88) && width * depth < 120) return;   // a big roof never stays bare
     /** A free place, `m` metres round it. */
     const spotFor = (m) => {
@@ -893,7 +893,7 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
       if (r() < 0.15) continue;
       const a = 0.75 + r() * 0.45, b = a * (0.5 + 0.2 * r()), p = spotFor(a), d = turned();
       if (!p) continue;
-      const Q = (s, t, up = 0) => [p[0] + d[0] * s - d[1] * t, y + up, p[1] + d[1] * s + d[0] * t], flat = (s0, t0, s1, t1, c, up) => S.quad(Q(s0, t0, up), Q(s1, t0, up), Q(s1, t1, up), Q(s0, t1, up), UP, c, 0, MAT.plaster);
+      const Q = (s, t, up = 0) => [p[0] + d[0] * s - d[1] * t, y + up, p[1] + d[1] * s + d[0] * t], flat = (s0, t0, s1, t1, c, up) => S.quad(Q(s0, t0, up), Q(s1, t0, up), Q(s1, t1, up), Q(s0, t1, up), UP, c, 0, MAT.cloth, clothUv(Math.abs(s1 - s0), 1, 0, 2))   /* as plaster a light rug is bleached with the roof (wash-look.js) */;
       const dry = r() < 0.45, c = dry ? ink3('#dcc089') : pick(['#b9604f', '#7f9fae', '#c9836a', '#d8ae62']);
       flat(-a, -b, a, b, c, 0);
       if (dry) for (let i = 0; i < 3; i++) { const s = (i - 1) * a * 0.62, w = a * (0.2 + 0.06 * r()), t = b * (0.55 + 0.2 * r()); flat(s - w, -t, s + w, t, pick(['#a8593f', '#c98a3f', '#8a5a3c']), 0.03); S.loop([Q(s - w, -t, 0.03), Q(s + w, -t, 0.03), Q(s + w, t, 0.03), Q(s - w, t, 0.03)], 'hair'); }
@@ -903,7 +903,10 @@ export function buildVernacular(lot, groundY, wallShade, rand = seeded(lot.seed 
     }
     if (r() < 0.6) {
       const p = spotFor(0.6);
-      if (p) for (let k = 0, most = r() < 0.5 ? 2 : 3; k < most; k++) { const f = 0.5 + 0.22 * r(), a = k * 2.2 + r(); place(pieces.amphora, [p[0] + Math.cos(a) * 0.36, top, p[1] + Math.sin(a) * 0.36], [f, 0, 0], [0, f, 0], [0, 0, f], { r: 1.12, g: 1.5, b: 1.7 }); }
+      if (p) for (let k = 0, most = r() < 0.5 ? 2 : 3; k < most; k++) { const f = 0.5 + 0.22 * r(), a = k * 2.2 + r(); { const x = p[0] + Math.cos(a) * 0.4, z = p[1] + Math.sin(a) * 0.4, ring = (q, h) => Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * q, top + h, z + Math.sin(i * Math.PI / 4) * q]);
+        place(pieces.amphora, [x, top, z], [f, 0, 0], [0, f, 0], [0, 0, f], { r: 1.12, g: 1.5, b: 1.7 });
+        S.fan(ring(f * 0.5, 0.16).map((q) => [q[0] - SUN_AT[0] * f * 0.4, q[1], q[2] - SUN_AT[1] * f * 0.4]), UP, ink3('#b9a596'), 0, MAT.cloth);   // its shadow on the roof
+        S.loop(ring(f * 0.27, f * 0.62), 'fine'); S.loop(ring(f * 0.14, f * 0.98), 'fine'); } }
     }
   }
   /** A room built up over the middle of a tiled roof, under a small hipped or ridged roof of its own. */

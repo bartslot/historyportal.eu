@@ -27,26 +27,70 @@ OLD = '#e3cfa8'                                     # its stone a tone deeper th
 nd = [dict(t='box', a=-4, la=104, lb=13.4, y0=0, y1=33, c=OLD, roof='gable', rise=10.5, rc=LEAD, over=0.4, win=dict(w=2.6, h=8, step=6, y=22, shape='pointed')),
       dict(t='box', a=-6, b=11.6, la=100, lb=10, y0=0, y1=20, c=OLD, roof='flat', rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')), dict(t='box', a=-6, b=-11.6, la=100, lb=10, y0=0, y1=20, c=OLD, rc=LEAD, win=dict(w=2.2, h=5, step=6, y=12.4, shape='pointed')),
       dict(t='box', a=-6, b=19.5, la=98, lb=6, y0=0, y1=10.5, c=OLD, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')), dict(t='box', a=-6, b=-19.5, la=98, lb=6, y0=0, y1=10.5, c=OLD, rc=LEAD, win=dict(w=2.6, h=6, step=6, y=3, shape='pointed')),
-      dict(t='box', a=-8, la=14, lb=48, y0=0, y1=33, c=OLD, roof='gableb', rise=10.5, rc=LEAD, over=0.2, win=dict(w=9, h=9, step=30, y=20, frame=PALE, fw=0.8)),
+      dict(t='box', a=-8, la=14, lb=48, y0=0, y1=33, c=OLD, roof='gableb', rise=10.5, rc=LEAD, over=0.2),
       dict(t='cyl', a=-56, r=6.8, n=12, y0=0, y1=33, c=OLD, win=dict(w=1.8, h=8, step=9, y=22, shape='pointed')), dict(t='cone', a=-56, r=7.2, y0=33, h=10.5, n=12, c=LEAD),
       dict(t='cyl', a=-56, r=16, n=14, y0=0, y1=20, c=OLD, win=dict(w=2, h=5, step=9, y=12, shape='pointed')), dict(t='cyl', a=-56, r=22, n=14, y0=0, y1=10.5, c=OLD, win=dict(w=2.4, h=5.4, step=9, y=3, shape='pointed')),
       dict(t='cyl', a=-8, r=2.2, n=8, y0=42, y1=52, c=LEAD), dict(t='cone', a=-8, r=2.5, y0=52, h=26, n=8, c=LEAD)]
 for s in (-1, 1):
-    nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=OLD, win=[dict(w=3.4, h=6.5, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=3.2, h=7, step=20, y=23, shape='pointed')]),
-           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=OLD, win=dict(w=2.7, h=17, step=4.6, y=46.5, shape='pointed', c='#332d28')), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
+    nd += [dict(t='box', a=54, b=s * 13.6, la=13, lb=14, y0=0, y1=43, c=OLD),
+           dict(t='box', a=54, b=s * 13.6, la=10.6, lb=11.4, y0=43, y1=68, c=OLD, win=dict(w=2.9, h=18, step=4.6, n=2, y=46, shape='pointed', c='#4d4038', frame=PALE)), dict(t='box', a=54, b=s * 13.6, la=11.6, lb=12.4, y0=68, y1=69.4, c=PALE)]   # the belfries stand back a little from the front below them: two towers, with sky between
     for k in range(9):                                # flying buttresses: a pier outside and the arch as two pen lines and a thin web
         a = 40 - k * 11
         nd += [dict(t='box', a=a, b=s * 23.4, la=1.5, lb=3.2, y0=0, y1=20, c=OLD), dict(t='cone', a=a, b=s * 23.4, r=1.3, y0=20, h=4, n=4, c=OLD), dict(t='rope', a0=a, b0=s * 22, y0=18.5, a1=a, b1=s * 6.8, y1=29, cls='corner'), dict(t='rope', a0=a, b0=s * 22, y0=16.5, a1=a, b1=s * 6.8, y1=27, cls='corner')]
-nd += [dict(t='box', a=54, la=12.6, lb=13.4, y0=0, y1=43, c=OLD, win=[dict(w=4.4, h=8, step=20, y=0.1, shape='pointed', c='#7a5c44', frame=PALE), dict(w=9.6, h=9.6, step=20, y=21.5, frame=PALE, fw=0.9)]),
-       dict(t='arcade', a0=61.4, b0=-20.6, a1=61.4, b1=20.6, y0=33.5, y1=43, bays=18, d=1, shape='pointed', oh=7, c=PALE), dict(t='arcade', a0=61, b0=-20.6, a1=61, b1=20.6, y0=14, y1=18.6, bays=28, d=0.7, shape='pointed', oh=3.8, c=PALE)]
+nd += [dict(t='box', a=54, la=12.6, lb=13.4, y0=0, y1=43, c=OLD),
+       dict(t='arcade', a0=61.4, b0=-20.6, a1=61.4, b1=20.6, y0=33.5, y1=43, bays=18, d=1, shape='pointed', oh=7, c=PALE)]
+# the west front as it still stands: three deep doors, the gallery of 28 kings, the rose between two pairs of windows, buttresses that divide it in three
+nd += [dict(t='box', a=54 + x * 5.3, b=e * 13.6 + z * 5.7, la=1.6, lb=1.6, y0=43, y1=67.5, c=OLD, plain=True) for e in (-1, 1) for x in (-1, 1) for z in (-1, 1)]
+GLASS, SHADE = '#6f7f9f', '#cdb48a'
+
+
+def pointed(w, hs, h, n=5):
+    """A pointed opening as an outline: w wide, straight to hs, its point at h."""
+    side = [(w / 2 * math.cos(math.pi / 2 * k / n) ** 0.85, hs + (h - hs) * math.sin(math.pi / 2 * k / n)) for k in range(n + 1)]
+    return [[round(x, 2), round(y, 2)] for x, y in [(w / 2, 0)] + side + [(-x, y) for x, y in side[-2::-1]] + [(-w / 2, 0)]]
+
+
+def rose(at, turn, y, r):
+    """A rose window: a pale ring, dark glass, its stone petals in two rings."""
+    ring = lambda q, n: [[round(q * math.cos(2 * math.pi * k / n), 2), round(q * math.sin(2 * math.pi * k / n), 2)] for k in range(n)]
+    out = [dict(t='plate', **at(0.12), y=y, turn=turn, d=0.5, c=PALE, pts=ring(r * 1.12, 28)), dict(t='plate', **at(0.4), y=y, turn=turn, d=0.05, c='#efdfbd', pts=ring(r, 28))]
+    for n, r0, r1 in ((12, 0.27, 0.6), (24, 0.66, 0.95)):
+        for k in range(n):
+            t, half = 2 * math.pi * (k + 0.5) / n, math.pi / n * 0.74
+            petal = [(r0, -half * 0.7), (r0 + (r1 - r0) * 0.65, -half), (r1, 0), (r0 + (r1 - r0) * 0.65, half), (r0, half * 0.7)]
+            out.append(dict(t='plate', **at(0.46), y=y, turn=turn, d=0.03, c=GLASS if (k + n // 12) % 3 else '#8d6f86', pen='hair', pts=[[round(r * q * math.cos(t + e), 2), round(r * q * math.sin(t + e), 2)] for q, e in petal]))
+    return out + [dict(t='plate', **at(0.46), y=y, turn=turn, d=0.03, c=GLASS, pen='hair', pts=ring(r * 0.2, 12))]
+
+
+west = lambda b: lambda out: dict(a=round(60.5 + out, 3), b=b)
+nd += [dict(t='box', a=61, b=b, la=2.2, lb=2.6, y0=0, y1=43, c=OLD, plain=True) for b in (-19.4, -6.9, 6.9, 19.4)]
+for b, w, h in ((-13.1, 8.6, 12.2), (0, 10.2, 13.6), (13.1, 8.6, 12.2)):          # the doors: arch in arch, the carved field over them, two leaves and the post between
+    for k, (f, c) in enumerate(((1, PALE), (0.88, SHADE), (0.8, PALE), (0.69, SHADE), (0.61, '#f7ecd4'))):
+        nd.append(dict(t='plate', **west(b)(0.2 + 0.08 * k), y=0, turn=90, d=0.3 - 0.02 * k, c=c, pts=pointed(w * f, h * 0.52, h * (0.16 + 0.84 * f))))
+    nd += [dict(t='rope', a0=61.12, b0=b - w * 0.29, y0=y, a1=61.12, b1=b + w * 0.29, y1=y, cls='fine') for y in (h * 0.6, h * 0.69)]
+    nd += [dict(t='plate', **west(b + e * w * 0.147)(0.6), y=0, turn=90, d=0.1, c='#8a6446', pts=[[w * 0.125, 0], [w * 0.125, h * 0.47], [-w * 0.125, h * 0.47], [-w * 0.125, 0]]) for e in (-1, 1)]
+nd += [dict(t='box', a=61, la=2.4, lb=41.4, y0=14, y1=14.5, c=PALE, plain=True), dict(t='box', a=61, la=2.6, lb=41.6, y0=19.4, y1=20.6, c=PALE, plain=True), dict(t='plate', **west(0)(1.5), y=14.5, turn=90, d=0.1, c=SHADE, pen=False, pts=[[20.4, 0], [20.4, 4.9], [-20.4, 4.9], [-20.4, 0]])]
+KING = [[0.42, 0], [0.4, 1.7], [0.52, 2.6], [0.2, 2.95], [0.26, 3.45], [0.24, 3.8], [-0.24, 3.8], [-0.26, 3.45], [-0.2, 2.95], [-0.52, 2.6], [-0.4, 1.7], [-0.42, 0]]
+nd += [dict(t='plate', **west(round(-19.6 + 39.2 * k / 27, 2))(1.75), y=14.5, turn=90, d=0.35, c=PALE if k % 3 else '#efdcb4', pen='fine', pts=KING) for k in range(28)]
+nd += rose(west(0), 90, 27, 4.8)
+for b in (-13.1, 13.1):                         # two lights and a small round one under one arch
+    nd += [dict(t='plate', **west(b)(0.14), y=21, turn=90, d=0.3, c=PALE, pts=pointed(8.4, 6.2, 11.6)), dict(t='plate', **west(b)(0.3), y=21.2, turn=90, d=0.06, c='#ecd9b2', pts=pointed(7.3, 5.8, 10.6))]
+    nd += [dict(t='plate', **west(b + e * 1.7)(0.36), y=21.4, turn=90, d=0.05, c='#5d6680', pts=pointed(2.5, 4.4, 6.6)) for e in (-1, 1)] + [dict(t='plate', **west(b)(0.36), y=29.2, turn=90, d=0.05, c='#5d6680', pts=[[round(0.95 * math.cos(k * math.pi / 6), 2), round(0.95 * math.sin(k * math.pi / 6), 2)] for k in range(12)])]
+for e in (-1, 1):                               # the great roses of the transept
+    nd += rose(lambda out, e=e: dict(a=-8, b=round(e * (24 + out), 3)), 0, 24.5, 6)
 C.mark('Notre-Dame', (nx, ny), F, nd, 78, c=STONE, on='low')
 u = (math.sin(math.radians(F)), math.cos(math.radians(F)))
-C.square(rect(nx + u[0] * 84, ny + u[1] * 84, 36, 46, F), 'Parvis Notre-Dame')
+C.square(rect(nx + u[0] * 81, ny + u[1] * 81, 37, 37, F), 'Parvis Notre-Dame')     # 35 m a side in the Middle Ages (city-plans.md, round 43)
 
 # behind the choir the island ended in an open mound, the Motte-aux-Papelards, of rubble from the building of the cathedral (13th century); on the
 # river side stood the bishop's palace of about 1170, joined to the church by a gallery. Its form and place along the water, and the garden, are a guess
 nd_ = lambda a, b: (nx + u[0] * a + math.cos(math.radians(F)) * b, ny + u[1] * a - math.sin(math.radians(F)) * b)
 C.mark("Bishop's palace", nd_(-8, -42), F, [dict(t='box', a=0, la=46, lb=11, y0=0, y1=9.5, c=STONE, roof='gable', rise=6, rc=SLATE, over=0.3, win=dict(w=1.4, h=3.4, step=5, y=[1.6, 5.4], shape='pointed')), dict(t='box', a=25, la=9, lb=13, y0=0, y1=13, c=STONE, merlon='step', win=dict(w=1.1, h=2.4, step=4, y=[2, 8], shape='pointed')), dict(t='box', a=6, b=12, la=5, lb=13, y0=0, y1=7.5, c=OLD, roof='gableb', rise=3, rc=SLATE, over=0.2)], 16, c=STONE, on='low')
+NEUVE = (nd_(99, 0), nd_(205, 0))
+C.street(list(NEUVE), 'main', 6)     # the Rue Neuve Notre-Dame, straight and 6 m wide, cut by the bishop who began the cathedral
+C.mark('Hotel-Dieu', nd_(84, -32), F, [dict(t='box', a=0, la=44, lb=13, y0=0, y1=8, c=STONE, roof='gable', rise=8, rc=SLATE, over=0.3, win=dict(w=1.5, h=3.6, step=4.6, y=3, shape='pointed')), dict(t='box', a=25.5, la=8, lb=11, y0=0, y1=11, c=PALE, roof='gableb', rise=7, rc=SLATE, over=0.2, win=dict(w=2, h=5, step=5, y=3.5, shape='pointed'))], 18, c=STONE, on='low')
+C.mark('Stones before the cathedral', nd_(65.5, 0), F, [dict(t='box', a=0, b=b, la=0.5, lb=0.5, y0=0, y1=1, c=STONE, plain=True) for b in range(-16, 17, 4) if b], 1, c=STONE, on='low', loose=True)
+C.mark('Fountain of the parvis', nd_(72, 13), F, [dict(t='cyl', a=0, b=0, r=1.7, n=8, y0=0, y1=0.9, c=PALE), dict(t='turned', a=0, b=0, n=10, c=PALE, p=[[0.35, 0.9], [0.3, 2.4, 1], [0.6, 2.6], [0.1, 3.4]])], 3.4, c=PALE, on='low')
 C.square(Polygon([nd_(-84, -52), nd_(-84, 30), nd_(-205, 40), nd_(-205, -40)]).intersection(C.frame.difference(C.river.buffer(4))), 'Motte-aux-Papelards', garden=True)
 C.square(Polygon([nd_(-80, -54), nd_(-80, -26), nd_(-34, -26), nd_(-34, -54)]).difference(C.river.buffer(4)), "The bishop's garden", garden=True)
 for a_, b_, h_ in ((-92, -28, 8), (-104, 8, 9), (-122, -22, 7), (-140, 14, 8), (-66, -42, 6), (-52, -38, 6)):
@@ -177,8 +221,10 @@ C.one_line(DENIS, 15)     # today's street runs a little askew of the old line: 
 C.quarters(town.difference(box(-520, 60, -205, 320)), 1900, w=3.4, tilt=9, dead_ends=0.15)
 # the Grand-Rue Saint-Denis, whose fronts carry the start view: narrow gabled houses, most of three storeys and a few of four or two [7, 8, 9]
 C.street_row(DENIS, 8, seed=11)
+C.street_row(NEUVE, 6, seed=5, floors=(2, 3, 2, 2, 3))
 ext = town.difference(C.river.buffer(4)).difference(C.river.buffer(15).difference(ile.buffer(6)))   # open banks on both shores, houses to the water only on the island
 ext = ext.difference(Polygon([C.m(2.3400, 48.8590), C.m(2.3438, 48.8561), C.m(2.3434, 48.8553), C.m(2.3400, 48.8570)]))
+C.keep(Point(*nd_(547, 414)).buffer(3))     # a yard: here two crooked houses' roofs cut into each other (roofs-apart.test.js)
 C.add(ext, kind='extent')
 C.block(ext, floors_min=3, floors_max=5, shops=True)
 west = ile.buffer(-4).intersection(box(-460, -100, -205, 300))
@@ -200,11 +246,12 @@ C.ships += [dict(at=tv(24, 29), model='river-boat', bearing=306), dict(at=tv(37,
             dict(at=tv(72, 14), model='river-barge-sail', bearing=136), dict(at=tv(62, 40), model='river-boat', bearing=310), dict(at=tv(104, 10), model='river-boat', bearing=322), dict(at=tv(128, 14), model='river-barge-sail', bearing=318)]
 dice = random.Random(1380)
 C.cargo([Point(TX - dice.uniform(-25, 95), TY + dice.uniform(-20, 80)) for _ in range(900)], C.river, 14, clear=C.m(2.35155, 48.8513), kinds=('cask', 'cask', 'bale', 'basket'), near=(8, 19))
-C.eye(C.m(2.35155, 48.8513), 13, 316, pitch=80, fov=62, name='hero')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
+C.eye(nd_(200, 0), 20, (F + 180) % 360, pitch=80, fov=62, name='hero')   # down the Rue Neuve to the front of Notre-Dame
+C.eye(C.m(2.35155, 48.8513), 13, 316, pitch=80, fov=62, name='river')   # over the strand of the left bank: houses, boats, the small arm of the Seine and Notre-Dame, its choir, its spire and both towers
 C.eye(EYE, 19, 201, pitch=80, fov=42, name='greve')   # over the Place de Greve and its strand: the boats, the Seine and Notre-Dame over the houses of the island
 C.eye(C.m(2.34756, 48.85879), 27, 191, pitch=80, fov=40, name='saint-denis')   # over the gables of the Rue Saint-Denis: the gate of the Chatelet, Notre-Dame and the Sainte-Chapelle on the island behind it
 C.view((PP[0] - 14, PP[1] + 8), None, bearing=97, zoom=18.95, pitch=79.6, fov=58, name='petit-pont', wide=1.04)
 C.view((60, 10), None, bearing=60, zoom=16.4, pitch=60)
-C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] != 'rope'], 128, 1250, None, c=STONE, tall=1.0)
+C.sign('paris-notre-dame', 'Notre-Dame of Paris', (nx, ny), F, [p for p in nd if p['t'] not in ('rope', 'plate')], 128, 1250, None, c=STONE, tall=1.0)
 C.stands = (1345, 1560)
 C.write()

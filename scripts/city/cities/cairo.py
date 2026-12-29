@@ -116,7 +116,7 @@ for f, l in ((62, 44), (70, -40), (96, 52), (118, -44), (150, 56)):          # w
         C.tree(gx + a, gy + b, sp, hh)
 h = way.interpolate(way.project(Point(*C.m(31.26158, 30.05035))))
 e = way.interpolate(way.project(h) + 62)
-C.eye(C.m(31.26155, 30.05063), 16, 205, pitch=80, fov=64, name='hero')   # over the open stretch between the two palaces: its market, Qalawun's front, dome and minaret
+C.eye(C.m(31.26153, 30.05058), 16, 201, pitch=80, fov=64, name='hero')   # over the open stretch between the two palaces: its market, Qalawun's front, dome and minaret
 C.eye((e.x + 33 * math.sin(math.radians(17)) - 3 * math.cos(math.radians(17)), e.y + 33 * math.cos(math.radians(17)) + 3 * math.sin(math.radians(17))), 18, 199, pitch=80, fov=46, name='street')   # low over the street of the two palaces, past its wooden bay windows
 C.view((40, 520), None, bearing=195, zoom=16.4, pitch=62)
 C.sign('cairo-qalawun', "Sultan Qalawun's minaret", (qx, qy), QB, qal, 68, 1285, None, c=STONE, tall=1.1)

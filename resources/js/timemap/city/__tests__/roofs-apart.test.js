@@ -65,7 +65,7 @@ describe('roofs of neighbours', () => {
   it.each([['paris', 3], ['venice', 0]])('do not cut through one another: %s', (city, most) => {
     const cut = crossings(housesOf(city));
     expect(cut.length, JSON.stringify(cut)).toBeLessThanOrEqual(most);
-    for (const c of cut) expect(c[2]).toBeLessThan(0.5);
+    for (const c of cut) expect(c[2], JSON.stringify(cut)).toBeLessThan(0.5);
   }, 120000);
 
   it('end half way to the house next door', () => {

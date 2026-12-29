@@ -402,3 +402,13 @@ Round 42:
 | Paris, the bishop's palace | [finished about 1170, joined to the cathedral by a gallery](https://www.notredamedeparis.fr/en/?p=3417) | its form, its garden, its place on the river side |
 | Cairo, before Qalawun's complex | [Bayn al-Qasrayn](https://en.wikipedia.org/wiki/Bayn_al-Qasrayn): a parade ground of the Fatimids that shrank under the Mamluks to a stretch of the main street | how wide it still was about 1340, the market on it |
 | Flat roofs | | washing, rugs, drying fruit and jars on them |
+
+Round 43:
+
+| View | Known | Our guess |
+|---|---|---|
+| Paris, the square before Notre-Dame | [35 m a side, set off from the cathedral by a row of stones and a fountain; stalls on it from early on](https://francearchives.gouv.fr/article/213604643); [about 1,000 square metres](https://en.wikipedia.org/wiki/Parvis_Notre-Dame_%E2%80%93_Place_Jean-Paul_II) | where the fountain stood, its form |
+| Paris, the Rue Neuve Notre-Dame | [straight, 6 m wide, cut by Maurice de Sully while the cathedral was built, ending on the square](https://francearchives.gouv.fr/article/213604643) | its single houses |
+| Paris, the Hotel-Dieu | [along the south side of the square, by the river](https://www.notredamedeparis.fr/en/?p=3417) | its form: one hall and a chapel |
+| Paris, the west front | the building itself, measured by eye: three doors, 28 kings, the rose, the open gallery, two openings a side in each tower | the painting it had in the Middle Ages is left out |
+| Cordoba, the doors of the Great Mosque | [arch stones of two kinds by turns, on the San Esteban door too](https://www.ucm.es/bdiconografiamedieval/arco-dovelas-alternas); brick red against pale stone is recorded there for the first naves | the same red and white on every door |

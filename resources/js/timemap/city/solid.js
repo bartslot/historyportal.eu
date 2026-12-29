@@ -183,6 +183,7 @@ export function paintOpening(S, w, s, y, o) {
     const k = (width + 2 * frameW) / width, kh = (height + frameW) / height;
     const outer = openingShape(shape, width * k, height * kh).map(([u, v]) => w.at(s + u, y + v, lift / 2));
     S.fan([w.at(s, y, lift / 2), ...outer], w.out, frame, w.sh);
+    if (o.stripe) for (let i = 1; i + 2 < ring.length; i += 2) S.quad(ring[i], ring[i + 1], outer[i + 1], outer[i], w.out, o.stripe, w.sh);   // the arch in stones of two colours by turns (Cordoba)
     if (inked) S.loop(outer, 'fine', false);
   }
   S.fan([w.at(s, y, lift), ...ring], w.out, colour, 1, MAT.opening);

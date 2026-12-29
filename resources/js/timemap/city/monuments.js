@@ -37,7 +37,7 @@ import statues from './statues.json';
 //   model    m a b y0 [k: times life size] [turn] [lite: the coarser one close by too] [deep, press: pressed flat, a relief: facing out, or seen from the side]          a bronze of statues.json, looking along a (free models: scripts/city/statues)
 // glazed tile, on a box, a cyl or a dome: tile: true (its own field, a lattice on a cyl; 'scrolls' there: as a dome); frieze: [{y h [c] [kind]}]: bands of writing round a box or a cyl
 //   rope     a0 b0 y0 a1 b1 y1                              one pen line
-// win: {w h step y [shape] [c] [frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
+// win: {w h step y [shape] [c] [frame] [stripe: every other stone of the frame] [edge]}, or a list of them: rows of openings; y the foot of the row, or a list.
 
 const DARK = '#8a6f58', LIT = new THREE.Color('#e2c79c');
 const TAU = Math.PI * 2;
@@ -75,7 +75,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const k = o.n ?? Math.max(1, Math.floor(room / o.step + 0.35));
       for (const y of Array.isArray(o.y) ? o.y : [o.y]) {
         if (y + o.h > y1 + 0.01) continue;
-        for (let i = 0; i < k; i++) if (!hole || y > hole[1] || Math.abs(edge + (room * (i + 0.5)) / k - w.len / 2) > hole[0] + o.w / 2) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: depth(o.c ?? DARK, w, edge + (room * (i + 0.5)) / k, y), frame: o.frame ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
+        for (let i = 0; i < k; i++) if (!hole || y > hole[1] || Math.abs(edge + (room * (i + 0.5)) / k - w.len / 2) > hole[0] + o.w / 2) paintOpening(S, w, edge + (room * (i + 0.5)) / k, groundY + y, { shape: o.shape ?? 'round', width: o.w, height: o.h, colour: depth(o.c ?? DARK, w, edge + (room * (i + 0.5)) / k, y), frame: o.frame ?? null, stripe: o.stripe ?? null, frameW: o.fw ?? 0.25, cls: 'fine', lift: 0.06, door: true });
       }
     }
   };
@@ -338,7 +338,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const L = Math.hypot(o.a1 - o.a0, o.b1 - o.b0), ux = (o.a1 - o.a0) / L, uz = (o.b1 - o.b0) / L, d = (o.d ?? 1.2) / 2;
       const ring = [[o.a0 - uz * d, o.b0 + ux * d], [o.a1 - uz * d, o.b1 + ux * d], [o.a1 + uz * d, o.b1 - ux * d], [o.a0 + uz * d, o.b0 - ux * d]];
       const bay = L / o.bays, w = o.w ?? bay * 0.66, h = o.oh ?? (o.y1 - o.y0) * 0.78;
-      block(ring, o.y0, o.y1, o.c, { faces: [0, 2], merlon: o.merlon, win: { n: o.bays, w, h, y: o.y0 + 0.02, step: bay, edge: 0, shape: o.shape ?? 'round', c: o.oc, frame: o.frame } });
+      block(ring, o.y0, o.y1, o.c, { faces: [0, 2], merlon: o.merlon, win: { n: o.bays, w, h, y: o.y0 + 0.02, step: bay, edge: 0, shape: o.shape ?? 'round', c: o.oc, frame: o.frame, stripe: o.stripe } });
     },
     cols(o) {
       const n = o.n, r = o.r ?? 0.5;
