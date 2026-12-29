@@ -12,7 +12,11 @@ def ring(g):
     return [g]
 def boxes(m):
     lng,lat=m['center'];B=math.radians(m.get('bearing') or 0);kx=111195*math.cos(math.radians(lat));o=[]
-    for p in m['parts']:
+    ps=[]
+    for p in m['parts']:                                  # a wall: a box to every stretch of it
+        if p['t']!='wall': ps.append(p);continue
+        for (a0,b0),(a1,b1) in zip(p['pts'],p['pts'][1:]): ps.append(dict(t='box',a=(a0+a1)/2,b=(b0+b1)/2,la=math.hypot(a1-a0,b1-b0),lb=p.get('w',3),turn=math.degrees(math.atan2(b1-b0,a1-a0)),y1=p['h']))
+    for p in ps:
         a,b=p.get('a',0),p.get('b',0)
         if p['t']=='box': la,lb=p['la'],p.get('lb',p['la'])
         elif p['t']=='turned': la=lb=2*max(q[0] for q in p['p'])

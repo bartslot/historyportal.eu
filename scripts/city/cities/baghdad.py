@@ -159,7 +159,9 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
     C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
-C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='hero')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
+C.ships = [dict(model='river-boat', at=C.ll(pol(r, g)), bearing=(g + t) % 360, size=[1.2] * 3) for r, g, t in ((1337, 220.4, 88), (1326, 227.6, 268), (1346, 231, 80), (1330, 240, 95), (1337, 205, 90))]   # boats on the moat: a guess
+C.eye(pol(1360, 217.5), 30, 326, pitch=76, fov=63, name='hero')   # over the last roofs on the bank: the moat and the double wall bend away together, the gate with its dome, the round town behind it
+C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='bridge')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate
 C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman
 C.eye(pat(71, 1), 9, 226, pitch=77, fov=58, name='court')   # in the palace garden

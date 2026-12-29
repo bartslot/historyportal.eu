@@ -504,8 +504,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // Step 11: one smooth fade each, painted into an image from the plan's own distance field (plan-field.js): the 16 and
   // 10 stacked rings showed their edges from high up as overlapping bands (Mac step 10), and following the hull they
   // left the plan's concave sides bare.
-  const shade = map.getStyle().layers.find((l) => l.type === 'hillshade')?.id;
-  const anchorWash = () => shade || ids.find((id) => map.getLayer(id)) || before;   // where it would have gone, had it gone up first
+  // looked up when it is used: a hillshade seen now can be the last town's, and gone when the washes are painted (Mac check 45)
+  const anchorWash = () => map.getStyle().layers.find((l) => l.type === 'hillshade')?.id || ids.find((id) => map.getLayer(id)) || before;   // where it would have gone, had it gone up first
   const layWashes = (washes) => {
     if (!washes || gone) return;
     washesOf.set(data, washes);   // painted once per plan, kept for when its ground is laid again

@@ -122,9 +122,9 @@ for sg in (-1, 1):
     lions = []
     for k in range(34):
         fur, mane = ((YEL, '#c4813a'), (WHITE_, YEL))[(k + sg) % 2]
-        for d, c, shape, pen in ((0.07, fur, LION, 'fine'), (0.1, mane, MANE, 'hair'), (0.1, mane, TUFT, False), (0.13, fur, FACE, 'hair'), (0.16, '#4a3a30', EYE, False), (0.16, '#4a3a30', JAW, False)):
-            lions.append(dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=d, c=c, pen=pen, pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in shape]))
-    C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.47, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
+        for d, c, shape, pen in ((0.04, fur, LION, 'fine'), (0.06, mane, MANE, 'hair'), (0.06, mane, TUFT, False), (0.08, fur, FACE, 'hair'), (0.1, '#4a3a30', EYE, False), (0.1, '#4a3a30', JAW, False)):
+            lions.append(dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=d, face=-sg, c=c, pen=pen, pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in shape]))
+    C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.49, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
 WT = dict(every=40, size=13, h=19)
 C.wall_line('Inner town wall', LineString([at(-244, 782), at(186, 782)]), 14, 8, WT, 'step', seg=220, c=BRICK)
 C.wall_line('Inner town wall east', LineString([at(228, 796), at(1050, 770)]), 14, 8, WT, 'step', seg=210, c=BRICK)

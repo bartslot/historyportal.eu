@@ -423,3 +423,10 @@ Round 45: Carthage opens at the head of the causeway to the admiral's island (th
 | Carthage, the war harbour | sheds round the ring and on the island (see above) | no market stalls here: a walled harbour of the fleet was no place for them; where the galleys lie |
 
 Cairo has more stalls in its first view; how many stood there is a guess.
+
+Round 46: Baghdad opens on the bank of the moat, where the double wall bends away with the water (the old view over the bridge street is `bridge`).
+
+| View | Known | Our guess |
+|---|---|---|
+| Baghdad, the moat and the double wall | a round town with a moat, two rings of wall and four gates (Le Strange, see above) | the width of the moat, the palms along it, the boats on it |
+| Carthage, the causeway | see round 45 | the cart way on one side and goods along the other |
