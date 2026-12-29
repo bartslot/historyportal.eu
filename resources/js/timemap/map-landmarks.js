@@ -529,26 +529,34 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // Every town that was once flown to stayed on the graphics chip and in memory, a few hundred MB each: a class that saw them all had a
   // page of several GB. The one on the map and the one before it stay (back and forth is quick), the others go, and are built again when asked.
   // On a computer of 8 GB or less (a school laptop) only the one on the map stays; a browser that does not say counts as large.
-  const TOWNS_KEPT = (globalThis.navigator?.deviceMemory ?? 16) <= 8 ? 1 : 2, visited = [];
-  const letGo = () => {
-    const here = cityInView();
-    if (!streetTest || ended || flying || !here || map.isMoving()) return;
-    if (visited.includes(here.id)) visited.splice(visited.indexOf(here.id), 1);
-    visited.unshift(here.id);
-    if (!streets.get(here.id)?.group) { setTimeout(letGo, 3000); return; }   // first the one we are in
+  const TOWNS_KEPT = (globalThis.navigator?.deviceMemory ?? 16) <= 8 ? 1 : 2, visited = [], HIGH_UP = 9;
+  const release = (keeps) => {
     for (const [id, st] of streets) {
-      if (visited.indexOf(id) >= 0 && visited.indexOf(id) < TOWNS_KEPT) continue;
-      if (st === 'pending' || !st.group || st.people === undefined || inMind?.id === id && !visited.includes(id)) continue;   // still coming in
+      if (keeps(id) || st === 'pending' || !st.group || st.people === undefined) continue;   // (still coming in)
       streets.delete(id);
       st.removeGround?.();
       scene.remove(st.group);
       st.group.userData.dispose();
       builders?.ask('forget', { plan: st.files.plan }).catch(() => {});
     }
+  };
+  // Where only one town is kept, the old one goes while the flight is high up, out of sight of both: they stood in memory together
+  // until the landing, and that was the page's peak (Mac check 44).
+  const halfway = () => {
+    if (TOWNS_KEPT > 1 || !flying || !ahead || map.getZoom() > HIGH_UP) return;
+    release((id) => id === ahead);
+  };
+  const letGo = () => {
+    const here = cityInView();
+    if (!streetTest || ended || flying || !here || map.isMoving()) return;
+    if (visited.includes(here.id)) visited.splice(visited.indexOf(here.id), 1);
+    visited.unshift(here.id);
+    if (!streets.get(here.id)?.group) { setTimeout(letGo, 3000); return; }   // first the one we are in
+    release((id) => visited.indexOf(id) >= 0 && visited.indexOf(id) < TOWNS_KEPT || inMind?.id === id && !visited.includes(id));
     visited.length = Math.min(visited.length, TOWNS_KEPT);
   };
   const arrived = () => { if (!map.isMoving()) setTimeout(letGo, 1500); if (!map.isMoving()) ahead = null; };   // (a change of lens in flight is a moveend too)
-  map.on('moveend', arrived);
+  map.on('moveend', arrived); map.on('zoom', halfway);
   const settled = settleGround(map);
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
@@ -1414,7 +1422,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('zoom', updateTerrain);
       map.off('move', updateTerrain);
       map.off('move', onWay);
-      map.off('moveend', arrived);
+      map.off('moveend', arrived); map.off('zoom', halfway);
       coolHills?.off();
       settled();
       try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}

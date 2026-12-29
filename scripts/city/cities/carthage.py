@@ -28,7 +28,7 @@ long_ = rect(lx, ly, 400, 132, HB)
 ways = [LineString([d(R - 6, HB), d(R + 40, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
 basin = circle(hx, hy, R, 90).difference(circle(hx, hy, RI, 60))
 C.sea = unary_union([sea.difference(circle(hx, hy, R + 38, 90)), basin, long_] + ways).buffer(0)   # today's lagoon covers half of the island
-C.sea = C.sea.difference(LineString([d(RI - 40, HB + 180), d(R + 8, HB + 180)]).buffer(4.5, cap_style=2))   # the causeway to the island
+C.sea = C.sea.difference(LineString([d(RI - 40, HB + 180), d(R + 8, HB + 180)]).buffer(6, cap_style=2))   # the causeway to the island: 12 m wide, on its north side (docs/city-plans.md, round 45)
 
 # ---- the war harbour: sheds round the ring and on the island, two columns before each
 def sheds(name, r0, r1, a0, a1, n, out):
@@ -108,6 +108,7 @@ town = town.intersection(main).difference(C.sea.buffer(22)).difference(circle(hx
 foot = (hx + math.sin(math.radians(BB + 180)) * (R + 58), hy + math.cos(math.radians(BB + 180)) * (R + 58))
 top = (bx + math.sin(math.radians(BB)) * 76, by + math.cos(math.radians(BB)) * 76)
 C.street([top, foot], 'main', 9)
+C.street([d(R + 40, HB + 180), d(RI - 14, HB + 180)], 'street', 9)     # along the causeway to the admiral's island
 sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
 # its market: the stalls are walks.py's; between them what the carts brought up from the harbour, a lane kept free down the middle to its gate
@@ -115,6 +116,8 @@ ux, uy = math.sin(math.radians(BB)), math.cos(math.radians(BB))
 dice, lane = random.Random(146), LineString([top, (foot[0] + ux * 90, foot[1] + uy * 90)])
 heaps = [Point(foot[0] - 20 + dice.uniform(-42, 42), foot[1] + 34 + dice.uniform(-42, 42)) for _ in range(300)]
 C.cargo([p for p in heaps if sq.buffer(-7).contains(p) and p.distance(Point(hx, hy)) > R + 56 and p.distance(lane) > 5], None, 9, clear=top)
+head = LineString([d(R - 8, HB + 180), d(RI, HB + 180)])                     # naval stores put down along the causeway's edge (what lay there is a guess)
+C.cargo([head.interpolate(t).buffer(2.6, 4).exterior.interpolate(q) for t, q in ((14, 4.6), (30, 14.2), (47, 4.6), (58, 14.2), (74, 4.8))], None, 5, clear=d(R + 3, HB + 181), kinds=('bale', 'jar'))
 ring = sq.buffer(-4.5).exterior                        # olives and pomegranates round its edge
 for i in range(int(ring.length / 12)):
     p = ring.interpolate(i * 12 + 4)
@@ -143,9 +146,10 @@ for i in range(-14, 15):
             C.garden(q, 'Megara orchards')
             C.grove(q.buffer(-6), 23, C.rng.choice(['olive', 'olive', 'sycamore', 'orange', 'palm']), 6.5, jitter=2)
 g = lambda r, b, brg: dict(model='galley-square-sail', at=C.ll(d(r, b)), bearing=brg % 360)
-C.ships = [g(112, HB + 60, HB + 150), g(110, HB + 120, HB + 30), g(114, HB + 250, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
+C.ships = [g(126, HB + 180 + 15, HB + 186), g(104, HB + 180 - 21, HB + 8), g(128, HB + 180 - 40, HB + 100), g(112, HB + 180 + 47, HB + 70), g(114, HB + 60, HB + 150), g(114, HB - 62, HB + 170), g(R + 160, HB, HB), g(R + 300, HB - 3, HB + 180), g(700, 100, 60), g(900, 80, 200), g(760, 128, 330)]
 mid = lambda t: (top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t)
-C.eye(mid(.85), 25, BB, pitch=78.7, fov=46, name='hero')   # over the street down from the Byrsa: the market at its foot, the round harbour behind
+C.eye(d(R + 3, HB + 180 + 1), 14, (HB - 2) % 360, pitch=79.5, fov=60, name='hero')   # from the head of the causeway: the admiral's island, galleys on both sides, the ring of ship sheds with their columns
+C.eye(mid(.85), 25, BB, pitch=78.7, fov=46, name='street')   # over the street down from the Byrsa: the market at its foot, the round harbour behind
 C.eye(d(R + 142, BB + 180), 22, BB + 4, pitch=78, fov=48, name='market')   # over the market before the harbour gate; from here one looks over the wall, onto the water of the round harbour
 C.eye(d(R + 40, BB + 178), 30, BB + 180, pitch=80, fov=46, name='byrsa')
 C.view((hx, hy), None, bearing=BB, zoom=16.4, pitch=58)

@@ -904,13 +904,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3253342,
-     36.8470698
+     10.3261864,
+     36.8462142
     ],
-    "zoom": 18.67,
-    "pitch": 78.7,
-    "bearing": 165.6,
-    "fov": 46
+    "zoom": 18.96,
+    "pitch": 79.5,
+    "bearing": 194.0,
+    "fov": 60
    },
    "city": "carthage"
   },
@@ -4014,36 +4014,60 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3253342,
-     36.8470698
+     10.3261864,
+     36.8462142
     ],
-    "zoom": 18.67,
-    "pitch": 78.7,
-    "bearing": 165.6,
-    "fov": 46
+    "zoom": 18.96,
+    "pitch": 79.5,
+    "bearing": 194.0,
+    "fov": 60
    },
    "ships": [
     {
      "model": "galley-square-sail",
      "at": [
-      10.32463,
-      36.845205
+      10.3265785,
+      36.8464267
+     ],
+     "bearing": 22.0
+    },
+    {
+     "model": "galley-square-sail",
+     "at": [
+      10.3257482,
+      36.846387
+     ],
+     "bearing": 204.0
+    },
+    {
+     "model": "galley-square-sail",
+     "at": [
+      10.3252656,
+      36.8465075
+     ],
+     "bearing": 296.0
+    },
+    {
+     "model": "galley-square-sail",
+     "at": [
+      10.3269703,
+      36.8459098
+     ],
+     "bearing": 266.0
+    },
+    {
+     "model": "galley-square-sail",
+     "at": [
+      10.3246083,
+      36.8452006
      ],
      "bearing": 346.0
     },
     {
      "model": "galley-square-sail",
      "at": [
-      10.3249922,
-      36.8461656
-     ],
-     "bearing": 226.0
-    },
-    {
-     "model": "galley-square-sail",
-     "at": [
-      10.3271266,
-      36.8455219
+      10.3267706,
+      36.8447338
      ],
      "bearing": 6.0
     },
@@ -4089,7 +4113,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 5.1
+   "level": 0.0
   },
   {
    "id": "constantinople",

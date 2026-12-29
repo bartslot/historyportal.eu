@@ -414,3 +414,12 @@ Round 43:
 | Cordoba, the doors of the Great Mosque | [arch stones of two kinds by turns, on the San Esteban door too](https://www.ucm.es/bdiconografiamedieval/arco-dovelas-alternas); brick red against pale stone is recorded there for the first naves | the same red and white on every door |
 
 Round 44: Babylon opens on the Processional Way before the Ishtar Gate (the old view over the bridge is `bridge`). Notre-Dame's doors follow the front that stands today: pointed arches, a judge over each door with a row of small figures below, saints in the jambs. The figures are our own simple outlines, not copies of single statues, and three alike doors stand for the three different ones.
+
+Round 45: Carthage opens at the head of the causeway to the admiral's island (the old view over the harbour street is `street`).
+
+| View | Known | Our guess |
+|---|---|---|
+| Carthage, the causeway | [12 m wide, on the island's north side, from the quay to the island](https://scholars.wlu.ca/cgi/viewcontent.cgi?article=2609&context=etd&httpsredir=1) | that it already lay like this in 150 BC: the source draws the island of the 2nd century AD and gives the causeway no date; the bales and jars on it |
+| Carthage, the war harbour | sheds round the ring and on the island (see above) | no market stalls here: a walled harbour of the fleet was no place for them; where the galleys lie |
+
+Cairo has more stalls in its first view; how many stood there is a guess.

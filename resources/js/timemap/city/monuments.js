@@ -93,6 +93,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       S.fan([mid, ...front], w.out, c, w.sh);
       S.fan([midB, ...back], w.out.map((v) => -v), c, 0.3);
       if (detail) for (let k = 1; k + 2 < prof.length; k++) if (Math.abs(prof[k][1] - prof[k + 1][1]) < 0.01 || kind === 'swallow') S.quad(front[k], front[k + 1], back[k + 1], back[k], UP, c, 0);
+      if (detail && kind !== 'swallow') for (let k = 0; k + 1 < prof.length; k++) if (Math.abs(prof[k][0] - prof[k + 1][0]) < 0.01) S.quad(front[k], front[k + 1], back[k + 1], back[k], w.dir.map((v) => v * Math.sign(prof[k][0])), c, 0.15);   // their sides: seen along the wall a tooth was an empty outline
       if (detail || i % 2 === 0) S.loop(detail ? front : [front[1], front[front.length - 2]], 'fine', false);
     }
   };

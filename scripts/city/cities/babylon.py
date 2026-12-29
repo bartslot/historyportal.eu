@@ -106,7 +106,7 @@ def beasts(a, b, turn, along, ys, face, k=1.65):
 rows = [0.9, 3.2, 6.45, 8.75, 11.95]   # two rows between every pair of yellow bands (5.5 m apart)
 for sg in (-1, 1):
     beasts(20.6, sg * 9.5, -sg * 90, (-2.4, 2.4), rows, 1)                       # the low gate's front, walking to the way through
-    beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [22.9, 25.2], 0)             # the high gate over it
+    beasts(-3.9, sg * 12, -sg * 90, (-3.6, 0, 3.6), [25.2], 0)             # the high gate over it, above the low gate's teeth
     beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [14.25, 17.45, 19.75], 0)     # and the side to the town
 C.mark('Ishtar Gate', at(207, 800), T, ish, 29, c=BLUE, on='low')
 for sg in (-1, 1):
@@ -122,9 +122,9 @@ for sg in (-1, 1):
     lions = []
     for k in range(34):
         fur, mane = ((YEL, '#c4813a'), (WHITE_, YEL))[(k + sg) % 2]
-        for d, c, shape, pen in ((0.12, fur, LION, 'fine'), (0.17, mane, MANE, 'hair'), (0.17, mane, TUFT, False), (0.21, fur, FACE, 'hair'), (0.25, '#4a3a30', EYE, False), (0.25, '#4a3a30', JAW, False)):
+        for d, c, shape, pen in ((0.07, fur, LION, 'fine'), (0.1, mane, MANE, 'hair'), (0.1, mane, TUFT, False), (0.13, fur, FACE, 'hair'), (0.16, '#4a3a30', EYE, False), (0.16, '#4a3a30', JAW, False)):
             lions.append(dict(t='plate', a=round(-88 + 5.2 * k, 2), b=0, y=0.75, d=d, c=c, pen=pen, pts=[[round(p * 0.95, 2), round(q * 0.95, 2)] for p, q in shape]))
-    C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.44, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
+    C.mark(f'Lions of the Processional Way {(sg + 3) // 2}', at(207 + sg * 10.47, 919), T, lions, 3, c=BLUE, outline=rect(*at(207 + sg * 11.4, 919), 180, 1.6, T), on='low')
 WT = dict(every=40, size=13, h=19)
 C.wall_line('Inner town wall', LineString([at(-244, 782), at(186, 782)]), 14, 8, WT, 'step', seg=220, c=BRICK)
 C.wall_line('Inner town wall east', LineString([at(228, 796), at(1050, 770)]), 14, 8, WT, 'step', seg=210, c=BRICK)
