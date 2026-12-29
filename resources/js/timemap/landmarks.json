@@ -567,13 +567,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3253733,
-     33.3386443
+     44.3260398,
+     33.338926
     ],
-    "zoom": 18.24,
-    "pitch": 76,
-    "bearing": 326,
-    "fov": 63
+    "zoom": 16.25,
+    "pitch": 65,
+    "bearing": 46,
+    "fov": 65
    },
    "city": "baghdad"
   },
@@ -3956,13 +3956,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3253733,
-     33.3386443
+     44.3260398,
+     33.338926
     ],
-    "zoom": 18.24,
-    "pitch": 76,
-    "bearing": 326,
-    "fov": 63
+    "zoom": 16.25,
+    "pitch": 65,
+    "bearing": 46,
+    "fov": 65
    },
    "ships": [
     {
@@ -4084,7 +4084,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 35.6
+   "level": 38.2
   },
   {
    "id": "cairo",

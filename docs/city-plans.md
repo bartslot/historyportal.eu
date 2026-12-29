@@ -441,3 +441,5 @@ Round 47:
 | Carthage, the slips | ship sheds with slips down to the water (Hurst, see the head of carthage.py) | their slope and their boards |
 
 Round 48: Carthage opens over the roofs of the ship sheds, so that the war harbour shows as the ring it was (the view along the causeway is `causeway`). The ring, the island and the causeway are known (see above); how many galleys lay on the water is a guess.
+
+Round 49: Baghdad opens from 200 m up before the Kufa Gate, so that its two round walls show as a circle (the view along the moat is `moat`). The ring between the walls was built over all round; round the palace the ground lay open (Le Strange), so no fields there any more. The place of each house is invented.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clothAt, oarsIn, sailsOf, slack, strakes } from '../ships.js';
+import { clothAt, oarsIn, sailsOf, sharesOf, slack, strakes } from '../ships.js';
 
 // a lateen sail of two triangles on a yard from (0, 0) up to (10, 10), its loose corner at (12, 1); the yard is a spar
 const pos = [0, 0, 0, 10, 10, 0, 6, 0.5, 0, 6, 0.5, 0, 10, 10, 0, 12, 1, 0], sails = sailsOf(pos, ['sail', 'sail'], [0, 0, 0.1, 10, 10, 0.1]);
@@ -43,4 +43,10 @@ describe('the lines of a ship', () => {
     expect(wide(1)).toBeLessThan(0.5);
     expect(Math.min(...pts.map((p) => p[1]))).toBeGreaterThan(0.2);
   });
+});
+
+it('a fleet goes to the graphics chip in groups, every ship once and in its order', () => {
+  const fleet = [5, 5, 3, 20, 1, 9].map((triangles, k) => ({ triangles, k }));
+  expect(sharesOf(fleet, 10).map((g) => g.map((h) => h.k))).toEqual([[0, 1], [2], [3], [4, 5]]);
+  expect(sharesOf([])).toEqual([]);
 });

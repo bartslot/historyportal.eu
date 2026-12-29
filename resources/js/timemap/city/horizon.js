@@ -31,6 +31,7 @@ uniform sampler2D uRidge;   // a texel a degree: the far, middle and near range
 uniform vec3 uNear;
 uniform vec3 uFar;
 uniform vec3 uFoot;
+uniform vec3 uSea;    // under the horizon, on from where the map leaves off
 uniform vec3 uInk;
 uniform float uShow;
 uniform float uTrees;   // 0..1: how many trees stand on the nearer hills
@@ -151,7 +152,12 @@ void main() {
     }
     col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
   }
-  if (el < 0.0) col = vec4(mix(uFoot, col.rgb, col.a * smoothstep(-0.25, 0.0, el)), 1.0);                       // under the horizon line, whatever the map leaves open
+  if (el < 0.0) {
+    // the far shore: a strip of paper, then the sea in a thin wash with a wavering edge (a flat cream band stood between Carthage's sea and its hills)
+    float shore = -0.05 - 0.10 * vnoise(vec2(az * 0.9, 12.0)) - 0.05 * vnoise(vec2(az * 4.0, 15.0));
+    vec3 under = mix(uFoot, uSea, clamp((shore - el) / px + 0.5, 0.0, 1.0));
+    col = vec4(mix(under, col.rgb, col.a * smoothstep(-0.25, 0.0, el)), 1.0);
+  }                      // under the horizon line, whatever the map leaves open
   if (col.a < 0.004) discard;
   gl_FragColor = vec4(mix(uFoot, col.rgb, uShow), col.a);
   #include <colorspace_fragment>
@@ -183,6 +189,7 @@ export function createHorizonHills() {
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
+    uSea: { value: new THREE.Color(SKY_HORIZON) },
     uInk: { value: new THREE.Color(INK) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -190,7 +197,7 @@ export function createHorizonHills() {
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
   mesh.userData.uniforms = uniforms;
-  /** The hills round another town (styles.js hills: {near, far, foot, trees, low}); Rome's without. city: whose skyline. */
+  /** The hills round another town (styles.js hills: {near, far, foot, trees, low, sea: a town whose view ends on open water}); Rome's without. city: whose skyline. */
   mesh.userData.paint = (hills, city = 'rome') => {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
@@ -198,6 +205,7 @@ export function createHorizonHills() {
     uniforms.uTrees.value = hills?.trees ?? 0.3;
     uniforms.uLow.value = LOW[hills?.low] ?? 0;
     uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
+    uniforms.uSea.value.set(hills?.sea ?? hills?.foot ?? SKY_HORIZON);
   };
   return mesh;
 }

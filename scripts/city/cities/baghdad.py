@@ -150,6 +150,7 @@ for r in range(190, 460, 22):
             x, y = pol(r, 45)
             C.tree(x + s * 10 * math.cos(math.radians(45)), y - s * 10 * math.sin(math.radians(45)), 'palm', 11 + r % 3)
 C.add(circle(0, 0, 838).difference(offices), kind='clear')
+C.add(Polygon(circle(0, 0, R_MAIN - 18, 120).exterior, [circle(0, 0, R_IN + 8, 120).exterior.coords]).difference(ring.buffer(8)), kind='dense')   # the ring between the walls was built over all round
 C.add(Polygon(circle(0, 0, R_OUT + 26, 120).exterior, [circle(0, 0, R_MAIN - 14, 120).exterior.coords]), kind='clear')
 for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -1), (1405, -1), (1385, 1), (1450, 1), (1700, 1), (1725, 1)):
     x, y = way(d - 1352)
@@ -160,7 +161,8 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.ships = [dict(model='river-boat', at=C.ll(pol(r, g)), bearing=(g + t) % 360, size=[1.2] * 3) for r, g, t in ((1337, 220.4, 88), (1326, 227.6, 268), (1346, 231, 80), (1330, 240, 95), (1337, 205, 90), (1322, 218.9, 262), (1343, 223.3, 90), (1328, 229.6, 86), (1338, 235, 270))]   # boats on the moat: a guess
-C.eye(pol(1360, 217.5), 30, 326, pitch=76, fov=63, name='hero')   # over the last roofs on the bank: the moat and the double wall bend away together, the gate with its dome, the round town behind it
+C.eye(pol(1690, 222.5), 200, 46, pitch=65, fov=65, name='hero')   # high enough to see it is a round city: both walls bend away to either side, the ring of houses inside
+C.eye(pol(1360, 217.5), 30, 326, pitch=76, fov=63, name='moat')   # over the last roofs on the bank: the moat and the double wall bend away together, the gate with its dome, the round town behind it
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='bridge')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate
 C.eye(pol(318, 45.6), 18, 225.5, pitch=79.5, fov=46, name='palace')   # down the road to the palace: the green dome with its horseman

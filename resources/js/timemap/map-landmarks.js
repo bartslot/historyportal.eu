@@ -720,7 +720,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     st.group.visible = false;
     st.group.userData.linked = false;
     scene.add(st.group);
-    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat), st.fleet).then((f) => { if (f) joins(f); }).finally(() => setTimeout(() => { for (const m of masons) m.rest(); }, 1000));   // four of them held some hundred MB each for nothing
+    addShips(st.group, st.ships, (lng, lat) => st.dem(lng, lat), st.fleet).then((f) => { if (f) joins(f); }).finally(() => { for (const m of masons) m.rest(); });   // the others went home with their share (crew.js askShares)
     addPeople(st.group, st.data.style ?? st.data.city, st.dem.coarser ?? st.dem).then((f) => { st.people = f ?? null; if (f) joins(f.holder); }).catch((e) => { st.people = null; console.warn('[map-landmarks] nobody in the streets', e); });
     st.spectators = addSpectators(st.group, st.data, st.heightAt);
     st.spectators?.ready.then((h) => { if (!ended) joins(h); });
@@ -990,10 +990,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         coming.group.userData.sent = (shipper ??= sender(renderer)).send(coming.group);
         renderer.resetState();
         map.triggerRepaint();
-      } else if (arriving.length) {   // then the ships and the people
+      } else if (arriving.length) {   // then the ships and the people, in small helpings: the chip is still busy with the town
         const h = arriving[0];
         renderer.resetState();
-        if ((shipper ??= sender(renderer)).send(h)) { arriving.shift(); h.userData.sent = true; h.visible = h.userData.linked; }
+        if ((shipper ??= sender(renderer)).send(h, 3e6)) { arriving.shift(); h.userData.sent = true; h.visible = h.userData.linked; }
         renderer.resetState();
         map.triggerRepaint();
       }

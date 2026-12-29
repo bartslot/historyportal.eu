@@ -589,13 +589,13 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // step 12: the ground the plan keeps free (scarps, unknown ground: plan.json rough) grown over, in the gardens' wash and
   // as softly edged; bare, the pale paper showed through as a white patch among the yards (Mac step 10, mid view)
   add('rough', [{ type: 'fill', paint: { 'fill-color': garden, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, feather(0.3)]);
+  // the crowded city beyond the plan (plan.json dense: between Rome's hills and the river, in the ring of Baghdad): trodden town ground under its houses, not fields
+  if (data.dense && !map.getSource('m0-dense')) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
   // the open ground round Rome's great buildings (plan.json open_ground, rome_circus.py): the Palatine's gardens; the Forum, the
   // imperial fora and the Capitoline precinct paved, kept free of invented houses until they are built
   if (data.open_ground?.length && !map.getSource('m0-open')) {
     map.addSource('m0-open', { type: 'geojson', data: { type: 'FeatureCollection', features: [...data.open_ground.map((o) => ({ type: 'Feature', properties: { look: o.look }, geometry: o.geometry })), ...quarterGround(data.quarter)] } });
     const on = (k) => ['==', ['get', 'look'], k], lay = (id, type, filter, paint, minzoom = 12.8) => { map.addLayer({ id: `m0-open-${id}`, source: 'm0-open', type, minzoom, filter, paint }, before); ids.push(`m0-open-${id}`); };
-    // the crowded city between the hills and the river (plan.json dense): trodden town ground under its houses, not fields
-    if (data.dense) { map.addSource('m0-dense', { type: 'geojson', data: feature(data.dense) }); map.addLayer({ id: 'm0-dense-fill', source: 'm0-dense', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': yardFade(0.85), 'fill-antialias': false } }, before); map.addLayer({ id: 'm0-dense-edge', source: 'm0-dense', type: 'line', minzoom: 12.8, paint: { ...feather(0.6).paint, 'line-color': yard } }, before); ids.push('m0-dense-fill', 'm0-dense-edge'); }
     if (data.quarter) {   // look6: the crowded streets round the Circus: the shade of their courts, and the paved lanes between the rows
       const W = (add) => ['interpolate', ['exponential', 2], ['zoom'], 12.8, ['*', 0.122, ['+', add, ['get', 'w']]], 19, ['*', 9, ['+', add, ['get', 'w']]]], round = { 'line-cap': 'round', 'line-join': 'round' };
       lay('quarter', 'fill', on('quarter'), { 'fill-color': '#d9bf98', 'fill-opacity': yardFade(0.8), 'fill-antialias': false });

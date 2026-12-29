@@ -89,10 +89,11 @@ describe('a town worked out elsewhere', () => {
   }
 
   it('asks the crews for a share each, and one alone for all of it', async () => {
-    const hand = (name, works = true) => ({ works: () => works, asked: [], ask(op, given) { if (op === 'town') this.asked.push(given.share); return Promise.resolve(op === 'town' ? { name, tiles: [], inked: [], shrubs: [] } : true); } });
+    const hand = (name, works = true) => ({ works: () => works, rested: false, rest() { this.rested = true; }, asked: [], ask(op, given) { if (op === 'town') this.asked.push(given.share); return Promise.resolve(op === 'town' ? { name, tiles: [], inked: [], shrubs: [] } : true); } });
     const now = (f) => queueMicrotask(f), a = hand('a'), b = hand('b'), c = hand('c');
     expect((await askShares(a, [b, c], { plan: 'p' }, [], now)).name).toBe('a');
     expect([a.asked, b.asked, c.asked]).toEqual([['rest'], [[0, 2]], [[1, 2]]]);
+    expect([a.rested, b.rested, c.rested]).toEqual([false, false, true]);   // done, a helper goes; the first helper has the ships to do
     const d = hand('d');
     await askShares(d, [hand('gone', false)], { plan: 'p' }, [], now);
     expect(d.asked).toEqual([undefined]);
@@ -191,7 +192,7 @@ describe('long lists in pieces', () => {
 
 describe('the heights go ahead of the town', () => {
   it('to one worker, who hands them on: the others are told how many to wait for', async () => {
-    const hand = () => ({ works: () => true, asked: [], ask(op, given) { this.asked.push([op, given.tiles?.length ?? given.ports?.length ?? given.count]); return Promise.resolve({ tiles: [], inked: [], shrubs: [] }); } });
+    const hand = () => ({ works: () => true, rest: () => true, asked: [], ask(op, given) { this.asked.push([op, given.tiles?.length ?? given.ports?.length ?? given.count]); return Promise.resolve({ tiles: [], inked: [], shrubs: [] }); } });
     const [a, b, c] = [hand(), hand(), hand()], tiles = new Map(Array.from({ length: 8 }, (_, i) => [`${i}/0`, {}]));
     await askShares(a, [b, c], { plan: 'p' }, [{ zoom: 14, tiles }], (f) => queueMicrotask(f));
     expect(a.asked).toEqual([['mates', 2], ['heights', 6], ['heights', 2], ['town', undefined]]);

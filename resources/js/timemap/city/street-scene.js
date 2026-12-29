@@ -64,6 +64,8 @@ export const RING_EDGE_M = 170;
 export const RING_MERGE = 12;
 /** The rows that are there for plan.json `dense` alone are drawn along the ground only within this of a tile's middle. */
 const DENSE_M = 620;
+/** ... and from over the walls, where one sees between them. */
+const DENSE_HIGH_M = 2600;
 /** A tree of 15 m closer to the eye than this (metres) is drawn in full, within TREE_MID with fewer, bigger clumps, beyond as
  *  a sketch; a taller tree keeps its level further out, as it stands as big in the picture. One set by hand is never a sketch. */
 export const TREE_NEAR = 65;
@@ -662,7 +664,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const want = showRing
         // (not a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze; and
         // the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
-        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : DENSE_M) * keep)
+        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : !t.userData.quarter && eye.y > 90 ? DENSE_HIGH_M : DENSE_M) * keep)
         : ringFar;
       ringFades = ask(t, want) || ringFades;
     }

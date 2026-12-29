@@ -248,12 +248,22 @@ export function* placeShipSteps(shape, model, [x, z], y, bearing, k = 0, { size 
   return ship;
 }
 
+/** Triangles to a mesh of ships, some 2 MB: Hormuz's 56 ships in one mesh of 15 MB went to the graphics chip in one frame (Mac, check 48). */
+const SHARE = 24000;
+/** Built ships in groups of at most `most` triangles, in their order; one that has more goes alone. */
+export function sharesOf(built, most = SHARE) {
+  const out = [];
+  let n = Infinity;
+  for (const h of built) { if (n + h.triangles > most) { out.push([]); n = 0; } out.at(-1).push(h); n += h.triangles; }
+  return out;
+}
+
 /**
  * A town's ships worked out: their mesh and pen lines as plain arrays (a worker's part, or done here a few ms at a time).
  * @param {Array<{model: string, at: number[], bearing: number, size?: number[], rig?: string}>} ships
  * @param {{local: (at: number[]) => number[], base: number, levelAt?: (lng: number, lat: number) => number|null}} where levelAt: metres of
  *   elevation of the ground or water; base: the elevation of the scene's zero
- * @returns {Promise<{mesh: object, segs: Float32Array}|null>} null: none; a model that does not come is left out
+ * @returns {Promise<{meshes: object[], segs: Float32Array}|null>} meshes: a fleet in parts (SHARE), each with the sphere that holds it; null: none; a model that does not come is left out
  */
 export async function shipsWork(ships, { local, base, levelAt = () => 0 }) {
   const built = [];
@@ -266,7 +276,9 @@ export async function shipsWork(ships, { local, base, levelAt = () => 0 }) {
     built.push(await paced(placeShipSteps(shape, s.model, local(s.at), Math.max(0, ...levels) - base, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig, dry: s.dry })));
   }
   if (!built.length) return null;
-  return { mesh: geometryData(packHouses(built)), segs: Float32Array.from(built.flatMap((h) => h.edges.map((e) => [e[0], e[1], e[2], e[3], e[4], e[5], INK_WEIGHTS[e[6]] ?? 0.4])).flat()) };
+  const meshes = [];
+  for (const h of sharesOf(built)) { const g = packHouses(h); g.computeBoundingSphere(); meshes.push(geometryData(g)); }
+  return { meshes, segs: Float32Array.from(built.flatMap((h) => h.edges.map((e) => [e[0], e[1], e[2], e[3], e[4], e[5], INK_WEIGHTS[e[6]] ?? 0.4])).flat()) };
 }
 
 /**
@@ -282,13 +294,13 @@ export async function addShips(group, ships, levelAt = () => 0, ask = null) {
   if (!made) return null;
   // no masonry on them: sails showed the town's stone courses and bare patches (the same shader, so nothing more to build)
   const none = () => ({ value: new THREE.Vector4(0, 0, 0, 0) });   // (its own start is 0, 0, 0, 1)
-  const mesh = new THREE.Mesh(geometryFrom(made.mesh), createWashMaterial({ ...uniforms, uDetail: none(), uCourse: none(), uPutlog: { value: 0 } }));
-  mesh.name = 'ships';
+  const paint = createWashMaterial({ ...uniforms, uDetail: none(), uCourse: none(), uPutlog: { value: 0 } });
+  const parts = made.meshes.map((m) => { const mesh = new THREE.Mesh(geometryFrom(m), paint); mesh.name = 'ships'; return mesh; });
   const ink = createInkMesh(made.segs, uniforms);
   ink.name = 'ink-ships';
   const holder = new THREE.Group();
   holder.name = 'fleet';
-  holder.add(mesh, ink);
+  holder.add(...parts, ink);
   for (const o of holder.children) o.frustumCulled = false;
   group.add(holder);
   return holder;

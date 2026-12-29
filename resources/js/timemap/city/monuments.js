@@ -228,7 +228,9 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const t = ((o.turn ?? 0) * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t), h = o.la / 2, w = o.lb / 2, d = o.d ?? 0.35;
       const Q = (s, v, y) => P(o.a + s * ct - v * st, o.b + s * st + v * ct, y), c0 = P2(o.a, o.b);
       const top = [Q(-h, -w, o.y0), Q(h, -w, o.y1), Q(h, w, o.y1), Q(-h, w, o.y0)];
-      S.quad(...top, UP, o.c, 0, stuff(o.c)); S.loop(top, 'fine');
+      S.quad(...top, UP, o.c, 0, stuff(o.c));
+      const s0 = o.y0 < 0 && o.y1 > 0.1 ? -h + (o.la * (0.1 - o.y0)) / (o.y1 - o.y0) : -h, dry = [Q(s0, -w, 0.1), top[1], top[2], Q(s0, w, 0.1)];   // no pen on what lies under water: it showed through as loose lines
+      if (s0 > -h) { S.ink(dry[0], dry[1], 'fine'); S.ink(dry[1], dry[2], 'fine'); S.ink(dry[2], dry[3], 'fine'); } else S.loop(top, 'fine');
       for (const [i, j] of [[0, 1], [2, 3], [1, 2]]) { const p = top[i], q = top[j], lo = (r) => [r[0], r[1] - d, r[2]], f = wallFrame([p[0], p[2]], [q[0], q[2]], c0); S.quad(lo(p), lo(q), q, p, f.out, dim(o.c, 0.9), 0.3, stuff(o.c)); }
     },
     poly(o) { block(o.pts, o.y0, o.y1, o.c, o); },

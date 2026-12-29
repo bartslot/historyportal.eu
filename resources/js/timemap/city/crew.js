@@ -101,7 +101,11 @@ export async function askShares(hands, masons, given, parts, next) {
   const lines = masons.map(() => new MessageChannel());
   const told = [hands.ask('mates', { plan, ports: lines.map((l) => l.port1) }, lines.map((l) => l.port1)), ...masons.map((m, k) => m.ask('listen', { plan, port: lines[k].port2 }, [lines[k].port2]))];
   for (const t of told) t.catch(() => {});   // the town's own refusal tells it
-  const made = await Promise.all([askTown(hands, { ...given, share: first }, parts, next), ...masons.map((m, k) => m.ask('town', { ...given, share: others[k], count, fleet: k === 0 }))]);
+  const made = await Promise.all([askTown(hands, { ...given, share: first }, parts, next), ...masons.map(async (m, k) => {
+    const share = await m.ask('town', { ...given, share: others[k], count, fleet: k === 0 });
+    if (k) m.rest();   // at the peak four of them held 0.8 GB for nothing (Mac, check 48); the first still works out the ships
+    return share;
+  })]);
   return joinShares(made[0], made.slice(1));
 }
 
