@@ -191,6 +191,55 @@ export function slabPattern(size = 512, colour = PAVING, rows = 14) {
   return { width: size, height: size, data };
 }
 
+/**
+ * Worn paving seen from above, one repeating tile: the stone's own pale colour, washes of dirt and of grey over it with a dried rim,
+ * and here and there a patch of stones in thin pen. What the drawn streets (street-mesh.js) look like from the height at which they
+ * give way to the map's ground: its rows of slabs, five metres each, were another square altogether (Florence; Mac, check 51).
+ */
+export function* wornPatternSteps(size = 512, colour = PAVING, worn = PAVING_WORN, dirt = DIRT) {
+  let s = 77003;
+  const rand = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
+  // smooth noise that repeats: n cells to the tile
+  const noise = (n) => {
+    const v = Float32Array.from({ length: n * n }, rand), S = (t) => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const u = (x / size) * n, w = (y / size) * n, i = Math.floor(u), j = Math.floor(w), a = S(u - i), b = S(w - j), g = (p, q) => v[(q % n) * n + (p % n)];
+      return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
+    };
+  };
+  const rough = (n) => { const a = noise(n), b = noise(n * 2 + 1), c = noise(n * 5), d = noise(n * 11); return (x, y) => 0.5 * a(x, y) + 0.27 * b(x, y) + 0.15 * c(x, y) + 0.08 * d(x, y); };
+  const paper = [253, 248, 237], base = rgb(hex(colour)).map((v, q) => v + (paper[q] - v) * 0.5), pale = rgb(hex(worn)).map((v, q) => v + (paper[q] - v) * 0.5), earth = rgb(hex(dirt)), grey = [226, 220, 220], ink = rgb(INK), data = new Uint8Array(size * size * 4);
+  const washes = [[rough(9), 0.5, pale, 0.85, 0], [rough(13), 0.6, earth, 0.3, 0.2], [rough(17), 0.68, grey, 0.4, 0.14]];
+  const pen = new Float32Array(size * size), at = (x, y) => (((y % size) + size) % size) * size + (((x % size) + size) % size);
+  for (let i = 0; i < 26; i++) {   // a patch of whole stones, a few rows of a few
+    const cx = Math.floor(rand() * size), cy = Math.floor(rand() * size), rows = 1 + Math.floor(rand() * 3), o = 0.08 + 0.08 * rand();
+    for (let r = 0; r < rows; r++) {
+      let x = cx + Math.floor(rand() * 7);
+      for (let k = 0, n = 1 + Math.floor(rand() * 4); k < n; k++) {
+        const w = 6 + Math.floor(rand() * 5), y = cy + r * 5;
+        for (let q = 0; q <= w; q++) for (const p of [at(x + q, y), at(x + q, y + 5)]) pen[p] = o;
+        for (let q = 0; q <= 5; q++) for (const p of [at(x, y + q), at(x + w, y + q)]) pen[p] = o;
+        x += w;
+      }
+    }
+  }
+  for (let y = 0; y < size; y++) {
+    if (y % 16 === 15) yield;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x, c = [...base];
+      for (const [f, from, tint, much, rim] of washes) {
+        const v = f(x, y) - from;
+        if (v <= 0) continue;
+        const k = much * Math.min(1, v / 0.008) + rim * Math.max(0, 1 - v / 0.018);
+        for (let q = 0; q < 3; q++) c[q] += (tint[q] * (1 - 0.25 * (k > much ? 1 : 0)) - c[q]) * Math.min(1, k);
+      }
+      for (let q = 0; q < 3; q++) data[i * 4 + q] = Math.round(c[q] + (ink[q] - c[q]) * pen[i]);
+      data[i * 4 + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data };
+}
+
 /** The pen on open water: short curved strokes in little groups and pale brushed glints, a clear repeating tile.
  *  upright: drawn down the tile, for a town first seen looking east or west, so the waves lie across its view. */
 export function wavePattern(size = 512, upright = false) {
@@ -336,7 +385,7 @@ export function* townWashPixelsSteps(data, roofColour = ROOF[0]) {
 
 /** The ground's repeating pictures by name, so that a worker can be asked for one (town-work.js). */
 export const PICTURES = {
-  paving: pavingPatternSteps, earth: earthPatternSteps, slabs: function* (...a) { return slabPattern(...a); },
+  paving: pavingPatternSteps, earth: earthPatternSteps, worn: wornPatternSteps,
   yard: yardMarksSteps, beds: kitchenBedsSteps, hatch: function* () { return hatchPattern(); }, basoli: basoliPatternSteps, wash: washPatternSteps,
 };
 
@@ -390,6 +439,24 @@ const LATER = new Set(['m0-fields', 'm0-shadows', 'm0-shadow_edge', 'm0-water-st
  *  the zoom and the feature both, so its tiles cannot be cut once. */
 const groundGroup = (id) => (id === 'm0-edge-fade' ? null : LATER.has(id) ? 'm0-ground-later' : id.startsWith('m0-appia-') ? 'm0-ground-appia' : 'm0-ground');
 
+/**
+ * MapLibre draws a pattern twice as large on the ground each whole zoom step out, and with hills on the map each piece of ground is
+ * a kept picture that changes at once: Rome's meadows jumped to other tufts at zoom 17, 225 m up (Mac, check 51). Under
+ * HOLD_UNDER a ground pattern keeps the size on the ground it has there, and only pales, by its own opacity, on the way out.
+ */
+export const HOLD_UNDER = 17;
+export function holdPattern(map, id) {
+  const layer = map.getLayer?.(id);
+  if (typeof layer?.getCrossfadeParameters !== 'function') return;
+  const own = layer.getCrossfadeParameters.bind(layer);
+  layer.getCrossfadeParameters = () => {
+    const step = Math.floor(map.getZoom());
+    if (step >= HOLD_UNDER) return own();
+    const k = 2 ** (step - HOLD_UNDER);
+    return { fromScale: k, toScale: k, t: 1 };
+  };
+}
+
 /** Under this zoom the ground comes over in small parts: its first layers show from 12.5. Closer in it comes at once. */
 const PARTS_UNDER_ZOOM = 12;
 /** The map with every 'm0-' id written as another prefix, so several towns can lie on it at once, and the shapes of the
@@ -399,7 +466,7 @@ function renamed(map, prefix) {
   const paint = (p) => (p ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k.endsWith('-pattern') ? id(v) : v])) : p);
   const shapes = oneSource({
     getSource: (l) => map.getSource(id(l)), removeSource: (l) => map.removeSource(id(l)), addSource: (l, o) => (o.type === 'geojson' && l !== 'm0-edge-fade' ? addGroundSource(map, id(l), o) : map.addSource(id(l), o)),
-    addLayer: (l, before) => map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)),
+    addLayer: (l, before) => { map.addLayer({ ...(l.source === 'm0-edge-fade' ? l : groundLayer(l)), id: id(l.id), ...(typeof l.source === 'string' ? { source: id(l.source) } : {}), ...(l.paint ? { paint: paint(l.paint) } : {}) }, id(before)); if (l.paint?.['fill-pattern']) holdPattern(map, id(l.id)); },
   }, groundGroup, { inParts: () => (map.getZoom?.() ?? 99) < PARTS_UNDER_ZOOM });
   return {
     ...shapes,
@@ -637,7 +704,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   if (!data.sidewalk) add('dirt', { type: 'fill', paint: { 'fill-color': hex(dirt), 'fill-opacity': fadeIn(0.45) } });
   // Close in, the paving shows its stones (one repeating tile), the footways their long kerb stones.
   try {
-    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.slabs ? ['slabs', [512, paving, G.rows]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
+    image('m0-paving', ...(G.earth ? ['earth', [512, dirt, paving]] : G.slabs ? ['worn', [512, paving, pavingWorn, dirt]] : ['paving', [512, G.kind === 'setts' ? 38 : 20, paving]]), { pixelRatio: 2 });
     const stones = ['interpolate', ['linear'], ['zoom'], 16.4, 0, 17.4, 1];
     if (map.getSource('m0-open')) { map.addLayer({ id: 'm0-open-stones', source: 'm0-open', type: 'fill', minzoom: 16.4, filter: ['==', ['get', 'look'], 'paved'], paint: { 'fill-pattern': 'm0-paving', 'fill-opacity': stones } }, before); ids.push('m0-open-stones'); }
     for (const key of ['street', 'squares']) {

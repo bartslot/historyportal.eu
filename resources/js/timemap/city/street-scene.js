@@ -62,8 +62,8 @@ const QUARTER_LOW_M = 480;
 export const RING_EDGE_M = 170;
 /** The streets close by (street-mesh.js) go between these heights of the eye, metres: the map's own paving carries on. */
 const STREETS_TOP = [100, 150];
-/** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9). */
-export const RING_MERGE = 12;
+/** From high up, more ring tiles than this showing are drawn as one mesh instead (step 9), without what is turned away (round 52). */
+export const RING_MERGE = 3;
 /** The rows that are there for plan.json `dense` alone are drawn along the ground only within this of a tile's middle. */
 const DENSE_M = 620;
 /** ... and from over the walls, where one sees between them. */
@@ -245,6 +245,22 @@ export const shareOut = (list, n, weight) => {
   }
   return heaps.map((h) => h.items.sort((a, b) => a[0] - b[0]).map(([, x]) => x));
 };
+
+/**
+ * The triangles of corners from..to whose drawn side the eye can see from anywhere within `step` metres of where it is, into `out`
+ * from `n` on. Returns how many corners `out` holds then. (Walls and roofs of the far blocks are wound anyhow: their normal tells.)
+ * @param {THREE.BufferAttribute} P where the corners lie @param {THREE.Vector3} eye
+ */
+export function facing(P, from, to, eye, step, out, n = 0) {
+  const inter = P.isInterleavedBufferAttribute, a = P.array, w = inter ? P.data.stride : P.itemSize, o = inter ? P.offset : 0;
+  for (let v = from; v < to; v += 3) {
+    const i = v * w + o, j = i + w, k = j + w, x = a[i], y = a[i + 1], z = a[i + 2];
+    const ax = a[j] - x, ay = a[j + 1] - y, az = a[j + 2] - z, bx = a[k] - x, by = a[k + 1] - y, bz = a[k + 2] - z;
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    if (nx * (eye.x - x) + ny * (eye.y - y) + nz * (eye.z - z) > -step * Math.sqrt(nx * nx + ny * ny + nz * nz)) { out[n] = v; out[n + 1] = v + 1; out[n + 2] = v + 2; n += 3; }
+  }
+  return n;
+}
 
 /** The far tiles as one geometry, in their order (cull), copied as they are packed. */
 const joined = (list) => {
@@ -690,16 +706,18 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
         }, 0);
       }
       if (ringAll) {
-        // only the tiles in view of the one mesh: its blocks lie in the tiles' order, so an index over their stretches does it
-        const key = ringTiles.map((t) => (t.visible ? 1 : 0)).join('');
-        if (key !== ringAll.userData.key) {
-          ringAll.userData.key = key;
-          const g = ringAll.geometry;
-          if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.getAttribute('position').count), 1));
+        // only the tiles in view of the one mesh, and in them only what is turned to the eye: from high up they cost most of all
+        // (4 ms a frame over Rome; Mac, check 51). Asked again once the eye has moved a tenth of its height
+        const d = ringAll.userData, step = Math.max(15, 0.1 * eye.y), key = ringTiles.map((t) => (t.visible ? 1 : 0)).join('');
+        if (key !== d.key || !d.eye || d.eye.distanceTo(eye) > 0.9 * d.step) {
+          Object.assign(d, { key, step, eye: eye.clone() });
+          const g = ringAll.geometry, P = g.getAttribute('position');
+          if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(P.count), 1));
           let n = 0, at = 0;
-          for (const t of ringTiles) { const c = t.geometry.getAttribute('position').count; if (t.visible) for (let v = at; v < at + c; v++) g.index.array[n++] = v; at += c; }
+          for (const t of ringTiles) { const c = t.geometry.getAttribute('position').count; if (t.visible) n = facing(P, at, at + c, eye, step, g.index.array, n); at += c; }
           g.setDrawRange(0, n);
           g.userData.shown = n / 3;
+          g.index.clearUpdateRanges(); g.index.addUpdateRange(0, n);
           g.index.needsUpdate = true;
         }
         for (const t of ringTiles) t.visible = false;

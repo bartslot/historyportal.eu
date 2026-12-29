@@ -122,6 +122,12 @@ export function* shoreFieldSteps(plan, water, local, walled = () => false) {
       for (let y = j; y < Math.min(H, j + C); y++) for (let x = i; x < Math.min(W, i + C); x++) earth[y * W + x] = 0;
     }
   }
+  // nor is there any bank where a street comes down to the water: from high up its own stones are not drawn, and the landing of
+  // Baghdad's bridge lay under the grass (Mac, check 51)
+  const road = new Uint8Array(W * H);
+  for (const g of [plan.street, plan.squares]) for (const poly of polysOf(g)) yield* fill(road, W, H, T(poly.map((r) => r.map(local))));
+  for (let k = 0; k < W * H; k++) if (road[k] && !wet[k]) earth[k] = 0;
+  yield;
   const data = new Uint8Array(W * H * 4), sign = (d, inside) => (inside ? 128 + d * 0.498 : 127 - d * 0.498);
   for (let k = 0; k < W * H; k++) {
     if (k % 200000 === 199999) yield;
