@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('location', { origin: 'http://test', search: '' });
-const { addCityPack, addShipCredit, ARRIVE_ZOOM, citiesToKeep, cityIsNear, removeCityPack } = await import('../city-pack.js');
+const { addCityPack, addShipCredit, ARRIVE_ZOOM, citiesToKeep, cityIsNear, cityIds, removeCityPack, turnWaves } = await import('../city-pack.js');
 const { CITIES } = await import('../../map-landmarks.js');
 
 const city = (id) => CITIES.find((c) => c.id === id);
@@ -47,4 +47,19 @@ describe('only the town the class is near has its ground on the map', () => {
       expect([...map.layers.keys(), ...map.sources.keys()]).toEqual([]);
     }
   });
+});
+
+it("the open sea's waves lie level again after a turn, and do not waver at the diagonal", () => {
+  const map = fakeMap(), c = city('constantinople'), { water } = cityIds(c), set = [];
+  map.setPaintProperty = (id, k, v) => { set.push(id); map.layers.get(id).paint = { ...map.layers.get(id).paint, [k]: v }; };
+  addCityPack(map, c);
+  const shown = () => ['waves', 'waves-up'].filter((k) => map.layers.get(`${water}-${k}`).paint['fill-opacity'].at(-1) === 1);
+  expect(shown()).toEqual(['waves-up']);      // first seen looking east
+  turnWaves(map, c, 180);
+  expect(shown()).toEqual(['waves']);
+  set.length = 0;
+  turnWaves(map, c, 134); turnWaves(map, c, 138);
+  expect(set).toEqual([]);
+  turnWaves(map, c, 100);
+  expect(shown()).toEqual(['waves-up']);
 });

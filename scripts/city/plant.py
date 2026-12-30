@@ -19,6 +19,8 @@ from shapely.geometry import LineString, Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
+import seaward
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 # plants.js CROWN_REACH: the crown's reach as a share of the height (broadleaf: the widest of those it is drawn as)
 REACH = dict(palm=0.2, sycamore=0.26, cypress=0.08, olive=0.2, broadleaf=0.22, poplar=0.06, plane=0.2, orange=0.18, tamarisk=0.18, pine=0.2)
@@ -192,6 +194,7 @@ def build(city):
     new = sow(plan, water, RULES[city])
     before = len(plan['trees'])
     plan['trees'] += new
+    seaward.put(city, plan)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(json.dumps(plan, separators=(',', ':')))
     print(f'{city}: {before} trees, {len(new)} sown')

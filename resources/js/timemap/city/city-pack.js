@@ -35,6 +35,20 @@ export function citiesToKeep(cities, there, view, stands, ahead = null) {
   return wanted.length ? wanted : there.filter((id) => cities.some((c) => c.id === id && stands(c)));
 }
 
+const WAVES = (on) => ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, on ? 1 : 0];
+/** Which way the waves of the map's own water lie: across a view to the east or west (true) or to the north or south. was: how they lie now; they turn only well past the diagonal. */
+export const wavesAcross = (bearing, was) => { const s = Math.abs(Math.sin((bearing * Math.PI) / 180)); return was === true ? s > 0.57 : was === false ? s > 0.82 : s > 0.7071; };
+const lying = new WeakMap();   // map -> {water id: across}
+/** After a turn the open sea's waves lie level again, like the strokes along the shore (shore-mesh.js lookTurner); the one laying pales as the other comes. */
+export function turnWaves(map, c, bearing) {
+  const { water } = cityIds(c), all = lying.get(map), was = all?.[water];
+  if (was === undefined || !map.getLayer(`${water}-waves-up`)) return;
+  const across = wavesAcross(bearing, was);
+  if (across === was) return;
+  all[water] = across;
+  for (const up of [false, true]) map.setPaintProperty(`${water}-waves${up ? '-up' : ''}`, 'fill-opacity', WAVES(up === across));
+}
+
 /** Put a town's hills and water on the map (Water as the close-up coast paints it, hills as a watercolour hillshade). */
 export function addCityPack(map, c, beforeId) {
   const { dem, water } = cityIds(c), waterColour = styleOf(c.id)?.water ?? WATER;
@@ -86,13 +100,17 @@ export function addCityPack(map, c, beforeId) {
       }), before);
       // the pen's waves on it, close up, where the town has a water of its own (styles.js)
       if (styleOf(c.id)?.water) {
-        const across = Math.abs(Math.sin(((c.view?.bearing ?? 0) * Math.PI) / 180)) > 0.7, waves = across ? 'city-waves-up' : 'city-waves';
-        if (!map.hasImage(waves)) map.addImage(waves, wavePattern(512, across), { pixelRatio: 2 });
-        map.addLayer(groundLayer({
-          id: `${water}-waves`, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
-          paint: { 'fill-pattern': waves, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 1] },
-        }), before);
-        holdPattern(map, `${water}-waves`);
+        const across = wavesAcross(c.view?.bearing ?? 0, null);
+        for (const up of [false, true]) {
+          const image = up ? 'city-waves-up' : 'city-waves', id = `${water}-waves${up ? '-up' : ''}`;
+          if (!map.hasImage(image)) map.addImage(image, wavePattern(512, up), { pixelRatio: 2 });
+          map.addLayer(groundLayer({
+            id, type: 'fill', source: water, minzoom: 15.5, filter: ['==', ['get', 'kind'], 'area'],
+            paint: { 'fill-pattern': image, 'fill-opacity': WAVES(up === across), 'fill-opacity-transition': { duration: 1200, delay: 0 } },
+          }), before);
+          holdPattern(map, id);
+        }
+        lying.set(map, { ...lying.get(map), [water]: across });
       }
       // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker
       if (styleOf(c.id)?.water) for (const [k, m, o] of [['deep', 1.6, 0.3], ['shade', 5, 0.16]]) {
@@ -131,6 +149,6 @@ export function addShipCredit(map, c, line) {
 /** Take a town's hills, water and ship credit off the map again. The map must not stand on its hills any more. */
 export function removeCityPack(map, c) {
   const { dem, water, ships } = cityIds(c);
-  for (const id of [`${dem}-shade`, ...['land', 'paved', 'area', 'waves', 'deep', 'shade', 'river', 'ink'].map((k) => `${water}-${k}`), ships]) if (map.getLayer(id)) map.removeLayer(id);
+  for (const id of [`${dem}-shade`, ...['land', 'paved', 'area', 'waves', 'waves-up', 'deep', 'shade', 'river', 'ink'].map((k) => `${water}-${k}`), ships]) if (map.getLayer(id)) map.removeLayer(id);
   for (const id of [dem, `${dem}-shade`, water, ships]) if (map.getSource(id)) map.removeSource(id);
 }

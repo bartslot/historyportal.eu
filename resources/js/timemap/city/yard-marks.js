@@ -50,7 +50,7 @@ function sheet(size) {
  * tufts of grass, small stones with their shaded side, a few loose strokes of the pen. Clear between them.
  * green: how much grass, 0 where nothing grows.
  */
-export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc', yard = '#eadcbd', green = 1) {
+export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc', yard = '#eadcbd', green = 1, even = false) {
   const { data, dab, line } = sheet(size), ink = rgb(INK), earth = lerp(rgb(dirt), [168, 118, 68], 0.42), pale = lerp(rgb(yard), [255, 251, 240], 0.75);
   const grass = lerp(rgb(garden), [140, 158, 84], 0.55), leaf = [112, 128, 62];
   const field = (u, v, k) => closing(u, v, 3, k) * 0.55 + closing(u, v, 7, k + 1) * 0.3 + closing(u, v, 17, k + 2) * 0.15;
@@ -59,6 +59,10 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
     if (y % 6 === 5) yield;
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size, e = field(u, v, 11), g = field(u, v, 31), p = field(u, v, 51), tooth = closing(u, v, 128, 71) - 0.5;
+      if (even) {   // one ground alone, grass or earth, for ground that lies open and wide: its washes are laid over it as shapes that do not repeat (grassPatches)
+        G[y * size + x] = green > 0 ? 1 : 0; dab(x, y, green > 0 ? grass : rgb(yard), 1); dab(x, y, green > 0 ? [226, 214, 160] : pale, 0.34 + 0.12 * tooth);
+        continue;
+      }
       G[y * size + x] = g;
       // each wash flat, its rim (the last hundredth of the field before its edge) darker; the paler one is the worn path
       const wash = (f, at, c, a) => { if (f > at) { const rim = f < at + 0.012 ? 1 : 0; dab(x, y, c, Math.min(1, a * (1 + 0.30 * tooth) + 0.20 * rim)); } };
@@ -195,22 +199,24 @@ export function treeShade(trees = [], standing = null) {
 }
 
 /**
- * Worn earth in the grass: blots, each its own size and outline, no two at the same distance. A town whose open ground is one
- * wide green sheet (Babylon) showed the sheet's repeat from above (Mac, check 67); a blot falls on another part of it every time.
- * @param {number[][]} ring lng/lat, the ground the grass covers @param {number[]} origin @param {number} share 0..1, how many of the places have one
+ * Grass on dry ground: patches, each its own size and torn outline, that run together in places. On a town's one wide open
+ * ground (Babylon) a sheet with grass and earth in it showed its repeat from above (Mac, checks 67 and 68).
+ * @param {number[][]} ring lng/lat, the ground they lie on @param {number[]} origin @param {number} share 0..1, how many of the places have one
+ * @param {number} [cell] metres between them @param {number} [salt] @param {{type: string, coordinates: any[]}} [bare] (multi)polygon where none grows
  * @returns {number[][][][]} the coordinates of a MultiPolygon
  */
-export function baldSpots(ring, origin, share, cell = 46) {
+export function grassPatches(ring, origin, share, cell = 46, salt = 0, bare = null) {
   const kx = 111320 * Math.cos((origin[1] * Math.PI) / 180), ky = 110574, at = ring.map(([x, y]) => [(x - origin[0]) * kx, (y - origin[1]) * ky]);
-  const inside = (x, y) => { let c = false; for (let i = 0, j = at.length - 1; i < at.length; j = i++) if ((at[i][1] > y) !== (at[j][1] > y) && x < ((at[j][0] - at[i][0]) * (y - at[i][1])) / (at[j][1] - at[i][1]) + at[i][0]) c = !c; return c; };
+  const local = (r) => r.map(([x, y]) => [(x - origin[0]) * kx, (y - origin[1]) * ky]), courts = !bare ? [] : (bare.type === 'Polygon' ? [bare.coordinates] : bare.coordinates).map((p) => local(p[0]));
+  const within = (at, x, y) => { let c = false; for (let i = 0, j = at.length - 1; i < at.length; j = i++) if ((at[i][1] > y) !== (at[j][1] > y) && x < ((at[j][0] - at[i][0]) * (y - at[i][1])) / (at[j][1] - at[i][1]) + at[i][0]) c = !c; return c; }, inside = (x, y) => within(at, x, y) && !courts.some((r) => within(r, x, y));
   const xs = at.map((q) => q[0]), ys = at.map((q) => q[1]), span = (v) => [Math.floor(Math.min(...v) / cell), Math.ceil(Math.max(...v) / cell)], [i0, i1] = span(xs), [j0, j1] = span(ys), out = [];
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-    const r = (k) => hash(i, j, 200 + k);
+    const r = (k) => hash(i, j, 200 + salt + k);
     // they come together in places and leave others green
-    if (r(1) > share * (0.4 + 1.2 * hash(Math.floor(i / 3), Math.floor(j / 3), 199))) continue;
-    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.12 + 0.36 * r(4) * r(4)), long = 1 + 0.9 * r(5), turn = r(6) * Math.PI, n = 40, blot = [];
+    if (r(1) > share * (0.4 + 1.2 * hash(Math.floor(i / 3), Math.floor(j / 3), 199 + salt))) continue;
+    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.3 + 0.45 * r(4)), long = 1 + 0.45 * r(5), turn = r(6) * Math.PI, n = 56, blot = [];
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * 2 * Math.PI, u = k / n, q = R * (0.62 + 0.75 * closing(u, 0, 4, 211 + i * 7 + j * 13) + 0.3 * closing(u, 0, 11, 223 + i * 5 + j * 3) + 0.12 * closing(u, 0, 29, 227 + i + j)) * 0.8;
+      const a = (k / n) * 2 * Math.PI, u = k / n, q = R * (0.25 + 1.0 * closing(u, 0, 5, 211 + salt + i * 7 + j * 13) + 0.5 * closing(u, 0, 11, 223 + salt + i * 5 + j * 3) + 0.22 * closing(u, 0, 27, 227 + salt + i + j)) * 0.85;
       const px = Math.cos(a) * q * long, py = (Math.sin(a) * q) / long;
       blot.push([x + px * Math.cos(turn) - py * Math.sin(turn), y + px * Math.sin(turn) + py * Math.cos(turn)]);
     }

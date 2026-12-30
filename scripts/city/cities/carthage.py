@@ -24,8 +24,8 @@ R, RI = 162, 62
 HB = 196.0                                            # the way out: from the round basin to the long one and the sea
 d = lambda r, b: (hx + math.sin(math.radians(b)) * r, hy + math.cos(math.radians(b)) * r)
 lx, ly = d(R + 34 + 200, HB)
-long_ = rect(lx, ly, 400, 132, HB)
-ways = [LineString([d(R - 6, HB), d(R + 40, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
+long_ = rect(*d(R + 34 + 210, HB), 380, 132, HB)      # it begins outside the ring's wall, whose ends stood in its water (Mac, check 68)
+ways = [LineString([d(R - 6, HB), d(R + 60, HB)]).buffer(11, cap_style=2), LineString([d(R + 34 + 330, HB), d(R + 34 + 400, HB), (d(R + 470, HB)[0] + 60, d(R + 470, HB)[1] - 6), (d(R + 470, HB)[0] + 420, d(R + 470, HB)[1] - 60)]).buffer(11, cap_style=2)]
 basin = circle(hx, hy, R, 90).difference(circle(hx, hy, RI, 60))
 C.sea = unary_union([sea.difference(circle(hx, hy, R + 58, 90)), basin, long_] + ways).buffer(0)   # today's lagoon covers half of the island, and showed between the sheds and the ring's wall
 C.sea = C.sea.difference(LineString([d(RI - 40, HB + 180), d(R + 8, HB + 180)]).buffer(6, cap_style=2))   # the causeway to the island: 12 m wide, on its north side (docs/city-plans.md, round 45)
@@ -66,7 +66,7 @@ for k, (a, b) in enumerate(((HB + 14, HB + 166), (HB + 194, HB + 346))):
     sheds(f'Island sheds {k + 1}', RI - 32, RI - 3, a, b, 8, False)
 C.add(circle(hx, hy, R + 38), kind='clear')   # no far house on the island or among the sheds
 C.mark("The Admiral's house", (hx, hy), HB, [dict(t='cyl', r=16, n=8, y0=0, y1=10, c=WHITE, win=dict(w=1.4, h=2.4, step=5, y=[2, 6], shape='rect')), dict(t='cyl', r=9, n=8, y0=10, y1=17, c=PALE, win=dict(w=1.2, h=2.2, step=5, y=12, shape='rect')), dict(t='cyl', r=9.8, n=8, y0=17, y1=18.4, c=WHITE, merlon='step')], 19, c=WHITE, on='zero')
-wall = LineString([d(R + 44, HB + 14 + (332) * i / 36) for i in range(37)])
+wall = LineString([d(R + 44, HB + 6 + 348 * i / 36) for i in range(37)])
 C.wall_line('Harbour wall', wall, 8, 3, None, 'step', seg=180, c=OCHRE)
 for s in (-1, 1):
     x, y = lx + math.cos(math.radians(HB)) * s * 82, ly - math.sin(math.radians(HB)) * s * 82

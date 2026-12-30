@@ -189,6 +189,15 @@ def build_terrain(bbox, out, pmtiles, close_bbox=None, close_maxzoom=None):
     print(f'terrain: {len(jobs)} tiles, {os.path.getsize(out) / 1e6:.2f} MB')
 
 
+def water_and_shore(water, bbox):
+    """The water, and where it meets land: the edge of the cut-out is no coast, and drew a straight pen line through the sea south of Ostia."""
+    from shapely.geometry import box, mapping
+    w, s, e, n = bbox
+    shore = water.boundary.difference(box(w, s, e, n).boundary.buffer(1e-5))
+    return [{'type': 'Feature', 'properties': {'kind': 'area', 'noink': True}, 'geometry': mapping(water)},
+            {'type': 'Feature', 'properties': {'kind': 'shore'}, 'geometry': mapping(shore)}]
+
+
 def build_water(bbox, out):
     import pyarrow.compute as pc
     import pyarrow.dataset as ds
@@ -216,7 +225,7 @@ def build_water(bbox, out):
     keep = [p for p in polys if (near_river is not None and p.intersects(near_river)) or p.area * m2 > 5e4]
     feats = []
     if keep:
-        feats.append({'type': 'Feature', 'properties': {'kind': 'area'}, 'geometry': mapping(ops.unary_union(keep).simplify(0.00003))})
+        feats.extend(water_and_shore(ops.unary_union(keep).simplify(0.00003), bbox))
     for l, name in lines:
         feats.append({'type': 'Feature', 'properties': {'kind': 'river', 'name': name}, 'geometry': mapping(l.simplify(0.00003))})
     text = json.dumps({'type': 'FeatureCollection', 'features': feats}, separators=(',', ':'))

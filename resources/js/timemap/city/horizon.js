@@ -174,14 +174,16 @@ void main() {
     }
     col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
   }
+  vec3 rest = uFoot;     // what is there where the hills do not show
   if (el < 0.0) {
     // the far shore: a strip of paper, then the sea in a thin wash with a wavering edge (a flat cream band stood between Carthage's sea and its hills)
     float shore = -0.05 - 0.10 * vnoise(vec2(az * 0.9, 12.0)) - 0.05 * vnoise(vec2(az * 4.0, 15.0));
     vec3 under = mix(uFoot, uSea, uPlain > 0.5 ? 1.0 - smoothstep(-2.4, -0.2, el) : clamp((shore - el) / px + 0.5, 0.0, 1.0));   // a plain: the ground's own tone comes up through the air, with no edge
+    if (uPlain < 0.5) rest = under;                  // an open sea reaches the horizon from any height (Venice from 200 m: a pale band; Mac, check 68)
     col = vec4(mix(under, col.rgb, col.a * smoothstep(-0.25, 0.0, el)), 1.0);
   }                      // under the horizon line, whatever the map leaves open
   if (col.a < 0.004) discard;
-  gl_FragColor = vec4(mix(uFoot, col.rgb, uShow), col.a);
+  gl_FragColor = vec4(mix(rest, col.rgb, uShow), col.a);
   #include <colorspace_fragment>
 }`;
 const LOW = { palms: 1, copses: 2, shore: 3 };

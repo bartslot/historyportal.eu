@@ -13,7 +13,7 @@ import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { FADE_S } from './city/lod-fade.js';
 import { addStreetGround, cutOnce } from './city/ground-style.js';
-import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack } from './city/city-pack.js';
+import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack, turnWaves } from './city/city-pack.js';
 import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -558,6 +558,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   const settled = settleGround(map);
   map.on('moveend', updateTerrain);
   map.on('zoomend', updateTerrain);
+  map.on('moveend', () => { for (const c of CITIES) if (packs.has(c.id)) turnWaves(map, c, map.getBearing()); });
   const onWay = () => arrive(keptCities());   // the ground comes on during the way in, the hills rise at its end
   if (!streetTest) map.on('move', onWay);
   if (streetTest) { map.on('zoom', updateTerrain); map.on('move', updateTerrain); }   // move: gliding into the city, the hills stayed off until the glide ended

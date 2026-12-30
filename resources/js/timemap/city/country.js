@@ -26,7 +26,7 @@ const within = (g, lng, lat) => (g.type === 'Polygon' ? [g.coordinates] : g.coor
 export function* fieldsSteps(data, { garden, dirt, yard, green = 0.55 } = {}) {
   const field = yield* planFieldSteps(data), [ox, oy] = data.origin, kx = 111320 * Math.cos((oy * Math.PI) / 180), ky = 110574;
   const greens = [mix(garden, '#a9b970', 0.45), mix(garden, '#8fa765', 0.4), mix(garden, '#c9cf8c', 0.6)], earths = [mix(dirt, '#d9b67c', 0.45), mix(yard, '#fff6df', 0.5), mix(dirt, '#c79a68', 0.4), mix(yard, '#d8c383', 0.5)];
-  const town = [data.clear, data.dense, data.quarter?.area].filter(Boolean);   // ground inside the town: open, or built over (there were fields within Baghdad's round wall)
+  const town = [data.clear, data.dense, data.quarter?.area, data.seaward].filter(Boolean);   // ground inside the town: open, or built over (there were fields within Baghdad's round wall)
   const features = [], cm = (v) => Math.round(v * 1e6) / 1e6;
   const cx = field.x0 + (field.w * field.cell) / 2, cz = field.z0 + (field.h * field.cell) / 2, half = (Math.max(field.w, field.h) * field.cell) / 2;
   let n = 0;
