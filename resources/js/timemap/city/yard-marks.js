@@ -59,6 +59,7 @@ export function* yardMarksSteps(size = 512, garden = '#d9e3bd', dirt = '#ecdcbc'
     if (y % 6 === 5) yield;
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size, e = field(u, v, 11), g = field(u, v, 31), p = field(u, v, 51), tooth = closing(u, v, 128, 71) - 0.5;
+      if (even === 'ink') continue;   // the stones and strokes alone, to lay over washes
       if (even) {   // one ground alone, grass or earth, for ground that lies open and wide: its washes are laid over it as shapes that do not repeat (grassPatches)
         G[y * size + x] = green > 0 ? 1 : 0; dab(x, y, green > 0 ? grass : rgb(yard), 1); dab(x, y, green > 0 ? [226, 214, 160] : pale, 0.34 + 0.12 * tooth);
         continue;
@@ -214,7 +215,7 @@ export function grassPatches(ring, origin, share, cell = 46, salt = 0, bare = nu
     const r = (k) => hash(i, j, 200 + salt + k);
     // they come together in places and leave others green
     if (r(1) > share * (0.4 + 1.2 * hash(Math.floor(i / 3), Math.floor(j / 3), 199 + salt))) continue;
-    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.3 + 0.45 * r(4)), long = 1 + 0.45 * r(5), turn = r(6) * Math.PI, n = 56, blot = [];
+    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.3 + 0.45 * r(4)), long = 1 + 0.45 * r(5), turn = r(6) * Math.PI, n = Math.max(26, Math.min(56, Math.round(R * 2.4))), blot = [];
     for (let k = 0; k < n; k++) {
       const a = (k / n) * 2 * Math.PI, u = k / n, q = R * (0.25 + 1.0 * closing(u, 0, 5, 211 + salt + i * 7 + j * 13) + 0.5 * closing(u, 0, 11, 223 + salt + i * 5 + j * 3) + 0.22 * closing(u, 0, 27, 227 + salt + i + j)) * 0.85;
       const px = Math.cos(a) * q * long, py = (Math.sin(a) * q) / long;
@@ -245,4 +246,29 @@ export function tornRing(ring, origin, out = 16) {
     gone += legs[i];
   });
   return [...fine, fine[0]];
+}
+
+/**
+ * The washes of a town's open ground and the grass on it, as shapes.
+ * @param {object} data plan.json (origin, clear) @param {{ring?: number[][], grass?: number, wide?: number[][]}} o ring: the ground among
+ *   the plan's houses, grass: how much of it is grown over; wide: the ground on past the last houses
+ * @returns {Generator<void, {ring: object, wide: object}>} feature collections, k: 'brown' | 'pale' | 'grass' | 'ground' (the whole)
+ */
+export function* patchesSteps(data, { ring, grass = 0, wide } = {}) {
+  const out = {};
+  const lay = function* (key, on, sorts) {
+    const features = [];
+    for (const [k, sizes, bare] of sorts) {
+      const coordinates = [];
+      for (const [cell, salt, share] of sizes) { for (const p of grassPatches(on, data.origin, share, cell, salt, bare)) coordinates.push(p.map((r) => r.map(([x, y]) => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6]))); yield; }
+      features.push({ type: 'Feature', properties: { k }, geometry: { type: 'MultiPolygon', coordinates } });
+    }
+    out[key] = { type: 'FeatureCollection', features };
+  };
+  if (ring) yield* lay('ring', ring, [['brown', [[54, 1200, 0.8], [27, 1500, 0.7]]], ['pale', [[44, 1800, 0.38], [22, 2100, 0.3]]], ['grass', [[46, 0, grass], [30, 300, grass * 0.8], [17, 600, grass * 0.5]], data.clear]]);
+  if (wide) {
+    yield* lay('wide', wide, [['brown', [[70, 2400, 0.8], [38, 2700, 0.55]]], ['pale', [[52, 3000, 0.42]]]]);
+    out.wide.features.push({ type: 'Feature', properties: { k: 'ground' }, geometry: { type: 'Polygon', coordinates: [wide] } });
+  }
+  return out;
 }

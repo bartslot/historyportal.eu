@@ -10,6 +10,7 @@ import { heightSampler, townHeights } from './dem-heights.js';
 import { planField, fieldData } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
 import { fieldsSteps } from './country.js';
+import { patchesSteps } from './yard-marks.js';
 import { appiaShadows } from './appia-ground.js';
 import { drain, PICTURES, townWashPixelsSteps } from './ground-style.js';
 
@@ -40,6 +41,7 @@ export const GROUND_WORK = {
   picture: (_, { name, args }) => drain(PICTURES[name](...args)),
   washes: (data, { roof }) => drain(townWashPixelsSteps(data, roof)),
   fields: (data, look) => drain(fieldsSteps(data, look)),
+  patches: (data, o) => drain(patchesSteps(data, o)),
   field: (data) => fieldData(planField(data)),
   shadows: (data) => appiaShadows(data),
   wet: (data, { bearing }, water) => (water ? drain(waterShadeSteps(data, water, bearing)) : null),

@@ -461,3 +461,5 @@ Round 67: the open ground between Baghdad's walls is worn earth with stones; how
 Round 68: round the towns the open ground is worn earth with stones (`wear` in ground-style.js), in Babylon the grass lies on it in patches (`patches`); how it looked is a guess.
 
 Round 69: in Babylon the open ground is bare earth in washes, the grass on it in patches (`patches` in styles.js), none in the palace courts; a guess, like the green round Paris. Off Constantinople, Carthage and Hormuz no fields lie on the sea past the edge of our map (seaward.py: open water at that edge is taken to run on).
+
+Round 70: the worn earth in and round every town lies in washes that never repeat (`patchesSteps` in yard-marks.js); how it looked is a guess. Close up, the map's own sea takes the town's water colour.

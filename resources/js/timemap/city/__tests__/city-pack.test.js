@@ -50,16 +50,35 @@ describe('only the town the class is near has its ground on the map', () => {
 });
 
 it("the open sea's waves lie level again after a turn, and do not waver at the diagonal", () => {
+  vi.useFakeTimers();
+  let fresh = 0;
   const map = fakeMap(), c = city('constantinople'), { water } = cityIds(c), set = [];
   map.setPaintProperty = (id, k, v) => { set.push(id); map.layers.get(id).paint = { ...map.layers.get(id).paint, [k]: v }; };
+  map.terrain = { tileManager: { releaseAllRTT: () => { fresh++; } } };
   addCityPack(map, c);
   const shown = () => ['waves', 'waves-up'].filter((k) => map.layers.get(`${water}-${k}`).paint['fill-opacity'].at(-1) === 1);
   expect(shown()).toEqual(['waves-up']);      // first seen looking east
   turnWaves(map, c, 180);
+  expect(shown()).toEqual([]);                // half way
+  vi.runAllTimers();
   expect(shown()).toEqual(['waves']);
+  expect(fresh).toBe(4);                      // the ground's pictures made anew at each step
   set.length = 0;
   turnWaves(map, c, 134); turnWaves(map, c, 138);
   expect(set).toEqual([]);
   turnWaves(map, c, 100);
+  vi.runAllTimers();
   expect(shown()).toEqual(['waves-up']);
+  vi.useRealTimers();
+});
+
+it("the map's own sea takes the town's colour close up, and gets its own back", () => {
+  const map = fakeMap(), c = city('venice'), sea = { id: 'detail-sea', source: 'w', paint: { 'fill-color': '#6babbc' } };
+  map.sources.set('w', {}); map.addLayer(sea);
+  map.getPaintProperty = (id, k) => map.layers.get(id).paint[k];
+  map.setPaintProperty = (id, k, v) => { map.layers.get(id).paint = { ...map.layers.get(id).paint, [k]: v }; };
+  addCityPack(map, c);
+  expect(sea.paint['fill-color'].at(-1)).toBe('#8cc0b8');
+  removeCityPack(map, c);
+  expect(sea.paint['fill-color']).toBe('#6babbc');
 });

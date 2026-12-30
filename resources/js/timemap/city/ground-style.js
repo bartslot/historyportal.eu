@@ -4,7 +4,7 @@ import { oneSource } from './one-source.js';
 import { keepField, planFieldSteps } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
 import { fieldsSteps } from './country.js';
-import { grassPatches, tornRing, yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from './yard-marks.js';
+import { patchesSteps, tornRing, yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from './yard-marks.js';
 import { addAppiaGroundNear, appiaShadowsSteps, appiaBands, basoliPatternSteps, keepAppiaShadows, washPatternSteps } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF, PAINT_LIGHT } from './palette.js';
 
@@ -601,6 +601,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // pieces (strips along a wall, corners no yard took) in the yards' own washes, or it stays the map's flat paper
   // (round 3: with a water too, under it: Florence's and Venice's edges lay bare)
   const waterId = `city-water-${opts.city ?? data.city}-area`, underWater = map.getLayer(waterId) ? waterId : before;
+  const patchy = {};   // where the ground's own shapes come (patchesSteps)
   if (data.yards && data.origin) {
     const ring = townRings(data, 2, 15)[1];
     map.addSource('m0-bare', { type: 'geojson', data: feature({ type: 'Polygon', coordinates: [tornRing(ring, data.origin)] }) });
@@ -609,17 +610,19 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addLayer({ id: 'm0-bare-marks', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': marks, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-bare-marks');
     // dry ground, the grass on it in shapes that nowhere repeat (one sheet with both showed its rows from 50 m; Mac, check 68), and none in the courts of the palaces
-    if (G.patches && !map.getSource('m0-patches')) {
-      const grow = [[46, 0, G.patches], [30, 300, G.patches * 0.8], [17, 600, G.patches * 0.5]].flatMap(([cell, salt, share]) => grassPatches(ring, data.origin, share, cell, salt, data.clear));
-      const wash = (sizes) => sizes.flatMap(([cell, salt, share]) => grassPatches(ring, data.origin, share, cell, salt));
-      const lie = [['brown', wash([[54, 1200, 0.8], [27, 1500, 0.7]])], ['pale', wash([[44, 1800, 0.6], [22, 2100, 0.5]])], ['grass', grow]];
-      map.addSource('m0-patches', { type: 'geojson', data: { type: 'FeatureCollection', features: lie.map(([k, coordinates]) => ({ type: 'Feature', properties: { k }, geometry: { type: 'MultiPolygon', coordinates } })) } });
+    if (G.patches && !map.getSource('m0-patches')) {   // (worked out in the helper: 0.2 s; see below)
+      patchy.ring = ring; patchy.grass = G.patches;
+      map.addSource('m0-patches', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       const is = (k) => ['==', ['get', 'k'], k], to = (v) => ['interpolate', ['linear'], ['zoom'], 16, 0, 17, v];
       for (const [k, colour, o] of [['brown', '#c79a66', 0.36], ['pale', '#fbf0d8', 0.55]]) {
         map.addLayer({ id: `m0-patches-${k}`, source: 'm0-patches', type: 'fill', minzoom: 16, filter: is(k), paint: { 'fill-color': colour, 'fill-opacity': to(o), 'fill-antialias': false } }, underWater);
         map.addLayer({ id: `m0-patches-${k}-rim`, source: 'm0-patches', type: 'line', minzoom: 16, filter: is(k), paint: { 'line-color': '#b1875a', 'line-opacity': to(k === 'brown' ? 0.38 : 0.2), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 0.4, 19, 1.4, 21, 3] } }, underWater);
         ids.push(`m0-patches-${k}`, `m0-patches-${k}-rim`);
       }
+      // the stones and the strokes of the pen once more, on top: under the washes the courts looked smooth from close by (Mac, check 69)
+      image('m0-ink-marks', 'yard', [512, garden, dirt, yard, 0, 'ink'], { pixelRatio: 2 });
+      map.addLayer({ id: 'm0-patches-ink', source: 'm0-bare', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-ink-marks', 'fill-opacity': to(0.9), 'fill-antialias': false } }, underWater);
+      ids.push('m0-patches-ink');
       image('m0-grass-marks', 'yard', [512, garden, dirt, yard, 1, true], { pixelRatio: 2 });
       map.addLayer({ id: 'm0-patches-grass', source: 'm0-patches', type: 'fill', minzoom: 16, filter: is('grass'), paint: { 'fill-pattern': 'm0-grass-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 1], 'fill-antialias': false } }, underWater);
       ids.push('m0-patches-grass');
@@ -641,15 +644,26 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addSource('m0-fields', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const from = map.getLayer('m0-bare-marks') ? 'm0-bare-marks' : underWater, show = (o) => ['interpolate', ['linear'], ['zoom'], 14.5, 0, 16.5, o];
     if (G.fields) {   // worn earth on past the last houses, thinner ring by ring: from above it was one flat colour round the palaces of Babylon (Rome has its own country)
-      const marks = G.lush ? 'm0-lush-marks' : 'm0-trodden-marks';   // lush: a northern town, grass in it (round Paris it looked dry; Mac, check 68)
-      image(marks, 'yard', [512, garden, dirt, yard, G.lush ?? 0], { pixelRatio: 2 });
-      map.addSource('m0-wear', { type: 'geojson', data: { type: 'FeatureCollection', features: townRings(data, 5, 900).slice(1).map((ring) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } })) } });
+      const marks = G.lush ? 'm0-lush-marks' : 'm0-earth-marks', rings = townRings(data, 5, 900);   // lush: a northern town, grass in it (round Paris it looked dry; Mac, check 68)
+      image(marks, 'yard', [512, garden, dirt, yard, G.lush ?? 0, !G.lush], { pixelRatio: 2 });
+      map.addSource('m0-wear', { type: 'geojson', data: { type: 'FeatureCollection', features: rings.slice(1).map((ring) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } })) } });
       map.addLayer({ id: 'm0-wear-marks', source: 'm0-wear', type: 'fill', minzoom: 16, paint: { 'fill-pattern': marks, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 0.45], 'fill-antialias': false } }, from);
       ids.push('m0-wear-marks');
+      if (!G.lush) {   // its washes as shapes too: inside Constantinople's sea wall the sheet showed its rows (Mac, check 69)
+        patchy.wide = rings[2];
+        map.addSource('m0-washes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        const o = (v) => ['interpolate', ['linear'], ['zoom'], 16, 0, 17, v];
+        map.addLayer({ id: 'm0-washes-fill', source: 'm0-washes', type: 'fill', minzoom: 16, filter: ['!=', ['get', 'k'], 'ground'], paint: { 'fill-color': ['match', ['get', 'k'], 'brown', '#c79a66', '#fbf0d8'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, ['match', ['get', 'k'], 'brown', 0.3, 0.5]], 'fill-antialias': false } }, from);
+        map.addLayer({ id: 'm0-washes-rim', source: 'm0-washes', type: 'line', minzoom: 16, filter: ['!=', ['get', 'k'], 'ground'], paint: { 'line-color': '#b1875a', 'line-opacity': o(0.25), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 0.4, 19, 1.4, 21, 3] } }, from);
+        image('m0-ink-marks', 'yard', [512, garden, dirt, yard, 0, 'ink'], { pixelRatio: 2 });
+        map.addLayer({ id: 'm0-washes-ink', source: 'm0-washes', type: 'fill', minzoom: 16, filter: ['==', ['get', 'k'], 'ground'], paint: { 'fill-pattern': 'm0-ink-marks', 'fill-opacity': o(0.8), 'fill-antialias': false } }, from);
+        ids.push('m0-washes-fill', 'm0-washes-rim', 'm0-washes-ink');
+      }
     }
     map.addLayer({ id: 'm0-fields-fill', source: 'm0-fields', type: 'fill', minzoom: 14.5, filter: ['has', 'c'], paint: { 'fill-color': ['get', 'c'], 'fill-opacity': show(0.8), 'fill-antialias': false } }, from);
     map.addLayer({ id: 'm0-fields-line', source: 'm0-fields', type: 'line', minzoom: 14.5, filter: ['!', ['has', 'c']], paint: { 'line-color': ['match', ['get', 'k'], 'rim', '#8b8a5e', INK], 'line-opacity': show(0.42), 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 19, 1.1] } }, from);
     ids.push('m0-fields-fill', 'm0-fields-line');
+    if (patchy.ring || patchy.wide) made('patches', patchy, () => patchesSteps(data, patchy), (p) => { if (gone || !p) return; if (patchy.ring) map.getSource('m0-patches')?.setData(p.ring); if (patchy.wide) map.getSource('m0-washes')?.setData(p.wide); });
     const look = { garden, dirt: hex(dirt), yard, green: G.fields };
     made('fields', look, () => fieldsSteps(data, look), (f) => { if (!gone) map.getSource('m0-fields')?.setData(f); });
   }
@@ -873,7 +887,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
   const remove = () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
-    for (const k of ['open', 'dense', 'trodden', 'patches', 'wear', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
+    for (const k of ['open', 'dense', 'trodden', 'patches', 'wear', 'washes', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
     appia?.remove();
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come
