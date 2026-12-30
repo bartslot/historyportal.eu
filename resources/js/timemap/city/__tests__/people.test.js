@@ -82,6 +82,7 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
     for (const s of stalls) expect(s.turn >= 0 && s.turn < 16).toBe(true);
     expect(new Set(stalls.map((s) => s.turn * 2 + s.mirror)).size).toBeGreaterThan(9);
     for (const p of things) if (p.beast !== 'stall') expect(p.turn).toBeUndefined();
+    for (const s of stalls) for (const o of stalls) if (o !== s && Math.hypot(o.x - s.x, o.z - s.z) < 5) expect(o.look).not.toBe(s.look);
     for (const s of stalls) for (const p of people) {
       if (p.round || p.beast) continue;
       const x = p.x - s.x, z = p.z - s.z, side = x * Math.cos(s.way) - z * Math.sin(s.way), ahead = x * Math.sin(s.way) + z * Math.cos(s.way);

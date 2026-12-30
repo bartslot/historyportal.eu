@@ -158,16 +158,16 @@ const WARES = {
 };
 /** What else the stalls sell, turn by turn: crates of fruit (load), pots (goods), cloth (bolts), bread (loaves). Our choice. */
 const TRADE = {
-  default: ['load', 'loaves', 'goods', 'load', 'bolts'], rome: ['load', 'loaves', 'goods'], paris: ['load', 'bolts', 'loaves'], cairo: ['load', 'bolts', 'goods', 'load'], baghdad: ['load', 'bolts', 'goods', 'load'],
+  default: ['load', 'loaves', 'goods', 'load', 'bolts'], rome: ['load', 'loaves', 'goods'], paris: ['load', 'bolts', 'loaves'], cairo: ['load', 'bolts', 'goods', 'load'], baghdad: ['load', 'bolts', 'goods', 'load', 'loaves'],
   isfahan: ['load', 'bolts', 'load', 'goods'], venice: ['bolts', 'load', 'goods', 'loaves'], florence: ['bolts', 'load', 'loaves'], hormuz: ['bolts', 'goods', 'load'],
 };
 const CLOTH = ['#a4473f', '#5f7f99', '#d6a94f', '#7a4a6c', '#6f8f6c', '#f1e6d0', '#c08aa8'], LOAF = ['#c99a5c', '#b98548', '#d6ac70'];
 const WICKER = ['#b08a58', '#c09660', '#a27c4e'], CLAY = ['#c98a5c', '#b9774e', '#d2a276'];
 /** The colours of the awnings and their stripes, where a town has its own. */
-const AWNING = { default: ['#f1e6d0', '#e3d3b4', '#d8c39a', '#b9705a', '#7f9fb5', '#c9a057'], cairo: ['#f1e6d0', '#5f7f99', '#b9705a', '#d9b27c', '#8a9470', '#e3d3b4'], isfahan: ['#f6efe0', '#6f9f96', '#b9584c', '#d9b255', '#8a9ac0'], venice: ['#f1e6d0', '#b0453d', '#d69a3f', '#e3d3b4'], florence: ['#f1e6d0', '#b5342e', '#d6a94f', '#5f7a4c'], paris: ['#e6dcc8', '#a4574b', '#6f7a4c', '#c9b08c', '#5f7f99'] };
+const AWNING = { default: ['#f1e6d0', '#e3d3b4', '#d8c39a', '#b9705a', '#7f9fb5', '#c9a057'], cairo: ['#f1e6d0', '#5f7f99', '#b9705a', '#d9b27c', '#8a9470', '#e3d3b4'], baghdad: ['#efe2c6', '#8f4a45', '#6f8f7c', '#d3a24c', '#54708f', '#b98a63', '#f3e9d6', '#8a7a9a'], isfahan: ['#f6efe0', '#6f9f96', '#b9584c', '#d9b255', '#8a9ac0'], venice: ['#f1e6d0', '#b0453d', '#d69a3f', '#e3d3b4'], florence: ['#f1e6d0', '#b5342e', '#d6a94f', '#5f7a4c'], paris: ['#e6dcc8', '#a4574b', '#6f7a4c', '#c9b08c', '#5f7f99'] };
 
 /** How the cloth hangs over four stalls of a town (people.js BOOTH): 0 down to the front, 1 level and slack, 2 over a ridge, 3 none. Isfahan's square had its tents; the rest is our choice. */
-const FORM = { default: [0, 1, 0, 3], isfahan: [2, 2, 1, 3], cairo: [1, 0, 1, 3], baghdad: [1, 1, 2, 3], babylon: [1, 1, 0, 3], hormuz: [1, 2, 1, 3], cordoba: [0, 1, 3, 0], paris: [0, 2, 0, 3], florence: [0, 2, 0, 1], constantinople: [0, 1, 2, 3], venice: [0, 0, 1, 3] };
+const FORM = { default: [0, 1, 0, 3], isfahan: [2, 2, 1, 3], cairo: [1, 0, 1, 3], baghdad: [1, 0, 2, 3], babylon: [1, 1, 0, 3], hormuz: [1, 2, 1, 3], cordoba: [0, 1, 3, 0], paris: [0, 2, 0, 3], florence: [0, 2, 0, 1], constantinople: [0, 1, 2, 3], venice: [0, 0, 1, 3] };
 
 /** Ready looks for the animals, carts and stalls of a town, as looksOf; `kind` says which (people.js KINDS). */
 export function beastLooks(city, rnd, parts, slots) {
@@ -177,7 +177,7 @@ export function beastLooks(city, rnd, parts, slots) {
   for (let i = 0; i < 5; i++) add('cart', 'cart', 1, [['load'], ['goods'], ['load'], ['goods'], []][i], { belt: pick(WOOD), tunic: pick(['#d9bf7c', '#cdb06a', '#b9a878']), mantle: pick(SACK) });
   const awning = AWNING[city] ?? AWNING.default;
   const ware = (WARES[city] ?? WARES.rome).map((w) => WARE[w]), trade = TRADE[city] ?? TRADE.default;
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 24; i++) {
     const sells = trade[i % trade.length], cloth = sells === 'bolts', own = (k) => (cloth ? CLOTH[(i * 2 + k) % CLOTH.length] : ware[(i + k) % ware.length]);
     add('stall', 'stall', 1, [sells], { belt: pick(WOOD), hair: pick(['#b8966c', '#c4a47c', '#a98a62']), head: awning[i % awning.length], legs: own(0), tunic: own(1), skin: pick(CLAY), shoes: pick(LOAF), mantle: cloth ? own(3) : sells === 'load' ? own(2) : pick(WICKER) }, i % 3 ? 0 : 4);
     out.at(-1).forms = FORM[city] ?? FORM.default;
