@@ -36,7 +36,8 @@ The numbers per town are our choice everywhere, and so are the goods. The rest, 
 ## What lies on the stalls
 
 A stall sells one of four things: fruit in crates, bread, pots or rolls of cloth. Which of them a town has is our choice (`TRADE` in
-`dress.js`).
+`dress.js`). No stall is quite like the next: narrow or wide, leaning, its cloth sloping, slack or over a ridge like a tent, or none at all.
+Which of these a town has is `FORM` in `dress.js`: tents in Isfahan's square are sure, the rest is our choice.
 
 Read on 24 December 2026. A crate is a colour with many small things drawn in it, so it says "fruit", not one sort. No aubergines in
 Rome, and no peppers, tomatoes or maize anywhere. That something was eaten does not say it lay on a stall in the street: that is

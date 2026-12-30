@@ -166,6 +166,9 @@ const WICKER = ['#b08a58', '#c09660', '#a27c4e'], CLAY = ['#c98a5c', '#b9774e', 
 /** The colours of the awnings and their stripes, where a town has its own. */
 const AWNING = { default: ['#f1e6d0', '#e3d3b4', '#d8c39a', '#b9705a', '#7f9fb5', '#c9a057'], cairo: ['#f1e6d0', '#5f7f99', '#b9705a', '#d9b27c', '#8a9470', '#e3d3b4'], isfahan: ['#f6efe0', '#6f9f96', '#b9584c', '#d9b255', '#8a9ac0'], venice: ['#f1e6d0', '#b0453d', '#d69a3f', '#e3d3b4'], florence: ['#f1e6d0', '#b5342e', '#d6a94f', '#5f7a4c'], paris: ['#e6dcc8', '#a4574b', '#6f7a4c', '#c9b08c', '#5f7f99'] };
 
+/** How the cloth hangs over four stalls of a town (people.js BOOTH): 0 down to the front, 1 level and slack, 2 over a ridge, 3 none. Isfahan's square had its tents; the rest is our choice. */
+const FORM = { default: [0, 1, 0, 3], isfahan: [2, 2, 1, 3], cairo: [1, 0, 1, 3], baghdad: [1, 1, 2, 3], babylon: [1, 1, 0, 3], hormuz: [1, 2, 1, 3], cordoba: [0, 1, 3, 0], paris: [0, 2, 0, 3], florence: [0, 2, 0, 1], constantinople: [0, 1, 2, 3], venice: [0, 0, 1, 3] };
+
 /** Ready looks for the animals, carts and stalls of a town, as looksOf; `kind` says which (people.js KINDS). */
 export function beastLooks(city, rnd, parts, slots) {
   const pick = (list) => list[Math.floor(rnd() * list.length)], out = [];
@@ -177,6 +180,7 @@ export function beastLooks(city, rnd, parts, slots) {
   for (let i = 0; i < 15; i++) {
     const sells = trade[i % trade.length], cloth = sells === 'bolts', own = (k) => (cloth ? CLOTH[(i * 2 + k) % CLOTH.length] : ware[(i + k) % ware.length]);
     add('stall', 'stall', 1, [sells], { belt: pick(WOOD), hair: pick(['#b8966c', '#c4a47c', '#a98a62']), head: awning[i % awning.length], legs: own(0), tunic: own(1), skin: pick(CLAY), shoes: pick(LOAF), mantle: cloth ? own(3) : sells === 'load' ? own(2) : pick(WICKER) }, i % 3 ? 0 : 4);
+    out.at(-1).forms = FORM[city] ?? FORM.default;
   }
   return out;
 }

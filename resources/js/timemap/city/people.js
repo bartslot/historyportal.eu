@@ -152,6 +152,29 @@ bool notMine() {
   return vThere < 128.0 ? n >= f : n < f;
 }
 `;
+/**
+ * One stall is not the next. What is the turn at the waist with people is with a stall 4 x how its cloth hangs (dress.js FORM: 0 down to
+ * the front, 1 level and slack, 2 a ridge, 3 none, the goods in the open) + 0..3: how wide it is and how far it leans.
+ */
+const BOOTH = /* glsl */`
+float hang(int k, vec2 p) {
+  float u = clamp(p.x / 1.08, -1.0, 1.0), v = clamp((p.y + 0.72) / 1.62, 0.0, 1.0), slack = 1.0 - u * u; int one = k & 3, form = k >> 2;
+  float lean = u * (one == 0 ? 0.17 : one == 1 ? 0.03 : one == 2 ? 0.1 : -0.07);
+  if (form == 1) return lean - 0.12 + 0.34 * v - slack * (0.1 + 0.16 * float(one & 1) + 0.5 * v * (1.0 - v));
+  if (form == 2) return 0.4 * lean + 0.3 * v + 0.44 - 0.68 * abs(u);
+  return lean - slack * (one == 1 ? 0.17 : 0.03) * (0.4 + 0.6 * v) - (one == 3 ? 0.14 * v : 0.0);
+}
+void booth(int code, int part, inout vec3 p, inout vec3 n) {
+  int k = (code >> 8) & 15, one = k & 3;
+  float high = smoothstep(1.2, 1.7, p.y);
+  p.y += hang(k, p.xz) * high;
+  if (part == 4) {
+    float e = 0.1, dx = (hang(k, p.xz + vec2(e, 0.0)) - hang(k, p.xz - vec2(e, 0.0))) / (2.0 * e), dz = (hang(k, p.xz + vec2(0.0, e)) - hang(k, p.xz - vec2(0.0, e))) / (2.0 * e);
+    n = normalize(n - (n.y < 0.0 ? -1.0 : 1.0) * vec3(dx, 0.0, dz));
+  }
+  p.x *= one == 0 ? 0.9 : one == 1 ? 1.14 : one == 2 ? 0.74 : 1.0;
+}
+`;
 const VERT = /* glsl */`
 precision highp float;
 precision highp sampler2D;
@@ -181,6 +204,7 @@ varying vec3 vTo;
 varying float vStuff;       // 1: a crate full of small things, 2: a horse or a mule
 varying vec2 vCut;         // the pattern of the cloth (dress.js PATTERNS), the height of the hem
 ${STANCE}
+${BOOTH}
 flat varying float vThere;
 void main() {
   int look = int(iLook.z + 0.5);
@@ -201,15 +225,19 @@ void main() {
   bool limb = (packed_ >> 24) != 0u;
   vPart = float(part); vCol = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vP = vTo = vec3(0.0); vW = 1.0;
   // a stall's poles are thin: a pen line on both sides made them black beams
-  if (((worn >> slot) & 1) == 0 || (vPen > 0.5 && body == STALL && part == 1)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  bool stall = body == STALL, bare = stall && ((code >> 10) & 3) == 3 && (part == 1 || part == 4);
+  if (((worn >> slot) & 1) == 0 || bare || (vPen > 0.5 && stall && part == 1)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float f = mod(iLook.x, uFrames), f0 = floor(f), t = f - f0, f1 = mod(f0 + 1.0, uFrames);
   int row = int(run.z + 0.5) + clip * int(uFrames + 0.5);
   vec3 p = mix(texelFetch(uPlace, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uPlace, ivec2(v, row + int(f1)), 0).xyz, t) * iLook.w;
   vec3 n = normalize(mix(texelFetch(uNormal, ivec2(v, row + int(f0)), 0).xyz, texelFetch(uNormal, ivec2(v, row + int(f1)), 0).xyz, t) * 2.0 - 1.0);
+  if (stall) booth(code, part, p, n);
   if (mirror) { p.x = -p.x; n.x = -n.x; }   // left for right: twice as many poses
   p.xz *= 1.0 + iLook.z - float(look);      // no two are equally broad
-  float w = waist(code, p.y / iLook.w), cw = cos(w), sw = sin(w);
-  p = stance(code, p / iLook.w) * iLook.w; n.xz = mat2(cw, -sw, sw, cw) * n.xz;
+  if (!stall) {
+    float w = waist(code, p.y / iLook.w), cw = cos(w), sw = sin(w);
+    p = stance(code, p / iLook.w) * iLook.w; n.xz = mat2(cw, -sw, sw, cw) * n.xz;
+  }
   vP = p;
   float c = cos(iAt.w), s = sin(iAt.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
@@ -621,11 +649,13 @@ export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () 
   // what goes on a round goes with its driver: metres along it, as the people
   const thing = (kind, more) => {
     const mine = looks.flatMap((l, i) => (l.kind === KINDS[kind] ? [i] : [])), look = mine[Math.floor(rnd() * mine.length)];
-    if (look !== undefined) people.push({ beast: KINDS[kind], look, size: looks[look].size, broad: 0, phase: rnd(), pace: 1, aside: 0, rare: 0, ...more });
+    if (look !== undefined) people.push({ beast: KINDS[kind], look, size: looks[look].size, broad: 0, phase: rnd(), pace: 1, aside: 0, rare: 0, ...more, ...(looks[look].forms && { turn: 4 * looks[look].forms[more.turn >> 2] + (more.turn & 3) }) });
   };
   for (const r of rounds) for (let i = 0; i < r.b.length; i += 2) thing(r.b[i], { round: r, from: r.b[i + 1] / 10, clip: 0 });
   const w = walks.things ?? [];
-  for (let i = 0; i < w.length; i += 4) thing(w[i], { x: w[i + 1] / 10, z: w[i + 2] / 10, y: groundAt(w[i + 1] / 10, w[i + 2] / 10), way: (w[i + 3] * Math.PI) / 180, clip: 1 });
+  // a stall's own shape (BOOTH): of two side by side never the same
+  const booth = (i) => ({ turn: 4 * Math.floor(((i * 0.7548776662) % 1) * 4) + Math.floor(((i * 0.6180339887) % 1) * 4), mirror: ((i * 0.5698402910) % 1) < 0.5 });
+  for (let i = 0; i < w.length; i += 4) thing(w[i], { ...(KINDS[w[i]] === 'stall' && booth(i / 4)), x: w[i + 1] / 10, z: w[i + 2] / 10, y: groundAt(w[i + 1] / 10, w[i + 2] / 10), way: (w[i + 3] * Math.PI) / 180, clip: 1 });
   return people;
 }
 
