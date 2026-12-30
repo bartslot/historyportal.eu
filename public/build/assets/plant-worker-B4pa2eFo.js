@@ -403,7 +403,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
       wpx *= 1.0 + wx; hpx *= 1.0 + wx;
     }
   }
-  float big = smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
+  float big = plain ? smoothstep(5.0, 17.0, min(wpx, hpx * 1.3)) : smoothstep(4.0, 9.0, min(wpx, hpx * 1.3));        // how far a tile can still be told
   // look5/drawn: in the calm of a sunlit slope (rfRoof) the brush ran over many tiles at once and the pen set down only the odd
   // lower end; where the calm stops is decided tile by tile
   float rest = smoothstep(0.42, 0.58, calm + 0.42 * (hash(id + 81.0) - 0.5));
@@ -428,7 +428,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
 
   // the pen: the lower ends (the rows) first, the joints between two columns lighter; each line has its own weight and
   // now and then lifts off, more often the smaller the tile
-  float seeR = smoothstep(2.6, 5.5, hpx), seeJ = smoothstep(3.0, 7.0, wpx);
+  float seeR = plain ? smoothstep(3.5, 10.0, hpx) : smoothstep(2.6, 5.5, hpx), seeJ = plain ? smoothstep(6.0, 16.0, wpx) : smoothstep(3.0, 7.0, wpx);   // (flat tiles come in slowly: small and all told apart they shimmer; Mac, check 62)
   float small = 1.0 - smoothstep(6.0, 15.0, min(wpx, hpx));
   float smallJ = 1.0 - smoothstep(6.0, 15.0, wpx);               // (the joints by their own width: on a squeezed slope they carry the tiles)
   float below = q.y < 0.5 ? id.y : id.y + 1.0;                  // the line at the tile's foot, or the one at its head

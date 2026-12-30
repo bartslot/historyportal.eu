@@ -1299,7 +1299,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const own = map.terrain ? map.queryTerrainElevation(flying ? at : map.getCenter()) : 0;
       // (on a slow line it went back too soon, after 30 s or in a moment when nothing was loading, and the camera fell to 0 with the town
       // up in the sky; Mac, check 61. As long as the map knows no ground here it holds on, unless the town itself found no heights either)
-      const st = streets.get(town.id), blind = st && st !== 'pending' && !st.dem && !st.demWait;
+      const st = streets.get(town.id), blind = st && st !== 'pending' && !st.demWait && !Number.isFinite(st.dem?.coarser(at[0], at[1]) ?? NaN);   // (a file that never came gives heights too: none)
       if (!map.terrain || blind || Math.abs((own ?? 1e9) - camera_.transform.elevation) < 3 || (own > 0.01 && (map.areTilesLoaded() || performance.now() - t0 > ms + 30000))) endLevel?.();
     };
     levelAt(at).then((h) => {
