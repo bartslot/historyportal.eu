@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import catalogue from './landmarks.json';
-import { modelMatrix, settleGround } from '../map/maplibre-compat.js';
+import { mapTransform, modelMatrix, settleGround } from '../map/maplibre-compat.js';
 import { sharePictures } from '../map/tile-pictures.js';
 import { rememberTerrainCoords } from '../map/terrain-coords.js';
 import { buildFabric } from './city-fabric.js';
@@ -501,7 +501,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // from 2x to their real height by zoom 13.3, before any house stands on them.
   const showReference = streetTest && /[?&]ref=1\b/.test(location.search);
   const REAL_HILLS_ZOOM = 13.3;
-  const NEAR_RING_ZOOM = 18.2;              // the near ring's detail is under a pixel further out than this
+  // the near ring's detail is under a pixel further out than this. 18.2 left the houses in front of Baghdad's start view (17.7: 64 m up)
+  // bare boxes, and Paris's (18.0) (Mac, check 64)
+  const NEAR_RING_ZOOM = 17.5;
   const RING_FAR_UNDER = 17;   // step 8: under this zoom (the mid and far views) the roofs beyond the plan show too
   const SEATS_ZOOM = 15.6;     // the full seats of the Circus tell from further off
   const PEOPLE_ZOOM = 16.8;   // from here a person is a few pixels tall
@@ -890,17 +892,21 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       // The camera in metres: how far the eye is from the centre point, and what one unit of clip w is.
       const centre = map.getCenter();
       const mppNow = metresPerPixel(centre.lat, zoom);
-      const centreW = map.transform?.cameraToCenterDistance || 1.5 * h;     // clip w of the centre, in pixels
+      // How far the eye really is from the centre, in pixels. (MapLibre 6 has no map.transform: with it this fell back to 1.5 * h, the
+      // distance of the 36.87 degree lens. Most start views have a wider one, and the near ring then lay round a spot behind the camera:
+      // the houses in front of Baghdad's stayed bare boxes.) The haze, the pen and the horizon keep the old measure, as they were tuned by it.
+      const eyeW = mapTransform(map)?.cameraToCenterDistance || 1.5 * h, eyeM = eyeW * mppNow;
+      const centreW = 1.5 * h;                                                // the haze's and the pen's measure, in pixels
       const tanHalf = (0.5 * h) / centreW;                                    // tan of half the vertical field of view
       const centreM = centreW * mppNow;
       const bearing = (map.getBearing() * Math.PI) / 180, pitch = (map.getPitch() * Math.PI) / 180;
       const forward = [Math.sin(bearing), -Math.cos(bearing)];   // on the ground: x east, z south
-      const back = centreM * Math.sin(pitch);                    // the eye stands this far behind the centre
+      const back = eyeM * Math.sin(pitch);                    // the eye stands this far behind the centre
       /** Metres from the eye to a place on the ground. */
       const eyeDistance = (lng, lat) => {
         const dx = (lng - centre.lng) * 111320 * Math.cos((centre.lat * Math.PI) / 180) + forward[0] * back;
         const dz = -(lat - centre.lat) * 110574 + forward[1] * back;
-        return Math.hypot(dx, dz, centreM * Math.cos(pitch));
+        return Math.hypot(dx, dz, eyeM * Math.cos(pitch));
       };
       if (cityUniforms) {
         const u = cityUniforms;
@@ -942,7 +948,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         for (const s of streets.values()) {
           if (s === 'pending' || !s.dem) continue;
           const h = s.dem(lm.lng, lm.lat);
-          if (Number.isFinite(h) && h > 0.5) return h * (terrainExag ?? 1);
+          // not before the ground drawn there has come up: where the hills came late the Colosseum hung over its own ring for half a second (Mac, check 64)
+          if (Number.isFinite(h) && h > 0.5) { const up = map.queryTerrainElevation([lm.lng, lm.lat]) ?? 0; return up > 0.5 ? h * (terrainExag ?? 1) : Math.max(0, up); }
         }
         return null;
       };
@@ -1026,8 +1033,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // The eye on the ground, in the plan's metres (x east, z south), and where it looks.
         const [cx, cz] = group.userData.local([centre.lng, centre.lat]);
         // The near ring (recessed windows, tiles on the eaves, timber) only where it can be seen: close in.
-        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(centreM * Math.cos(pitch), pitch, tanHalf, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8, fade: FADE_S,
-          reach: 1 + 0.55 * (1 - smoothstep(NEAR_RING_ZOOM, NEAR_RING_ZOOM + 1, zoom)) };   // just inside the ring's zoom the trees stand as far out as they did from above, and thin a few at a time further down
+        const nearView = { eye: [cx - forward[0] * back, cz - forward[1] * back], forward, ahead: back * 0.6, behind: seenBehind(eyeM * Math.cos(pitch), pitch, (0.5 * h) / eyeW, w / h), enabled: st.grounded && zoom >= NEAR_RING_ZOOM, budget: 8, fade: FADE_S,
+          reach: 1 + 0.55 * (1 - smoothstep(18.2, 19.2, zoom)) + 0.8 * (1 - smoothstep(NEAR_RING_ZOOM, 18.4, zoom)) };   // just inside the ring's zoom the trees stand as far out as they did from above, and thin a few at a time further down
         // on the way down: the ring the view will have when the zoom reaches NEAR_RING_ZOOM about this centre (the eye stands
         // back from it by a length that halves with each zoom step)
         if (st.grounded && zoom < NEAR_RING_ZOOM && group.userData.prepareNear) {
@@ -1038,7 +1045,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         group.userData.showStreets?.(st.grounded ? zoom : 0);
         // the people in the streets, once one can make them out; they walk on while the map stands still
         if (st.people) {
-          const seen = st.people.update({ eye: nearView.eye, up: centreM * Math.cos(pitch), forward, seen: camera.projectionMatrix.elements, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
+          const seen = st.people.update({ eye: nearView.eye, up: eyeM * Math.cos(pitch), forward, seen: camera.projectionMatrix.elements, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
           if (seen && !calm) walkOn();
         }
         if (st.spectators?.update({ now: peopleClock(), show: st.grounded && zoom >= SEATS_ZOOM }) && !calm) walkOn();
@@ -1160,7 +1167,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           // A building built by code carries its own ink: full when a bay is about 18 px wide, lighter when its arches are under 4 px.
           const ownInk = group.getObjectByName('amphitheatre-ink');
           if (ownInk) {
-            const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * 2 * tanHalf);
+            const bayPx = (6.7 * h) / (Math.max(1, eyeDistance(lm.lng, lm.lat)) * h / eyeW);
             // its pen crosses with the far icon's by opacity: its own fade, apart from the wash's dither
             if (!ownInk.userData.ownFade) { ownInk.material.uniforms.uFade = { value: 1 }; ownInk.userData.ownFade = true; }
             ownInk.material.uniforms.uOpacity.value = (1 - share) * (0.3 + 0.5 * smoothstep(4, 18, bayPx));

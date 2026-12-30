@@ -61,8 +61,9 @@ export const FAR_TILE_M = 800;
 const QUARTER_TILE_M = 600, QUARTER_AT = [1250, 990];
 /** And from low over the ground (the Forum) only as far as this: behind the first rows on the slope the rest is hidden. */
 const QUARTER_LOW_M = 480;
-/** From this height on one looks over a town wall, and sees that ground: Baghdad's ring lay bare left and right of its gate from 64 m up. */
-const OVER_WALLS_M = 45;
+/** From this height on one looks over a town wall, and sees that ground: Baghdad's ring lay bare left and right of its gate from 64 m up.
+ *  Over the plan's own ground: by the Circus, in its valley, that is some 18 m more. */
+const OVER_WALLS_M = 34;
 /** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
 export const RING_EDGE_M = 170;
 /** The streets close by (street-mesh.js) go between these heights of the eye, metres: the map's own paving carries on. */

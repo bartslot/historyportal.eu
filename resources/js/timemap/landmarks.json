@@ -904,13 +904,13 @@
    "accuracy": "A sign, not to scale.",
    "view": {
     "center": [
-     10.3264507,
-     36.8459265
+     10.3262134,
+     36.8458068
     ],
-    "zoom": 18.08,
-    "pitch": 71.5,
-    "bearing": 210.5,
-    "fov": 62
+    "zoom": 18.45,
+    "pitch": 74,
+    "bearing": 186.3,
+    "fov": 60
    },
    "city": "carthage"
   },
@@ -4133,13 +4133,13 @@
    "plan": "/map-cities/carthage/plan.json",
    "view": {
     "center": [
-     10.3264507,
-     36.8459265
+     10.3262134,
+     36.8458068
     ],
-    "zoom": 18.08,
-    "pitch": 71.5,
-    "bearing": 210.5,
-    "fov": 62
+    "zoom": 18.45,
+    "pitch": 74,
+    "bearing": 186.3,
+    "fov": 60
    },
    "ships": [
     {
@@ -4264,7 +4264,7 @@
     }
    ],
    "attribution": "Elevation: Mapzen Terrain Tiles (SRTM and others)",
-   "level": 0.0
+   "level": 2.2
   },
   {
    "id": "constantinople",

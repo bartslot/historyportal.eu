@@ -449,3 +449,5 @@ Round 50: the view on Baghdad stands closer (170 m up, over the last houses befo
 Hormuz's hills: their heights are the measured ones (skyline.js). That they are bare rock and salt in red, orange and yellow is known ([NASA Earth Observatory, Iran's Rainbow Island](https://science.nasa.gov/earth/earth-observatory/irans-rainbow-island-147428/)); where each crag and band of colour lies is ours.
 
 Round 63: Baghdad opens lower, 64 m up over the shop street, on a market at the bridge before the Kufa Gate (the view from high up is still there as `high`). That al-Mansur moved the markets out of the Round City to al-Karkh, to the south-west, in 773 is known (Bosworth, Historic Cities of the Islamic World, p. 32); that one lay right before this bridge is a guess.
+
+Round 64: Carthage opens 30 m up over the causeway to the admiral's island (the view over the sheds is still there as `ring`).
