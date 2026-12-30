@@ -317,6 +317,10 @@ void main() {
   vec2 p = vP.xz;
   float wob = (vn(p * 0.9) - 0.5) * 0.07 + (vn(p * 4.3 + 11.0) - 0.5) * 0.018;   // the hand
   float kerb = f.x + wob, edge = f.y + ${VERGE.toFixed(2)};
+  // where no wall stands along it, bare earth runs out into the ground beside it, now further and now less far: along Carthage's causeway it ended in a ruled seam (Mac, check 66)
+  #if KIND == 5
+    edge -= smoothstep(1.2, 1.9, f.w) * (2.6 * max(0.0, fbm(p * 0.34 + 90.0) - 0.22) + 0.3 * vn(p * 1.9 + 33.0));
+  #endif
   if (edge + wob < 0.0) discard;
   float air = uMPerW > 0.0 ? vW * uMPerW : length(uEye - vP);
   float pen = 1.0 - 0.55 * smoothstep(28.0, 90.0, air) - 0.45 * smoothstep(90.0, 300.0, air);   // the joints thin out with the distance

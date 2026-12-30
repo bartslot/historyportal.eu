@@ -29,7 +29,8 @@
 //   water                the colour of its river or sea on the map (the coast's blue without)
 //   banks                how its water's edge is drawn (shore-mesh.js): {kind: 'quay'} walled all along, or walls: [{line: [lng, lat][], r}] where it
 //                        is walled within r metres of a line; stone, deck: metres of ground on the wall, inland: how far in its top is level with
-//                        the ground, poles: mooring poles; and the open bank: beach: metres of shingle, green: 0..1 of grass, sand, grass: washes
+//                        the ground, poles: mooring poles; and the open bank: beach: metres of shingle, green: 0..1 of grass, sand, grass: washes;
+//                        beyond: places its drawn shore must reach though no street does
 //   patch                {c, share}: plaster fallen off, the stones under it bare in ragged patches (near)
 //   clear                how much farther than usual the air stays clear (1: Rome's haze)
 //   wash                 {lift, sat}: how much paper shines through the paint and how much colour it keeps (palette.js PAPER_WASH)
@@ -141,7 +142,7 @@ export const STYLES = {
     far: { dense: 0.5, roof: 'flat', walls: ['#fcf5e6', '#f3dfb7'], roofs: ['#f3e3c6', '#efdab6'] },
     hills: { near: '#bfcdb0', far: '#cddcdc', trees: 0.4, haze: '#d3e0d8', sea: '#d1dcd3' },
     ground: { fields: 0.5, earth: true, paving: '#f3e5c9', worn: '#faf0db', dirt: '#e9d2a6', garden: '#c6d29c', yard: '#e9d5ae' },
-    banks: { beach: 9, green: 0.35, sand: '#efdab0' },
+    banks: { beach: 9, green: 0.35, sand: '#efdab0', beyond: [[10.32585, 36.8440]] },   // the far side of the war harbour: no street leads there
     water: '#7dbac8',
     trees: { olive: 6, palm: 2, orange: 2, pine: 1 },
   },

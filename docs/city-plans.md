@@ -453,3 +453,5 @@ Round 63: Baghdad opens lower, 64 m up over the shop street, on a market at the 
 Round 64: Carthage opens 30 m up over the causeway to the admiral's island (the view over the sheds is still there as `ring`).
 
 Round 65: the ships on the water have a crew (`aboard` in walks.py), a gondolier on most of Venice's gondolas. How many were on deck, and where, is a guess.
+
+Round 66: the shore of the war harbour of Carthage is drawn all the way round (`beyond` in styles.js); how it looked there is a guess.

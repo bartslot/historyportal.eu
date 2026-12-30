@@ -22,6 +22,7 @@ import { createHorizonHills, createClouds, createFarPlain, plainDepth } from './
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
+import { endSigns } from './city/map-signs.js';
 import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
@@ -352,17 +353,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (map.isStyleLoaded?.()) sky();
     map.once('load', sky);
     map.once('idle', sky);
-    // The chart's peak and forest symbols are map signs: seen from among the roofs they would stand on the
-    // horizon as cut-outs. They go when the camera is down in the city and come back on the way up.
-    // (The layers arrive late, so each is checked against what it shows now, not against a remembered state.)
-    const signs = () => {
-      const want = map.getZoom() >= 15 ? 'none' : 'visible';
-      for (const id of ['mountains', 'forests', 'chart-ridges', 'chart-tufts']) {
-        try {
-          if (map.getLayer(id) && (map.getLayoutProperty(id, 'visibility') ?? 'visible') !== want) map.setLayoutProperty(id, 'visibility', want);
-        } catch (_) { /* the style is being replaced */ }
-      }
-    };
+    // The chart's peak and forest symbols are map signs: seen from among the roofs they would stand on the horizon as cut-outs. They
+    // fade on the way down and are out of the picture from SIGNS_TO on (city/map-signs.js).
+    const signs = () => endSigns(map);
+    signs();
     map.on('zoomend', signs);
     map.on('idle', signs);
   }
@@ -679,7 +673,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     for (const lm of LANDMARKS) if (lm.city_look && standsIn(lm, year)) { const g = ensure(lm); if (g) g.visible = false; }
     planOf(c).then((data) => {
       // The 2D plan and the ground go up at once; the houses wait for ground heights.
-      const st = { data, files: filesOf(c), ships: c.ships, bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: null };
+      const st = { data, files: filesOf(c), ships: c.ships?.map((s) => ({ ...s, water: styleOf(data.style)?.water })), bbox: data.style ? c.bbox : null, dem: null, group: null, grounded: false, retry: true, uniforms: ownUniforms(), removeGround: null };
       streets.set(c.id, st);
       if (packs.has(c.id)) layStreet(c, st);
       map.triggerRepaint();
@@ -1067,7 +1061,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           part.userData.paint?.(styleOf(st.data.style)?.hills, st.data.city);
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
-          hu.uBearing.value = bearing;
+          // it keeps counting through south: from +180 to -180 the horizon jumped to other hills there (Mac, check 66)
+          hu.uBearing.value = bearing + 2 * Math.PI * Math.round((hu.uBearing.value - bearing) / (2 * Math.PI));
           hu.uTanHalf.value.set((0.5 * w) / eyeW, tanHalf);    // sideways the real lens: with the other one the hills slid against the town when the map turned (Mac, check 65)
           hu.uWide.value = centreW / eyeW;
           hu.uShow.value = Math.max(smoothstep(16, 17.5, zoom), smoothstep(1.24, 1.3, pitch) * smoothstep(15.7, 16.1, zoom));   // look6: whole in a wide view that looks along the land too (the Circus, zoom 16.25 at 75.5 degrees)

@@ -27,6 +27,8 @@ const BRIGHT = { 'galley-square-sail': ['#a5623c', '#8f4f36', '#b57f48', '#7d523
 /** Where the town does not say: no two hulls from one yard are quite alike. */
 const LIKE = [[1, 1, 1], [0.93, 1.04, 0.95], [0.98, 0.94, 1.03], [0.9, 0.97, 0.92], [1.02, 1.03, 0.98]];
 const RIPPLE = '#5a9cae';
+/** The dark of the water under a hull: the town's own water (styles.js), a step deeper; blue lay loose on Venice's green. */
+export const rippleOf = (water) => (/^#[0-9a-f]{6}$/i.test(water ?? '') ? `#${[1, 3, 5].map((i) => Math.round(parseInt(water.slice(i, i + 2), 16) * 0.86).toString(16).padStart(2, '0')).join('')}` : RIPPLE);
 const SHADOW = '#c2a57c';   // of a boat on the sand
 const EDGE_ANGLE = 38;
 
@@ -176,9 +178,11 @@ const shapeOf = (model) => {
   return shapes.get(model);
 };
 
-/** The hull cut level at height y, as [x, z] round the boat: the floor of an open boat, so no water shows inside it. */
+/** The hull cut level at height y, as [x, z] round the boat: the floor of an open boat, so no water shows inside it. Oars reach out over the
+ * water and are part of the hull in the models: what lies more than OAR_GAP beyond the planks is left out (Constantinople's dromons lay on a sheet of planks as wide as their oars). */
+const OAR_GAP = 1.5;
 export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
-  const half = new Array(bins).fill(0), from = mid - length / 2, step = length / bins;
+  const cuts = Array.from({ length: bins }, () => []), from = mid - length / 2, step = length / bins;
   for (let i = 0, f = 0; i < tris.length; i += 9, f++) {
     if (part[f] !== 'hull') continue;
     for (let j = 0; j < 3; j++) {
@@ -186,9 +190,14 @@ export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
       if ((tris[a + 1] > y) === (tris[b + 1] > y)) continue;
       const t = (y - tris[a + 1]) / (tris[b + 1] - tris[a + 1]), x = tris[a] + t * (tris[b] - tris[a]), z = tris[a + 2] + t * (tris[b + 2] - tris[a + 2]);
       const k = Math.min(bins - 1, Math.max(0, Math.floor((x - from) / step)));
-      half[k] = Math.max(half[k], Math.abs(z));
+      cuts[k].push(Math.abs(z));
     }
   }
+  const half = cuts.map((c) => {
+    let most = 0;
+    for (const z of c.sort((p, q) => p - q)) { if (most > 1 && z - most > OAR_GAP) break; most = z; }
+    return most;
+  });
   const used = half.map((h, k) => [from + (k + 0.5) * step, h]).filter(([, h]) => h > 0.05);
   return used.length < 3 ? [] : [...used, ...used.slice().reverse().map(([x, h]) => [x, -h])];
 }
@@ -200,7 +209,7 @@ export function hullSection({ tris, part, length, mid }, y = 0.22, bins = 12) {
  */
 export const placeShip = (...args) => drain(placeShipSteps(...args));
 /** The same in steps. */
-export function* placeShipSteps(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig, dry = false } = {}) {
+export function* placeShipSteps(shape, model, [x, z], y, bearing, k = 0, { size = [1, 1, 1], rig, dry = false, water } = {}) {
   const S = createSolid(y, { skirt: 0 });
   const b = (bearing * Math.PI) / 180, fx = Math.sin(b), fz = -Math.cos(b);   // the bow's way
   const [sl, sb, sh] = size;
@@ -230,12 +239,16 @@ export function* placeShipSteps(shape, model, [x, z], y, bearing, k = 0, { size 
   // the dark of the water round the hull, so the ship lies in it: a hand's breadth wider than the boat is at the waterline (an oval of the ship's
   // whole length lay loose behind a galley's stern: its ram and stern post reach out over the water; Mac, check 65)
   const floor = (shape.floor ??= hullSection(shape));
-  const oval = dry || !floor.length, N = oval ? 14 : floor.length, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
-  const stern = floor[0]?.[0], bow = floor[floor.length / 2 - 1]?.[0], amid = (stern + bow) / 2, wider = 1 + 1.2 / Math.max(1, bow - amid);
+  const own = !dry && floor.length > 0, N = own ? 22 : 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
+  // a smooth round of the hull's own length and breadth: along the cut itself it had hard corners (check 66). Its breadth: the second widest place, a steering oar is wider
+  const half = floor.slice(0, floor.length / 2), amid = own ? (half[0][0] + half.at(-1)[0]) / 2 : 0, reach = own ? half.at(-1)[0] - amid + 0.7 : 0, beam = own ? half.map(([, h]) => h).sort((p, q) => q - p)[1] * 1.06 + 0.45 : 0;
   // (on the sand: its shadow, to the side it leans to)
-  S.fan(!oval ? floor.map(([px, pz]) => at(amid + (px - amid) * wider, 0.12, (pz * 1.06 + Math.sign(pz) * 0.55) * (px === stern || px === bow ? 0.4 : 1), true))
-    : Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W * (dry ? 1.25 : 1) + (dry ? Math.sign(lean) * -0.4 : 0), true)), [0, 1, 0], dry ? SHADOW : RIPPLE);
-  if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
+  S.fan(Array.from({ length: N }, (_, i) => {
+    const c = Math.cos((i / N) * 2 * Math.PI), q = Math.sin((i / N) * 2 * Math.PI);
+    if (own) return at(amid + c * reach, 0.12, Math.sign(q) * Math.abs(q) ** 0.75 * beam, true);
+    return at(shape.mid + c * L, 0.12, q * W * (dry ? 1.25 : 1) + (dry ? Math.sign(lean) * -0.4 : 0), true);
+  }), [0, 1, 0], dry ? SHADOW : rippleOf(water));
+  if (floor.length) S.fan(floor.map(([px, pz]) => at(px * 0.92 + (floor[0][0] + floor[floor.length / 2 - 1][0]) * 0.04, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
   const flat = N - 2 + Math.max(0, floor.length - 2);
   yield;
   const ship = S.finish({ type: 'ship' });
@@ -276,7 +289,7 @@ export async function shipsWork(ships, { local, base, levelAt = () => 0 }) {
     // rivers are drawn on the hills: the highest of bow, middle and stern, so no hull is under the painted water
     const b = ((s.bearing ?? 0) * Math.PI) / 180, r = shape.length * (s.size?.[0] ?? 1) * 0.35;
     const levels = [-r, 0, r].map((d) => levelAt(s.at[0] + (Math.sin(b) * d) / (111320 * Math.cos((s.at[1] * Math.PI) / 180)), s.at[1] + (Math.cos(b) * d) / 110574)).filter(Number.isFinite);
-    built.push(await paced(placeShipSteps(shape, s.model, local(s.at), Math.max(0, ...levels) - base, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig, dry: s.dry })));
+    built.push(await paced(placeShipSteps(shape, s.model, local(s.at), Math.max(0, ...levels) - base, s.bearing ?? 0, k, { size: s.size ?? LIKE[k % LIKE.length], rig: s.rig, dry: s.dry, water: s.water })));
   }
   if (!built.length) return null;
   const meshes = [];

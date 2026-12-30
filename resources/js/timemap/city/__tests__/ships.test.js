@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clothAt, oarsIn, sailsOf, sharesOf, slack, strakes } from '../ships.js';
+import { clothAt, hullSection, oarsIn, rippleOf, sailsOf, sharesOf, slack, strakes } from '../ships.js';
 
 // a lateen sail of two triangles on a yard from (0, 0) up to (10, 10), its loose corner at (12, 1); the yard is a spar
 const pos = [0, 0, 0, 10, 10, 0, 6, 0.5, 0, 6, 0.5, 0, 10, 10, 0, 12, 1, 0], sails = sailsOf(pos, ['sail', 'sail'], [0, 0, 0.1, 10, 10, 0.1]);
@@ -49,4 +49,18 @@ it('a fleet goes to the graphics chip in groups, every ship once and in its orde
   const fleet = [5, 5, 3, 20, 1, 9].map((triangles, k) => ({ triangles, k }));
   expect(sharesOf(fleet, 10).map((g) => g.map((h) => h.k))).toEqual([[0, 1], [2], [3], [4, 5]]);
   expect(sharesOf([])).toEqual([]);
+});
+
+it('the hull at the waterline leaves out the oars that reach over it', () => {
+  // two planks 3 m out along 12 m, and an oar's end that dips in at 7 m
+  const wall = (x0, x1, z) => [x0, -1, z, x1, -1, z, x0, 1, z, x0, 1, z, x1, -1, z, x1, 1, z];
+  const steps = Array.from({ length: 12 }, (_, i) => [...wall(i, i + 1, 3), ...wall(i, i + 1, -3)]).flat();
+  const tris = [...steps, 5, -1, 7, 5.2, -1, 7, 5, 1, 6.8];
+  const cut = hullSection({ tris, part: new Array(tris.length / 9).fill('hull'), length: 12, mid: 6 });
+  expect(Math.max(...cut.map(([, z]) => Math.abs(z)))).toBeCloseTo(3);
+});
+
+it('the dark under a hull is a step deeper than its own water', () => {
+  expect(rippleOf('#646464')).toBe('#565656');
+  expect(rippleOf()).toMatch(/^#[0-9a-f]{6}$/);
 });

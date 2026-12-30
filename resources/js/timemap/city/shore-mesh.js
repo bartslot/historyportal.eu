@@ -50,10 +50,11 @@ export function walledAt(banks, local) {
  * this spot stands, H_MAX metres at 255. Alpha: 255 on a bank of earth, 0 at a wall.
  * @returns {Generator<undefined, {data: Uint8Array, W: number, H: number, x0: number, z0: number, texel: number, sd: (x: number, z: number) => number, shores: number[][][]}|null>}
  */
-export function* shoreFieldSteps(plan, water, local, walled = () => false) {
+export function* shoreFieldSteps(plan, water, local, walled = () => false, beyond = []) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const g of [plan.street, plan.squares]) for (const r of ringsOf(g)) for (const p of r) { const [x, z] = local(p); x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
   if (!Number.isFinite(x0)) return null;
+  for (const p of beyond) { const [x, z] = local(p); x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
   yield;
   x0 = Math.floor((x0 - PAST) / QUAD) * QUAD; z0 = Math.floor((z0 - PAST) / QUAD) * QUAD; x1 += PAST; z1 += PAST;
   const texel = Math.max(1, Math.ceil(Math.max(x1 - x0, z1 - z0) / 1500)), W = Math.ceil((x1 - x0) / QUAD) * QUAD / texel | 0, H = Math.ceil((z1 - z0) / QUAD) * QUAD / texel | 0;
@@ -335,8 +336,8 @@ void main() {
     if (shore < 0.0) {
       // ---- the bank
       if (f.w < 0.5) discard;
-      float d = -shore, rag = 3.4 * (fbm(p * 0.16) - 0.5) + 0.9 * (vn(p * 1.1) - 0.5);
-      if (d > ${BANK.toFixed(1)} - 1.5 + rag) discard;
+      float d = -shore, rag = 3.4 * (fbm(p * 0.16) - 0.5) + 0.9 * (vn(p * 1.1) - 0.5), end = ${BANK.toFixed(1)} - 1.5 + min(rag, 0.9);   // (never as far as the mesh's own end, that showed as steps)
+      if (d > end) discard;
       float beach = uBank.x * (0.7 + 0.8 * vn(p * 0.07 + 3.0)) + rag * 0.5;
       // shingle: pale, a damper wash near the water with a dried edge, small stones
       vec2 damp = wash(-d + 0.7 * (vn(p * 0.8) - 0.5), -0.95), second = wash(fbm(p * vec2(0.2) + 11.0), 0.52);
@@ -351,11 +352,11 @@ void main() {
       // grass above it: a first wash, a second in the hollows, each with the rim where it dried; tufts of a few blades
       float sward = (d - beach) * 0.10 + 0.55 * (fbm(p * 0.19 + 50.0) - 0.5) + 0.02;
       // (in a dry town it dries up before the bank ends: at the strip's own end it was cut off in steps, on Carthage's round island; Mac, check 65)
-      float last = ${BANK.toFixed(1)} - 1.5 + rag - d;
+      float last = end - d;
       sward -= (1.0 - uBank.y) * 0.55 * (1.0 - smoothstep(1.0, 6.0, last));
-      alpha *= smoothstep(0.0, 2.2, last);
       vec2 g1 = wash(sward, 0.12 - 0.12 * uBank.y), g2 = wash(sward + 0.5 * (fbm(p * 0.34 + 80.0) - 0.5), 0.22);
       float green = g1.x * step(0.01, uBank.y);
+      alpha *= smoothstep(0.0, mix(2.2, max(0.12, 1.5 * fine), green), last);     // sand runs out softly, grass ends in the edge it dried in
       col = mix(col, mix(uGrass, paper, 0.18), 0.9 * green) * (1.0 - 0.09 * g1.y * green);
       col = mix(col, uGrass * vec3(0.84, 0.90, 0.74), 0.8 * g2.x * green) * (1.0 - 0.08 * g2.y * green);
       // a path trodden along it
@@ -457,7 +458,7 @@ const flat = (at, x, z) => {
 
 export function* shoreDataSteps(plan, water, local, heightAt, style, ships = []) {
   const banks = style.banks ?? {}, walled = walledAt(banks, local);
-  const f = yield* shoreFieldSteps(plan, water, local, walled);
+  const f = yield* shoreFieldSteps(plan, water, local, walled, banks.beyond);
   if (!f) return null;
   const heights = new Map(), at = (x, z) => { const k = `${x},${z}`; let h = heights.get(k); if (h === undefined) heights.set(k, h = heightAt(x, z)); return h; };
   // by the shore the ground runs on under the water: the sheet lies on the lowest round about
