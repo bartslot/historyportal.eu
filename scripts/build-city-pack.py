@@ -8,7 +8,7 @@ Writes public/map-cities/<city>/terrain.pmtiles and water.geojson, then add the 
 resources/js/timemap/landmarks.json (map-landmarks.js reads it).
 
 - terrain: Mapzen Terrain Tiles (Terrarium PNG, AWS open data, s3.amazonaws.com/elevation-tiles-prod),
-  zoom 6-12, re-encoded as lossless webp in one PMTiles file (Rome with its close patch: 10.0 MB, 142 tiles).
+  zoom 6-12, re-encoded as lossless webp in one PMTiles file (Rome with its close patch: 10.0 MB, 142 tiles; then scripts/city/slim_terrain.py rome: 3.7).
 - water: Overture base/water (OpenStreetMap). The close-up coast keeps only water areas of 2 km2 and up
   (docs/detail-coast.md), and OSM draws the Tiber's banks as many small polygons, so the Tiber was missing.
   Here: every river line, the water polygons that touch a river (its banks), and lakes of 0.05 km2 and up.

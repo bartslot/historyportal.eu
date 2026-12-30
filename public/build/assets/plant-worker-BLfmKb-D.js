@@ -348,7 +348,7 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   vec2 t = m / size, tx = dx / size, ty = dy / size;
   // the hand: a row sags and climbs over a few tiles, a column leans (held still at the eave, where the tile ends stand)
   float off = smoothstep(0.0, 3.0, t.y);
-  t.y += 0.34 * (vnoise(vec2(t.x * 0.13 + key, t.y * 0.21)) - 0.5) + 0.16 * (vnoise(vec2(t.x * 0.7, t.y * 0.45 + key)) - 0.5);
+  t.y += (plain ? 0.62 : 0.34) * (vnoise(vec2(t.x * 0.13 + key, t.y * 0.21)) - 0.5) + 0.16 * (vnoise(vec2(t.x * 0.7, t.y * 0.45 + key)) - 0.5);
   t.x += off * 0.34 * (vnoise(vec2(t.y * 0.24 + key, t.x * 0.17)) - 0.5);
   float gx = max(length(vec2(tx.x, ty.x)), 1e-5), gy = max(length(vec2(tx.y, ty.y)), 1e-5);
   float wpx = 1.0 / (gx * U), hpx = 1.0 / (gy * U);            // a tile on the screen, in pen units
@@ -446,6 +446,9 @@ vec3 rfTiles(vec3 clay, vec2 m, vec2 dx, vec2 dy, float s, float key, float U, b
   float hwJ = U * mix(0.55, 1.05, vnoise(vec2(t.y * 1.1 + side2 * 7.0, side2 * 4.1))) * mix(0.75, 1.1, smoothstep(8.0, 30.0, wpx));
   float joint = rfLine((0.5 - abs(q.x)) / gx, hwJ) * keepJ;
   arc *= 1.0 - wx * oddR; joint *= 1.0 - wx * oddJ;
+  // small flat tiles all penned alike lay over Paris as a net, and shimmered when the map slid (50 %, Rome 17; Mac, check 61): the rows
+  // carry them, the joints are a thinner line, and the smaller a tile is drawn, the paler the pen
+  if (plain) { float faint = mix(0.60, 1.0, smoothstep(9.0, 30.0, min(wpx, hpx))); arc *= faint * mix(0.70, 1.0, step(0.38, hash(vec2(below, floor(t.x * 0.21 + below * 0.37) + key)))); joint *= 0.72 * faint; }
   col = mix(col, mix(col * vec3(0.42, 0.28, 0.22), RF_PEN, 0.94 - 0.30 * small), max(seeR * mix(0.96, 0.78, small) * (1.0 - 0.35 * restR) * arc, seeJ * mix(0.90, 0.62, smallJ) * joint));
 
   // close by, a crack across one tile in a dozen, and short strokes of the pen down the shaded side of some
@@ -505,9 +508,9 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
     float mossy = step(hash(vec2(key, 41.0)), 0.62 - 0.40 * smoothstep(0.10, 0.45, dot(N, normalize(uSunDir))));
     float ms = vnoise(m * vec2(0.55, 0.34) + key * 7.0) * 0.72 + vnoise(m * vec2(2.1, 1.5) + key) * 0.28 - 0.085 * min(m.y, 5.0) - 0.36, mg = max(length(vec2(dFdx(ms), dFdy(ms))), 1e-6);
     float mIn = smoothstep(-0.6, 0.6, ms / mg) * (1.0 - smoothstep(0.05, 0.16, mg * U)), mRim = mIn * (1.0 - smoothstep(0.8 * U, 2.0 * U, ms / mg));
-    clay = mix(clay, clay * vec3(0.80, 0.93, 0.72), mossy * (0.85 * mIn + 0.35 * mRim));
+    clay = mix(clay, mix(clay * vec3(0.76, 0.92, 0.80), dot(clay, vec3(0.3, 0.6, 0.1)) * vec3(0.92, 0.98, 0.74), 0.45), mossy * (0.80 * mIn + 0.30 * mRim));   // (greyed: a plain olive glaze over orange turned mustard; Mac, check 61)
   }
-  float lv = clamp(log2((plain ? 12.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + (plain ? 0.0 : 0.45), 0.0, plain ? 2.0 : 1.0);
+  float lv = clamp(log2((plain ? 16.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + (plain ? 0.0 : 0.45), 0.0, plain ? 2.0 : 1.0);
   // round 4: between two sizes the roof goes over gradually (rfTiles wx; small flat tiles: the two sizes one over the other)
   float l0 = plain ? floor(lv) : 0.0, wx = plain ? smoothstep(0.3, 0.7, lv - l0) : smoothstep(0.1, 0.95, lv);
   float px = w0 * exp2(l0 + wx);                                       // the drawn tile, in pen units

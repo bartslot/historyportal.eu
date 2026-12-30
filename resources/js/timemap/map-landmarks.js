@@ -1297,7 +1297,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (flying && (k() < 1 || map.isMoving())) return;
       // landed, or somebody took over: back to the map once its own hills are in. Before that it would find 0 there, and jump
       const own = map.terrain ? map.queryTerrainElevation(flying ? at : map.getCenter()) : 0;
-      if (!map.terrain || Math.abs((own ?? 1e9) - camera_.transform.elevation) < 3 || map.areTilesLoaded() || performance.now() - t0 > ms + 30000) endLevel?.();
+      // (on a slow line it went back too soon, after 30 s or in a moment when nothing was loading, and the camera fell to 0 with the town
+      // up in the sky; Mac, check 61. As long as the map knows no ground here it holds on, unless the town itself found no heights either)
+      const st = streets.get(town.id), blind = st && st !== 'pending' && !st.dem && !st.demWait;
+      if (!map.terrain || blind || Math.abs((own ?? 1e9) - camera_.transform.elevation) < 3 || (own > 0.01 && (map.areTilesLoaded() || performance.now() - t0 > ms + 30000))) endLevel?.();
     };
     levelAt(at).then((h) => {
       if (h === null || endLevel !== end || Math.abs(h - ground) < 1 || k() >= 1) return;
