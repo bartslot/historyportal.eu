@@ -39,6 +39,7 @@ LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                          
 #          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
 QUIET = {'baghdad': {'Golden Gate palace': 108}, 'carthage': {"The Admiral's house": 206}}   # where nobody sells: within so many metres of a monument (the caliph's own garden)
 FULL = {'baghdad': 18, 'carthage': 15, 'hormuz': 12, 'cordoba': 12, 'cairo': 11}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
+LANES = {'baghdad', 'hormuz'}   # where the stalls of the start view stand as a market does, face to face along a lane or two: one by one over an open square they looked stamped on it
 MARKET = {
     'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
     'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
@@ -403,9 +404,9 @@ def part(city, number, west_, north_, east_, south_, crowd):
                 mouths += [(cx + math.sin(turn) * a + math.cos(turn) * b, cz - math.cos(turn) * a + math.sin(turn) * b, o['w'] / 2 + 7) for a, b in ((o['a0'], o['b0']), (o['a1'], o['b1']))]
     # the market roofs the plan has of its own (Carthage) are stalls like these
     stood = [(STALL, *local(m['center'])) for m in plan['landmarks'] if any(o['t'] == 'box' and 1.8 < o.get('y0', 0) < 3.5 and max(o['la'], o['lb']) < 7 for o in m.get('parts') or [])]
-    def awnings(x, z, wide=3.3):
+    def awnings(x, z, wide=3.3, over=0.1):
         """One awning before the other, from where a view opens."""
-        return any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], wide, 2.4, 0.1, 0.9) for q in stood)
+        return any(math.dist((x, z), q[1:3]) < 25 and in_line((x, z), q[1:3], wide, 2.4, over, 0.9) for q in stood)
     # over a shop hangs an awning of its own (vernacular.js, up to 1.4 m deep): no stall under it where a view opens
     fronts = []
     for l in plan['lots']:
@@ -482,11 +483,27 @@ def part(city, number, west_, north_, east_, south_, crowd):
         """A stall one sees from there, not behind a roof (those counted too: Baghdad's market had two)."""
         if (k, x, z) not in known: known[k, x, z] = close_to(k, x, z) and seen(eyes[k], x, z, 2.4)
         return known[k, x, z]
+    lane = []
+    def lay_lane(x, z):
+        """Two rows of stalls that look at each other over a lane that bends a little, with a gap here and there."""
+        on, bend, gap, out = rnd.uniform(0, 2 * math.pi), rnd.uniform(-0.09, 0.09), rnd.uniform(5.2, 6.4), []
+        for _ in range(rnd.randint(4, 7)):
+            for s in (-1, 1):
+                if rnd.random() < 0.16: continue
+                q = turned(x, z, on, s * gap / 2 + rnd.uniform(-0.3, 0.3), rnd.uniform(-0.35, 0.35))
+                out.append((*q, on - s * math.pi / 2 + rnd.uniform(-0.12, 0.12)))
+            x, z = turned(x, z, on, 0, rnd.uniform(2.85, 3.7)); on += bend
+        return out
     while n < stalls * crowd and tries < 60000:
         tries += 1
         short = [k for k in views_ if sum(shows(k, *q[1:3]) for q in stood) < least(k)] if tries < 20000 else []
+        if short and not lane and city in LANES and tries < 12000: lane = lay_lane(*rnd.choice(looks_of[rnd.choice(short)]))
+        laned = bool(lane)
         # a stall draws the next: they stand in rows along a wall, or on a square
-        if rows and not short and rnd.random() < 0.2:
+        if laned:
+            x, z, way = lane.pop(0)
+            if not here((x, z)) or not free(x, z, 3.5) or not any(q.contains(Point(x, z)) for q in squares): continue
+        elif rows and not short and rnd.random() < 0.2:
             x, z, way = rnd.choice(rows[-4:])
             x, z = turned(x, z, way, rnd.choice((-1, 1)) * rnd.uniform(3.0, 4.2), rnd.uniform(-0.25, 0.25))
             way += rnd.uniform(-0.07, 0.07)
@@ -505,13 +522,13 @@ def part(city, number, west_, north_, east_, south_, crowd):
         # in a street with its back to a wall, and no more than four within 30 m (eight in the towns of the great markets, where no carts go): one must get through
         square = any(q.contains(Point(x, z)) for q in squares) and free(x, z, 3.5)
         if not square and (free(*turned(x, z, way, 0, -3.1 if near_ and not short else -1.9), 0.75) or sum(math.dist((x, z), q[:2]) < 30 for q in put_) >= (8 if stalls > 50 else 4)): continue
-        if awnings(x, z) or edge(x, z): continue
+        if (awnings(x, z, 2.2, 0.8) if laned else awnings(x, z)) or edge(x, z): continue      # in a lane one stands partly before the next, as in any market
         if near_ and tries > 4500 * bool(short) and len(shades.query(Polygon([turned(x, z, way, a, b) for a, b in ((-1.2, -0.85), (1.2, -0.85), (1.2, 1.2), (-1.2, 1.2))]), 'intersects')): continue
         if near_ and not short and any(math.dist((x, z), c) < 7 and in_line((x, z), c, 2.4, 2.4, 0.1, 0.9) for c in cloths): continue
         if halved(x, z, 2.4) or cut(x, z, way): continue
         # room for who sells behind it, who buys before it, and a way past
         if not apart(x, z, 1.25) or not clear(x, z, way, 1.15, 1.3, 1.2) or not clear(x, z, way, 0.9, -1.4, 2.6 if near_ else 3.4, 0.3): continue
-        set_up(x, z, way, rnd.choice((0, 1, 1, 1, 2)))
+        set_up(x, z, way, rnd.choice((0, 1, 2, 2, 3, 4) if laned else (0, 1, 1, 1, 2)))
         rows.append((x, z, way)); n += 1
         if not square: put_.append((x, z))
         if rnd.random() < 0.25: rows = []        # the row ends
