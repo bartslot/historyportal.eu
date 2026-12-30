@@ -624,6 +624,11 @@ export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () 
   const s = walks.stands, who = new Map();
   for (let i = 0; i < (walks.who?.length ?? 0); i += 2) who.set(walks.who[i], walks.who[i + 1]);      // walks.py: 1 a child, 2 one who carries
   for (let i = 0; i < s.length; i += 3) { if (people.length % PIECE === 0) yield; people.push({ x: s[i] / 10, z: s[i + 1] / 10, y: groundAt(s[i] / 10, s[i + 1] / 10), way: (s[i + 2] * Math.PI) / 180, ...own(s[i] / 10, s[i + 1] / 10, who.get(i / 3) === 1 ? 1 : walks.acts?.[i / 3] === 0 ? 0.12 : 0, who.get(i / 3) === 2), clip: walkClips + (walks.acts?.[i / 3] ?? 0) }); }
+  // the ships' crews (walks.py aboard), on the deck of a ship that lies as high as ships.js lays it: by the highest of bow, middle and stern
+  for (const { s: [sx, sz, b, r], m } of walks.aboard ?? []) {
+    const water = Math.max(...[-r, 0, r].map((d) => groundAt((sx + Math.sin((b * Math.PI) / 180) * d) / 10, (sz - Math.cos((b * Math.PI) / 180) * d) / 10)));
+    for (let i = 0; i < m.length; i += 5) { if (people.length % PIECE === 0) yield; const x = m[i] / 10, z = m[i + 1] / 10; people.push({ x, z, y: water + m[i + 2] / 100, way: (m[i + 3] * Math.PI) / 180, ...own(x, z), clip: walkClips + m[i + 4], aboard: true }); }
+  }
   yield;
   // under one great cloth nobody is seen to stoop: it became a low white stump. She waits instead
   for (const p of people) if (!p.round && p.clip === walkClips + 5 && looks[p.look].body === 'wrap') p.clip = walkClips + 4;

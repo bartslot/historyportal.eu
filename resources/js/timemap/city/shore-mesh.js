@@ -350,6 +350,10 @@ void main() {
       inked = is * line(abs(dd - r), 0.011, fine) * 0.75 * pen;
       // grass above it: a first wash, a second in the hollows, each with the rim where it dried; tufts of a few blades
       float sward = (d - beach) * 0.10 + 0.55 * (fbm(p * 0.19 + 50.0) - 0.5) + 0.02;
+      // (in a dry town it dries up before the bank ends: at the strip's own end it was cut off in steps, on Carthage's round island; Mac, check 65)
+      float last = ${BANK.toFixed(1)} - 1.5 + rag - d;
+      sward -= (1.0 - uBank.y) * 0.55 * (1.0 - smoothstep(1.0, 6.0, last));
+      alpha *= smoothstep(0.0, 2.2, last);
       vec2 g1 = wash(sward, 0.12 - 0.12 * uBank.y), g2 = wash(sward + 0.5 * (fbm(p * 0.34 + 80.0) - 0.5), 0.22);
       float green = g1.x * step(0.01, uBank.y);
       col = mix(col, mix(uGrass, paper, 0.18), 0.9 * green) * (1.0 - 0.09 * g1.y * green);

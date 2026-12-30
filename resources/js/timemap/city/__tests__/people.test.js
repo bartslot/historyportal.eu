@@ -126,6 +126,22 @@ describe.each(cities.map((c) => [c.id]))('%s', (id) => {
   });
 });
 
+it('ships on the water have a crew, on their decks', () => {
+  const cities = JSON.parse(readFileSync(resolve(root, '../../resources/js/timemap/landmarks.json'), 'utf8')).cities;
+  for (const { id, ships = [] } of cities) {
+    const { aboard = [], ...walks } = JSON.parse(readFileSync(resolve(root, id, 'walks.json'), 'utf8'));
+    const afloat = ships.filter((s) => !s.dry).length;
+    expect(aboard.length, id).toBeGreaterThanOrEqual(Math.floor(afloat * 0.4));
+    expect(aboard.length, id).toBeLessThanOrEqual(afloat);
+    if (!aboard.length) continue;
+    const looks = looksOf(id, seeded(7), 96, index.parts, index.slots);
+    const men = peopleOf({ walks: [], stands: [], aboard }, looks, seeded(3), () => 2, undefined, index.walks, index.clips);
+    expect(men).toHaveLength(aboard.reduce((n, o) => n + o.m.length / 5, 0));
+    for (const p of men) { expect(p.y).toBeGreaterThan(2); expect(p.y).toBeLessThan(6.2); }
+    expect(walks.stands.length).toBeGreaterThan(0);
+  }
+});
+
 it('those on a bridge walk on its deck', () => {
   let seen = 0;
   for (const id of Object.keys(DRESS)) {

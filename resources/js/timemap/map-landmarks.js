@@ -894,7 +894,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const mppNow = metresPerPixel(centre.lat, zoom);
       // How far the eye really is from the centre, in pixels. (MapLibre 6 has no map.transform: with it this fell back to 1.5 * h, the
       // distance of the 36.87 degree lens. Most start views have a wider one, and the near ring then lay round a spot behind the camera:
-      // the houses in front of Baghdad's stayed bare boxes.) The haze, the pen and the horizon keep the old measure, as they were tuned by it.
+      // the houses in front of Baghdad's stayed bare boxes.) The haze, the pen and the height of the horizon's hills keep the old measure, as they were tuned by it.
       const eyeW = mapTransform(map)?.cameraToCenterDistance || 1.5 * h, eyeM = eyeW * mppNow;
       const centreW = 1.5 * h;                                                // the haze's and the pen's measure, in pixels
       const tanHalf = (0.5 * h) / centreW;                                    // tan of half the vertical field of view
@@ -1068,7 +1068,8 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           hu = part.userData.uniforms;
           hu.uHorizon.value = far.w > 0 ? far.y / far.w : 2;
           hu.uBearing.value = bearing;
-          hu.uTanHalf.value.set(tanHalf * (w / h), tanHalf);    // the map's vertical field of view (36.87 degrees unless a view narrows it)
+          hu.uTanHalf.value.set((0.5 * w) / eyeW, tanHalf);    // sideways the real lens: with the other one the hills slid against the town when the map turned (Mac, check 65)
+          hu.uWide.value = centreW / eyeW;
           hu.uShow.value = Math.max(smoothstep(16, 17.5, zoom), smoothstep(1.24, 1.3, pitch) * smoothstep(15.7, 16.1, zoom));   // look6: whole in a wide view that looks along the land too (the Circus, zoom 16.25 at 75.5 degrees)
           if (part.name === 'far-plain') { const up = centreM * Math.cos(pitch); hu.uDeep.value = plainDepth(up); hu.uShow.value *= smoothstep(130, 200, up); part.visible = st.data.city === 'rome' && hu.uShow.value > 0.01; }
         }

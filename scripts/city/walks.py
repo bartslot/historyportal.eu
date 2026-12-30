@@ -56,9 +56,44 @@ MARKET = {
 }
 
 
+# who is aboard, per model of ships.js: [length, [[metres to the bow, to starboard, the deck above the water, which way they look (0 the bow, 90 starboard), what they do], ...]].
+# The first is always there where the ship has a crew at all; `idle`: how many ships in ten lie empty.
+_L, _T, _H, _C, _W, _S, _SIT, _LEAN = 0, 1, 2, 3, 4, 5, 10, 12
+ABOARD = {
+    'galley-square-sail': (45.4, 0, [(-16.6, 0.7, 3.2, 20, _C), (-6.4, 1.5, 1.8, 200, _W), (-5.2, 0.3, 1.8, 30, _T), (1.6, -1.5, 1.7, 250, _S), (4.8, 1.3, 1.7, 100, _W), (-10.6, -1.7, 1.8, 290, _SIT), (-1.8, 1.7, 1.75, 95, _SIT)]),
+    'galley-lateen': (45, 3, [(-7.8, 1.4, 1.0, 60, _W), (-8.6, 0.1, 1.0, 100, _T)]),
+    'dromon': (32, 0, [(-12.6, 1.1, 3.8, 15, _C), (-10.4, -1.4, 3.8, 280, _W), (10.2, 0.9, 3.4, 30, _W), (9.6, -0.9, 3.4, 340, _T)]),
+    'dhow': (18, 3, [(-5.4, 1.3, 3.2, 70, _W), (-3.2, -1.2, 3.0, 300, _SIT), (0.6, 1.2, 1.9, 120, _S), (2.8, -1.0, 2.1, 250, _T)]),
+    'river-boat': (7, 5, [(-0.6, 0.5, 0.1, 185, _SIT)]),
+    'river-barge-sail': (16, 3, [(-5.0, 0.9, 1.0, 20, _W), (4.4, -0.9, 1.0, 210, _S)]),
+    'gondola': (11, 5, [(-3.4, 0.1, 0.62, 5, _H)]),
+}
+SIZES = [[1, 1, 1], [0.93, 1.04, 0.95], [0.98, 0.94, 1.03], [0.9, 0.97, 0.92], [1.02, 1.03, 0.98]]      # ships.js LIKE
+
+
+def aboard(city):
+    """The crews of the ships on the water (landmarks.json), for people.js: [{'s': [x, z, bearing, a third of its length], 'm': [x, z, the deck above the water in cm, way, act, ...]}]."""
+    town = next((c for c in json.load(open(os.path.join(ROOT, 'resources/js/timemap/landmarks.json')))['cities'] if c['id'] == city), {})
+    lng0, lat0 = json.load(open(os.path.join(CITIES, city, 'plan.json')))['origin']
+    rnd, out = random.Random(f'aboard {city}'), []
+    for k, s in enumerate(town.get('ships', [])):
+        long, idle, men = ABOARD[s['model']]
+        if s.get('dry') or rnd.random() * 10 < idle: continue
+        x, z, b = (s['at'][0] - lng0) * 111320 * math.cos(math.radians(lat0)), -(s['at'][1] - lat0) * 110574, math.radians(s.get('bearing', 0))
+        sl, sb, sh = s.get('size') or SIZES[k % len(SIZES)]
+        crew = men[:1] + [m for m in men[1:] if rnd.random() < 0.75]
+        mine = []
+        for a, r, up, way, act in crew:
+            a, r = a * sl + rnd.uniform(-0.3, 0.3), r * sb
+            mine += [round((x + math.sin(b) * a + math.cos(b) * r) * 10), round((z - math.cos(b) * a + math.sin(b) * r) * 10), round(up * sh * 100), round(180 - s.get('bearing', 0) - way + rnd.uniform(-15, 15)) % 360, act]
+        out.append({'s': [round(x * 10), round(z * 10), round(s.get('bearing', 0)) % 360, round(long * sl * 3.5)], 'm': mine})
+    return out
+
+
 def build(city):
     parts = [part(city, k, *b) for k, b in enumerate(PARTS.get(city, [(-1e6, -1e6, 1e6, 1e6, 1)]))]
     out = {**({'who': parts[0]['who']} if parts[0]['who'] else {}), 'walks': [w for o in parts for w in o['walks']], 'decks': [d for o in parts for d in o['decks']], 'stands': [v for o in parts for v in o['stands']], 'acts': [v for o in parts for v in o['acts']], 'things': [v for o in parts for v in o['things']]}
+    if on_ships := aboard(city): out['aboard'] = on_ships
     json.dump(out, open(os.path.join(CITIES, city, 'walks.json'), 'w'), separators=(',', ':'))
     walking, standing = sum(w['n'] for w in out['walks']), len(out['stands']) // 3
     return f'{city}: {walking} walking on {len(out["walks"])} rounds, {sum(d["n"] for d in out["decks"])} on bridges, {standing} standing, {[out['things'][::4].count(k) for k in KINDS]} stalls, carts, horses, mules, camels stand, {[sum(w.get('b', [])[::2].count(k) for w in out['walks']) for k in KINDS]} go, {os.path.getsize(os.path.join(CITIES, city, "walks.json")) // 1024} KB'

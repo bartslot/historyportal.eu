@@ -109,7 +109,7 @@ foot = (hx + math.sin(math.radians(BB + 180)) * (R + 58), hy + math.cos(math.rad
 top = (bx + math.sin(math.radians(BB)) * 76, by + math.cos(math.radians(BB)) * 76)
 C.street([top, foot], 'main', 9)
 beside = lambda r, off: (d(r, HB + 180)[0] + math.cos(math.radians(HB)) * off, d(r, HB + 180)[1] - math.sin(math.radians(HB)) * off)
-C.street([beside(R + 40, -2.4), beside(RI - 14, -2.4)], 'street', 5.4)     # the cart way along the causeway to the admiral's island, on its one side; goods are put down on the other
+C.street([beside(R + 40 - k * 9, -2.4 + w) for k, w in enumerate((0, 0.5, -0.3, 0.7, 0.1, -0.5, 0.6, 0.9, -0.2, 0.3, -0.6, 0.4, 0.8, 0)) if R + 40 - k * 9 > RI - 14] + [beside(RI - 14, -2.4)], 'street', 5.4)     # the cart way along the causeway to the admiral's island, on its one side; goods are put down on the other
 sq = rect(foot[0] - 20, foot[1] + 34, 70, 62, BB)
 C.square(sq.difference(circle(hx, hy, R + 48)), 'Agora')
 # its market: the stalls are walks.py's; between them what the carts brought up from the harbour, a lane kept free down the middle to its gate

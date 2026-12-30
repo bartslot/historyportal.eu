@@ -227,11 +227,14 @@ export function* placeShipSteps(shape, model, [x, z], y, bearing, k = 0, { size 
     const [p, q] = [0, 3].map((j) => { const v = [e[i + j], e[i + j + 1], e[i + j + 2]]; return shape.edgePart[i / 6] === 'sail' ? clothAt(shape.sails, rig, v) : put(v); });
     if (p && q) S.ink(at(...p), at(...q), shape.length > 30 && shape.edgePart[i / 6] !== 'plank' ? 'side' : 'fine');
   }
-  // the dark of the water round the hull, so the ship lies in it
-  const N = 14, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
-  // (on the sand: its shadow, to the side it leans to)
-  S.fan(Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W * (dry ? 1.25 : 1) + (dry ? Math.sign(lean) * -0.4 : 0), true)), [0, 1, 0], dry ? SHADOW : RIPPLE);
+  // the dark of the water round the hull, so the ship lies in it: a hand's breadth wider than the boat is at the waterline (an oval of the ship's
+  // whole length lay loose behind a galley's stern: its ram and stern post reach out over the water; Mac, check 65)
   const floor = (shape.floor ??= hullSection(shape));
+  const oval = dry || !floor.length, N = oval ? 14 : floor.length, L = shape.length * 0.54, W = Math.min(shape.width, shape.length * 0.24) * 0.5 + 0.5;
+  const stern = floor[0]?.[0], bow = floor[floor.length / 2 - 1]?.[0], amid = (stern + bow) / 2, wider = 1 + 1.2 / Math.max(1, bow - amid);
+  // (on the sand: its shadow, to the side it leans to)
+  S.fan(!oval ? floor.map(([px, pz]) => at(amid + (px - amid) * wider, 0.12, (pz * 1.06 + Math.sign(pz) * 0.55) * (px === stern || px === bow ? 0.4 : 1), true))
+    : Array.from({ length: N }, (_, i) => at(shape.mid + Math.cos((i / N) * 2 * Math.PI) * L, 0.12, Math.sin((i / N) * 2 * Math.PI) * W * (dry ? 1.25 : 1) + (dry ? Math.sign(lean) * -0.4 : 0), true)), [0, 1, 0], dry ? SHADOW : RIPPLE);
   if (floor.length) S.fan(floor.map(([px, pz]) => at(px, 0.22, pz * 0.9)), [0, 1, 0], PAINT.deck[k % 2], 0.8);
   const flat = N - 2 + Math.max(0, floor.length - 2);
   yield;

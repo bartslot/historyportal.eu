@@ -10,7 +10,8 @@ import { skylineOf } from './skyline.js';
 // and every house and every near hill in front; everything is a function of the compass direction, so it stays put.
 //
 // Each frame set uniforms: uHorizon (ndc y of the horizon), uBearing (radians, clockwise from north),
-// uTanHalf (tan of half the horizontal and vertical field of view), uShow (0..1).
+// uTanHalf (tan of half the horizontal field of view, the real one, and of half the vertical one of a 36.87 degree lens: with the real
+// one the hills shrank to nothing under a wide lens), uWide (how much wider the real lens is than that one), uShow (0..1).
 
 const VERT = /* glsl */`
 uniform float uHorizon;
@@ -27,6 +28,7 @@ const FRAG = /* glsl */`
 uniform float uHorizon;
 uniform float uBearing;
 uniform vec2 uTanHalf;
+uniform float uWide;
 uniform sampler2D uRidge;   // a texel a degree: the far, middle and near range
 uniform vec3 uNear;
 uniform vec3 uFar;
@@ -59,6 +61,7 @@ void main() {
   float el = degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));      // degrees above the horizon
   float px = max(abs(dFdy(el)), 1e-5);                                                // degrees to a pixel
   vec3 h = drawn(az), slope = drawn(az + 0.6) - drawn(az - 0.6);
+  az /= uWide;   // what is drawn on the hills keeps its width on the page under any lens; the hills themselves stand at their true bearings
   // the hand along the ridge: small humps, more of them on a high range; nothing where there is no hill
   float rough = (vnoise(vec2(az * 1.7, 2.0)) - 0.5) * 0.6 + (vnoise(vec2(az * 5.3, 9.0)) - 0.5) * 0.28 + (vnoise(vec2(az * 14.0, 5.0)) - 0.5) * 0.10;
   h += rough * min(h * 0.30, vec3(0.22));
@@ -200,7 +203,7 @@ export function createHorizonHills() {
   const uniforms = {
     uHorizon: { value: 0 },
     uBearing: { value: 0 },
-    uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
+    uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uWide: { value: 1 },
     uShow: { value: 1 },
     uRidge: { value: ridgeOf('rome') },
     uTrees: { value: 0 },
@@ -373,7 +376,7 @@ export function createClouds() {
   const uniforms = {
     uHorizon: { value: 0 },
     uBearing: { value: 0 },
-    uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) },
+    uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uWide: { value: 1 },
     uShow: { value: 1 },
     uShade: { value: new THREE.Color(CLOUD_SHADE) },
     uBlue: { value: new THREE.Color(SKY_BLUE) },
@@ -399,6 +402,7 @@ const PLAIN_FRAG = /* glsl */`
 uniform float uHorizon;
 uniform float uBearing;
 uniform vec2 uTanHalf;
+uniform float uWide;
 uniform float uShow;
 uniform float uDeep;     // the row of fields at which the town begins (plainDepth)
 uniform vec3 uNear;
@@ -412,7 +416,7 @@ float vnoise(vec2 p) {
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main() {
-  float az = degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0;
+  float az = (degrees(uBearing + atan(vNdc.x * uTanHalf.x)) + 360.0) / uWide;
   float el = -degrees(atan(vNdc.y * uTanHalf.y) - atan(uHorizon * uTanHalf.y));   // degrees under the horizon
   if (el < -0.05 || el > 8.0) discard;
   // rows of fields: each about 1.4 times as near as the last, their borders bending
@@ -446,7 +450,7 @@ export function createFarPlain() {
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const uniforms = {
-    uHorizon: { value: 0 }, uBearing: { value: 0 }, uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uShow: { value: 0 }, uDeep: { value: 10 },
+    uHorizon: { value: 0 }, uBearing: { value: 0 }, uTanHalf: { value: new THREE.Vector2(0.59, 1 / 3) }, uWide: { value: 1 }, uShow: { value: 0 }, uDeep: { value: 10 },
     uNear: { value: new THREE.Color(HILL_NEAR) }, uFoot: { value: new THREE.Color(SKY_HORIZON) }, uInk: { value: new THREE.Color(INK) },
   };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: CLOUD_VERT, fragmentShader: PLAIN_FRAG, transparent: true, depthTest: false, depthWrite: false }));

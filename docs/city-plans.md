@@ -451,3 +451,5 @@ Hormuz's hills: their heights are the measured ones (skyline.js). That they are 
 Round 63: Baghdad opens lower, 64 m up over the shop street, on a market at the bridge before the Kufa Gate (the view from high up is still there as `high`). That al-Mansur moved the markets out of the Round City to al-Karkh, to the south-west, in 773 is known (Bosworth, Historic Cities of the Islamic World, p. 32); that one lay right before this bridge is a guess.
 
 Round 64: Carthage opens 30 m up over the causeway to the admiral's island (the view over the sheds is still there as `ring`).
+
+Round 65: the ships on the water have a crew (`aboard` in walks.py), a gondolier on most of Venice's gondolas. How many were on deck, and where, is a guess.
