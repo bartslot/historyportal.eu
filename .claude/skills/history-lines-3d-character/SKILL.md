@@ -1,0 +1,107 @@
+---
+name: history-lines-3d-character
+description: Make a 3D character in the History Lines look (thin pen lines, watercolour) that can be turned, has moving hair, good hands and real expressions. Use when bart asks for another 3D character, a change to one made this way, or its page or clip. Runs the scripts in tools/characters3d.
+---
+
+# A 3D character in the History Lines look
+
+Worked out on Marco Polo, 25 to 30 December 2026. Everything that differs per character is in one settings file,
+`tools/characters3d/characters/<name>.json`. The scripts do the rest and are the same for everyone.
+
+**Tried so far:** Marco, and a copy of him at another size, direction and in other colours. Not tried yet: a beard,
+a hat, a cape, a long dress, a child. Those need the extra work under "Not covered yet". Say so before promising one.
+
+## The steps
+
+| | Step | Who | Cost |
+|---|---|---|---|
+| 1 | Approved character sheet | ChatGPT history-lines skill, bart approves | free |
+| 2 | Input sheet for Tripo | same skill | free |
+| 3 | Tripo model (`s1_tripo.py`) | the Mac | 55 credits |
+| 4 | Settings file | you, by looking | free |
+| 5 | `make.py` | cloud or Mac, about 4 minutes the first time, 30 s after | free |
+| 6 | Compare, correct, repeat 4 and 5 | you, then ChatGPT | free |
+| 7 | Check on a real graphics chip, page, clip | the Mac | free |
+
+### 1 and 2. The drawings
+
+Pictures only come from bart's **history-lines** skill in ChatGPT, ink pass and then colour pass, and nothing is
+redrawn or recoloured afterwards. For Tripo you need four separate pictures of the whole figure (front, left, back,
+right), same size and height, and they must show:
+
+- arms out and away from the body, **fingers apart**, feet apart
+- nothing over a hand and nothing hanging in front of the body. Bags, weapons and hats become separate pieces
+- hair in clear, loose locks. Closed hair cannot blow in the wind
+- a calm face, mouth closed
+
+Also ask for one large head, front and side. That is what the face is measured from.
+**bart sees these exact pictures before a credit is spent**, and approves a number of credits.
+
+### 3. Tripo
+
+    python3 s1_tripo.py <repo>/.env <folder with front/left/back/right.png> <out> check
+    python3 s1_tripo.py <repo>/.env <folder> <out> model --cap <approved credits>
+
+The key is `TRIPO` in the `.env` on the Mac: never print it. Use the one-piece model, not the parts (75 credits,
+no use for this). On the Mac a paid step needs bart's own typed yes. A tapped card is not passed on.
+
+### 4. The settings file
+
+Copy `characters/marco-polo.json`. The model is placed in **standard units**: eyes at z 0.4155 and y ±0.0192,
+facing +X. Every other number is in those units, so most of Marco's values are a good start.
+
+1. `fit`: height and sideways distance of the eyes in Tripo's own units, and the turn that makes the face look along +X.
+2. `split.rules`: which colour on Tripo's texture is cloth, skin, hair, belt, leather. First rule that fits wins.
+3. `paint`: two colours per part (light wash, shadow wash), picked from the **approved sheet**, never invented.
+   Hair has five: base, shadow, pale patch, darker patch, deep groove.
+4. `landmarks`: run `python3 landmarks.py model.blend` in the work folder and click the listed points on the two pictures,
+   in the order of `standard-head.json` (run it on `mpfb.blend` to see them there). These decide whether expressions land.
+5. `sculpt`: profile and jaw width **measured** on the large head drawing, not judged by eye.
+6. `face`: place and size of the drawn eyes, brows, nose and mouth. `compare`: squares on the sheet and matching cameras.
+
+### 5. Run it
+
+    pip install bpy==5.3.1 numpy scipy opencv-python-headless pillow      # once
+    python3 make.py characters/<name>.json <work folder> --model model.glb --body mpfb.glb --media ~/BartsMedia/historyportal
+
+`mpfb.glb` is the MakeHuman body (CC0) in `~/Downloads` on the Mac. It gives good hands and 66 face shapes.
+Each step stops with a reason when its result cannot be right. The work folder then holds `site/` (the page),
+`<name>.html` (one file, opens anywhere through a web server or headless browser) and `review/` with three pictures.
+
+What the steps do: `s2` brings the model to 160,000 triangles in standard units; `s3` pulls the face to the drawing;
+`s4` cuts the mouth open and carries the face shapes over; `s5` makes the hands; `s6` splits the parts, finds the hair
+locks and lays pen strokes along them. `viewer/main.js` draws it: washes, hatching, the pen, the face.
+`viewer/wind.js` moves the hair with forces, never keyframes.
+
+### 6. Judge it, in this order
+
+Look at `review/beside-the-sheet.jpg` first, then the expressions, then wind, hand and whole figure.
+
+- **Line thickness.** bart, 30 Dec: "the outline is crazy big". The pen is 1.25 to 3.4 screen pixels and follows the size
+  of the figure. Never thicker than on `history-lines-references/approved-ship-spyglass.png`.
+- **Shading.** One soft second wash, pigment in the grooves, light hatching. Blotches of noise look like a computer.
+  Hair: few long strokes that follow the lock. Many even strokes look like wood.
+- **Eyes** have whites, in every view, also from the side.
+- Measure before you change a face. ChatGPT's advice on proportions was wrong half the time (it said to narrow a jaw that
+  was already too narrow); its eye for what looks odd is good. Have it look before bart does.
+
+### 7. Finish
+
+Check the one-file page on the Mac, headless with the real chip (`--use-angle=metal`), never in a visible window.
+Then the page, a clip on twos (12 pictures a second), and copies in `topics/<lesson>/<version>/{blender,clips,review}`.
+Meshes, textures and clips stay out of this public repo.
+
+## Not covered yet
+
+- **Beard, moustache, hat, cape, bag:** each needs its own part in `split.rules`, `s6_build.py` and the painting code.
+  A beard also has to follow the jaw.
+- **Long dress or bare legs:** `s6_build.py` assumes a belt between z 0 and 0.18 and legs below 0.
+- **Walking:** Tripo's rig costs 25 credits and takes at most 100,000 triangles. Then only captured motion, never hand-keyed.
+
+## Traps
+
+- `gl_FrontFacing` is inverted on Mac graphics chips: turn normals towards the viewer instead.
+- Face shapes move points on the processor, so drawn features read the resting place (`rest`), or they slide off the face.
+- Tripo's hands come out as mittens. They are always replaced.
+- three.js is pinned to 0.187.0.
+- bart's Customizable Man model has a no-AI licence: never send it, or a picture of it, to Tripo or ChatGPT.

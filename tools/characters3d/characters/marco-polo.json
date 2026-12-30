@@ -1,0 +1,80 @@
+{
+  "name": "Marco Polo",
+  "note": "17, no beard, chestnut hair to the shoulders, white linen tunic, brown belt, leggings and boots",
+  "sheet": "topics/marco-polo/v3/sheets/marco/colour-03.png",
+  "triangles": 160000,
+  "fit": { "eyes": [0.0192, 0.4155], "turn": 0 },
+
+  "split": {
+    "about": "Which part each triangle belongs to, from its colour on the Tripo texture. First rule that fits wins. sat 0..1, light 0..255, z in standard units.",
+    "rules": [
+      { "part": "cloth", "sat": [0, 0.13], "light": [125, 256] },
+      { "part": "skin", "sat": [0.13, 1.01], "light": [205, 256] },
+      { "part": "leather", "z": [-9, 0] },
+      { "part": "belt", "z": [0, 0.18] },
+      { "part": "hair" }
+    ],
+    "hands": { "beyond": 0.19, "below": 0.12 },
+    "collar": 0.31,
+    "hair_ends": 0.325,
+    "lacing": true
+  },
+
+  "paint": {
+    "cloth": ["#f9f4ec", "#d0cfd0"],
+    "skin": ["#fadbbd", "#e7b08a"],
+    "hair": ["#bb7a4d", "#804d2f", "#d59c6b", "#9d6039", "#4d2d1d"],
+    "belt": ["#805033", "#543321"],
+    "buckle": "#cc9e61",
+    "legs": "#8b674b",
+    "boots": "#9e6240",
+    "boots_below": -0.385,
+    "iris": ["#361f13", "#170e0a"]
+  },
+
+  "face": {
+    "about": "Where the pen draws, in standard units, read off the approved front view: y sideways from the middle, z up.",
+    "eye": { "y": 0.0187, "z": 0.4152, "half": 0.0081, "open": 0.0044 },
+    "brow": { "start": -0.0112, "length": 0.027, "top": [0.0101, 0.0068], "bottom": [0.0068, 0.0058], "arch": [0.0017, 0.0015] },
+    "nose": { "y": 0.0045, "z": 0.3925 },
+    "mouth": { "z": 0.381, "half": 0.0108 },
+    "iris": 0.0038
+  },
+
+  "sculpt": {
+    "about": "The face pulled to the approved drawing. profile = [z, how far in front of the bridge of the nose], jaw = [z, half width].",
+    "nose_bridge": 0.4183,
+    "profile": [[0.352, -0.0045], [0.355, 0], [0.358, 0.0025], [0.3613, 0.0035], [0.3685, 0.0024], [0.3746, 0.0058], [0.3784, 0.0052], [0.3818, 0.0072], [0.3885, 0.0064], [0.3967, 0.0129], [0.402, 0.0106], [0.4183, 0], [0.4249, 0.0026], [0.436, 0.001], [0.444, 0]],
+    "jaw": [[0.349, 0.006], [0.3515, 0.0135], [0.3559, 0.0232], [0.3615, 0.0302], [0.3682, 0.0343], [0.376, 0.0358], [0.39, 0.0375]],
+    "jaw_limit": [1.27, 1.2],
+    "forward": 0.0024,
+    "chin_down": 0.0022,
+    "hairline_down": 0.0048
+  },
+
+  "landmarks": {
+    "about": "The same points on both heads, clicked on the pictures that landmarks.py makes (x, y in pixels). Order must match standard-head.json.",
+    "eye": [[176, 74], [240, 34], [310, 22], [390, 44], [448, 92], [200, 122], [250, 154], [310, 168], [370, 160], [430, 126]],
+    "middle": [[500, 430], [700, 430], [600, 455], [420, 624], [790, 625], [605, 612], [510, 615], [700, 617], [600, 725]],
+    "outline": [[218, 103], [278, 103], [128, 102], [372, 102], [180, 92], [318, 92], [248, 352], [130, 270], [370, 270], [110, 215], [385, 215], [248, 40]],
+    "mouth_line": [[420, 624], [480, 617], [560, 612], [605, 612], [650, 614], [720, 618], [790, 625]]
+  },
+
+  "hands": { "scale": 0.585, "wrist": [0.0215, 0.2225, 0.04], "points": [0.02, 0.3, -0.95], "palm": [-0.45, -1, 0] },
+
+  "compare": {
+    "about": "Squares on the approved drawings, in pixels, and the camera that should give the same picture.",
+    "root": "topics/marco-polo/v3/sheets",
+    "pairs": [
+      { "sheet": "marco/colour-03.png", "box": [934, 0, 137], "camera": [[0.5, 0, 0.392], [0, 0, 0.392]] },
+      { "sheet": "marco-3d/head-colour-02.png", "box": [68, 167, 441], "camera": [[0.42, 0, 0.392], [0, 0, 0.392]] },
+      { "sheet": "marco-3d/head-colour-02.png", "box": [585, 167, 441], "camera": [[0, 0.42, 0.392], [0, 0, 0.392]] },
+      { "sheet": "marco/colour-03.png", "box": [653, 565, 289], "camera": [[0.3, -0.33, 0.345], [0, 0, 0.39]] }
+    ]
+  },
+
+  "views": {
+    "bust": [[0.66, 0.5, 0.39], [0, 0, 0.37]], "full": [[2.4, 0.77, 0.04], [0, 0, 0]], "face": [[0.78, 0, 0.39], [0, 0, 0.385]],
+    "side": [[0.12, 1, 0.4], [0, 0, 0.365]], "hand": [[0.42, 0.42, 0.03], [0.03, 0.235, 0.01]]
+  }
+}
