@@ -99,7 +99,7 @@ Only Baghdad's place at the bottom is fairly steady; the differences above it ar
 
 - **Baghdad:** too far away, pale sand on sand, no people to be seen, cropped roofs in front. Advice: come down to a busy gate or riverside with the round city behind it.
 - **Carthage:** the town on the shore is faint and far, ships lie scattered, no clear thing to look at, nobody at work on the quays. Advice: lower, beside a busy quay, with one large ship leading to the harbour entrance.
-- **Paris** (last but one twice): roofs fill the picture and hide the street; little happens.
+- **Paris** (last but one three times): roofs fill the picture and hide the street; little happens.
 - No historical errors it was sure of. I did not check the history myself.
 
 ## What I would do first
