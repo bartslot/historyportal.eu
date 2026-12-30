@@ -69,7 +69,7 @@ hz=v[hv];print('hair box',hz.min(0),hz.max(0))
 top=np.where(hv&(v[:,2]>hz[:,2].max()-.035))[0]
 g,pred,_=dijkstra(G,directed=False,indices=top,min_only=True,return_predecessors=True)
 g[~hv]=np.inf;ok=np.isfinite(g);print('unreached',(hv&~ok).sum(),'max',g[ok].max())
-edge=np.where(hv&sv)[0];ge=dijkstra(G,directed=False,indices=edge,min_only=True)
+edge=np.where(hv&sv&(v[:,2]>SP.get('loose_below',.385)))[0];ge=dijkstra(G,directed=False,indices=edge,min_only=True)
 # lock tips = far points, spread out
 cand=np.where(ok&(v[:,2]<hz[:,2].max()-.06))[0];cand=cand[np.argsort(-(g[cand]+ .0))]
 nb=[None]*0;tips=[]
@@ -159,8 +159,18 @@ for r in range(R-1):
         a0,b0=base+r*ns+i,base+(r+1)*ns+i;ct+=[[a0,b0,a0+1],[a0+1,b0,b0+1]]
 hv0,ht=HN['v'],HN['t'];hR=hv0*[1,-1,1];hn=np.zeros_like(hv0);q=np.cross(hv0[ht[:,1]]-hv0[ht[:,0]],hv0[ht[:,2]]-hv0[ht[:,0]]);[np.add.at(hn,ht[:,k_],q) for k_ in range(3)];hn/=np.maximum(np.linalg.norm(hn,axis=1),1e-12)[:,None]
 b1=base+len(cav);b2=b1+len(hv0)
-v=np.r_[v,cav,hv0,hR];vn=np.r_[vn,cvn,hn,hn*[1,-1,1]];n2=len(v)-N
-nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht),5)]
+# a neck under the hair, so the hair can lift off it
+nz,na=np.linspace(.322,.402,15),48;ang=np.arange(na)*2*np.pi/na;sk=np.unique(t[cls<=1]);sk=v[sk];sr=np.hypot(sk[:,0]+.02,sk[:,1]);sa=np.arctan2(sk[:,1],sk[:,0]+.02)
+nr=np.repeat(np.interp(nz,[.318,.332,.36,.402],[.037,.031,.030,.029])[:,None],na,1)
+for i_,z_ in enumerate(nz):
+    for k_,a_ in enumerate(ang):
+        q_=(np.abs(sk[:,2]-z_)<.004)&(np.abs((sa-a_+np.pi)%(2*np.pi)-np.pi)<.16)
+        if q_.any():nr[i_,k_]=min(nr[i_,k_],sr[q_].min()-.0008)
+for _ in range(2):nr=np.minimum(nr,.5*nr+.25*(np.roll(nr,1,1)+np.roll(nr,-1,1)))
+nv=np.stack([-.02+nr*np.cos(ang),nr*np.sin(ang),np.repeat(nz[:,None],na,1)],-1).reshape(-1,3);nn=np.stack([np.cos(ang),np.sin(ang),0*ang],1);nn=np.tile(nn,(len(nz),1))
+q0=(np.arange(len(nz)-1)[:,None]*na+np.arange(na)).ravel();q1=(np.arange(len(nz)-1)[:,None]*na+(np.arange(na)+1)%na).ravel();ntk=np.r_[np.c_[q0,q1,q1+na],np.c_[q0,q1+na,q0+na]]
+v=np.r_[v,cav,hv0,hR,nv];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],nn];n2=len(v)-N;b3=len(v)-len(nv)
+nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht)+len(ntk),5)]
 t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)]
 idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
 fi0,Dm=FC['fi'],FC['D'];loc=-np.ones(len(v),int);loc[fi0]=np.arange(len(fi0));mu,ml=Dm[:,loc[seam[:,0]]],Dm[:,loc[seam[:,1]]]

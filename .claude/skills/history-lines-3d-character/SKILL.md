@@ -102,6 +102,8 @@ Meshes, textures and clips stay out of this public repo.
 
 - `gl_FrontFacing` is inverted on Mac graphics chips: turn normals towards the viewer instead.
 - Face shapes move points on the processor, so drawn features read the resting place (`rest`), or they slide off the face.
+- Hair must only be held at the hairline. Tripo grows it onto the neck, which looks pinned in the wind (bart, 30 Dec), so
+  `split.loose_below` (default z 0.385) frees everything under the ear and `s6` puts a real neck underneath.
 - Tripo's hands come out as mittens. They are always replaced.
 - three.js is pinned to 0.187.0.
 - bart's Customizable Man model has a no-AI licence: never send it, or a picture of it, to Tripo or ChatGPT.

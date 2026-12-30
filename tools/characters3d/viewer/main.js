@@ -94,7 +94,7 @@ const paint = new THREE.ShaderMaterial({
     // a little warmth in the cheeks and the tip of the nose
     float w=exp(-pow(length(vec2(y-.0215,q.z-.3985)/vec2(.0115,.0075)),2.))+.8*exp(-pow(length(vec2(y,q.z-.3975)/vec2(.006,.005)),2.));w*=.55+.6*fbm(q*120.);
     base=mix(base,base*vec3(1.,.90,.85),clamp(w,0.,1.)*.75);}
-  void main(){vec3 n=normalize(vN);if(dot(n,vV)<0.)n=-n;int c=int(vC+.5);vec3 t=texture(map,vUv).rgb;float lum=dot(t,vec3(.3,.59,.11));
+  void main(){vec3 n=normalize(vN);float back=smoothstep(-.12,-.35,dot(n,normalize(vV)));if(dot(n,vV)<0.)n=-n;int c=int(vC+.5);vec3 t=texture(map,vUv).rgb;float lum=dot(t,vec3(.3,.59,.11));
     vec3 P=vP*(c==0?vec3(1.15,1.15,.38):vec3(1.));float big=fbm(P*26.),mid=fbm(P*70.+5.),fine=n3(P*700.);
     float d=dot(n,light)+(big-.5)*.22+(mid-.5)*.12;              // light falls smoothly; the noise only frays the edge of a wash
     vec3 base,shade;float cut=.12,ink=0.,gran=.05,soft=.07,hat=0.;
@@ -112,7 +112,7 @@ const paint = new THREE.ShaderMaterial({
       float w1=penW*.50*on1,w2=penW*.36*on2;
       ink=max(smoothstep(w1+.6,w1-.6,s1)*smoothstep(0.,.3,on1),smoothstep(w2+.6,w2-.6,s2)*smoothstep(0.,.3,on2)*.85)*smoothstep(.40,.2,gl)*smoothstep(.2,.6,m2)*.92;
       float v=big+.25*(mid-.5);base=mix(base,${col('hair', 2)},smoothstep(.46,.60,v)*.8);base=mix(base,${col('hair', 3)},smoothstep(.42,.32,v)*.5);
-      shade=mix(shade,${col('hair', 4)},smoothstep(.7,2.,gv)*.85);}
+      shade=mix(shade,${col('hair', 4)},smoothstep(.7,2.,gv)*.85);if(back>0.){base=mix(base,${col('hair', 4)}*1.25,back);shade=mix(shade,${col('hair', 4)},back);ink*=1.-back;}}      // the inside of the hair
     else if(c==3){base=${col('belt', 0)};shade=${col('belt', 1)};gran=.08;if(lum>.5)base=${col('buckle')};}
     else if(c==6){if(gape<.06)discard;base=shade=vec3(.33,.12,.11);gran=.03;if(vL.z>.3787-60.*vP.y*vP.y*.1&&abs(vL.y)<.0165-.0002/max(gape,.1))base=shade=vec3(.975,.96,.93);else if(length((vL.yz-vec2(0.,.3655))*vec2(1.,1.5))<.0085)base=shade=vec3(.62,.27,.24);}
     else {base=vP.z<${f(meta.paint.boots_below)}?${col('boots')}:${col('legs')};shade=base*vec3(.68,.63,.60);gran=.08;soft=.10;cut=.18;ink=smoothstep(.24,.14,lum)*.9;

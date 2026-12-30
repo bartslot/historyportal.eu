@@ -26,6 +26,7 @@ def step(name, cmd, reads, writes, check=None):
     forced = forced or a.start == name
     outs = [W / f for f in writes]; ins = [Path(r) if os.path.isabs(str(r)) else W / r for r in reads]
     if not forced and all(o.exists() for o in outs) and min(o.stat().st_mtime for o in outs) >= max(i.stat().st_mtime for i in ins):
+        if check: check()                                            # a result that was refused before is refused again
         print(f'{name:12} up to date'); return
     t = time.time(); r = subprocess.run([str(x) for x in cmd], cwd=W, env=ENV, capture_output=True, text=True)
     (W / f'{name}.log').write_text(r.stdout + r.stderr)
@@ -57,8 +58,10 @@ def ok_build():
 
 
 py = sys.executable
+fit = W / 'import-settings.json'; now = json.dumps({'fit': C['fit'], 'triangles': C['triangles']}, sort_keys=True)
+if not fit.exists() or fit.read_text() != now: fit.write_text(now)       # the slow import runs again only when these change
 step('body', [py, HERE / 'standard_body.py', BODY], [BODY], ['mpfb.blend', 'mpfb.npz'])
-step('import', [py, HERE / 's2_import.py', MODEL], [MODEL], ['model.blend', 'mesh0.npz', 'tex.png'], ok_import)
+step('import', [py, HERE / 's2_import.py', MODEL], [MODEL, fit, HERE / 's2_import.py'], ['model.blend', 'mesh0.npz', 'tex.png'], ok_import)
 step('sculpt', [py, HERE / 's3_sculpt.py'], ['mesh0.npz', CH, HERE / 's3_sculpt.py'], ['mesh.npz', 'sculpted.blend'])
 step('expressions', [py, HERE / 's4_expressions.py'], ['mesh.npz', 'mpfb.npz', HERE / 's4_expressions.py', HERE / 'standard-head.json'], ['face.npz'], ok_expr)
 step('hands', [py, HERE / 's5_hands.py'], ['mpfb.npz', CH, HERE / 's5_hands.py'], ['hand.npz'])
@@ -69,6 +72,8 @@ V, S = W / 'viewer', W / 'site'; V.mkdir(exist_ok=True); S.mkdir(exist_ok=True)
 for f in (HERE / 'viewer').iterdir(): shutil.copy(f, V / f.name)
 if not (V / 'node_modules' / 'three').exists():
     subprocess.run('npm init -y && npm i three@0.187.0 esbuild@0.28.2', shell=True, cwd=V, check=True, capture_output=True)
+if subprocess.run(['node', '-e', "require('playwright')"], cwd=V, capture_output=True).returncode:
+    subprocess.run('npm i playwright && npx playwright install chromium', shell=True, cwd=V, check=True, capture_output=True)
 for f in ('model.bin', 'model.json', 'tex.webp'): shutil.copy(W / f, V / f); shutil.copy(W / f, S / f)
 for f in ('main.js', 'wind.js'): shutil.copy(V / f, S / f)
 r = subprocess.run('npx esbuild main.js --bundle --minify --format=iife --outfile=app.js', shell=True, cwd=V, capture_output=True, text=True)
