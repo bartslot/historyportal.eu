@@ -229,6 +229,13 @@ vec3 rfRoof(vec3 base, vec2 m, vec3 N, float key, float farStrokes) {
   base *= slate ? vec3(1.0) : (plain ? vec3(1.07, 1.09, 1.10) : vec3(1.13, 1.18, 1.20));             // the wash as bright as the target's: the pen and the burnt tiles take the rest
   float w0 = (plain ? RF_PLAIN.x : RF_BARREL.x) / (mpp * U);     // a true tile, in pen units
   vec3 clay = rfPools(base, m, key, U, slate ? vec3(0.84, 0.87, 0.92) : vec3(0.95, 0.82, 0.73), slate ? vec3(0.86, 0.89, 0.93) : RF_PAPER, 0.30);
+  // moss: on some slopes, those away from the sun first, an olive glaze that crept up from the eave and dried with a rim (check 60)
+  if (!slate) {
+    float mossy = step(hash(vec2(key, 41.0)), 0.62 - 0.40 * smoothstep(0.10, 0.45, dot(N, normalize(uSunDir))));
+    float ms = vnoise(m * vec2(0.55, 0.34) + key * 7.0) * 0.72 + vnoise(m * vec2(2.1, 1.5) + key) * 0.28 - 0.085 * min(m.y, 5.0) - 0.36, mg = max(length(vec2(dFdx(ms), dFdy(ms))), 1e-6);
+    float mIn = smoothstep(-0.6, 0.6, ms / mg) * (1.0 - smoothstep(0.05, 0.16, mg * U)), mRim = mIn * (1.0 - smoothstep(0.8 * U, 2.0 * U, ms / mg));
+    clay = mix(clay, clay * vec3(0.80, 0.93, 0.72), mossy * (0.85 * mIn + 0.35 * mRim));
+  }
   float lv = clamp(log2((plain ? 12.0 : 13.0) * slopeM * U / (plain ? RF_PLAIN.x : RF_BARREL.x)) + (plain ? 0.0 : 0.45), 0.0, plain ? 2.0 : 1.0);
   // round 4: between two sizes the roof goes over gradually (rfTiles wx; small flat tiles: the two sizes one over the other)
   float l0 = plain ? floor(lv) : 0.0, wx = plain ? smoothstep(0.3, 0.7, lv - l0) : smoothstep(0.1, 0.95, lv);

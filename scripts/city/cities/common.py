@@ -123,11 +123,15 @@ class City:
     def tree(self, x, y, species, h=None):
         self.add(Point(x, y), kind='tree', species=species, height_m=h or 11)
 
-    def row(self, pts, step, species, h=None, jitter=0.6):
-        ln, d = LineString(pts), step / 2
+    def row(self, pts, step, species, h=None, jitter=0.6, uneven=0.0, gap=0):
+        """Trees along a line. uneven: young ones among the old (1: heights 30 % either way of h, and steps that differ as much);
+        gap: about one in so many died and was not planted again. A row all of a size reads as copied (Astra, check 60)."""
+        ln, d, i = LineString(pts), step / 2, 0
         while d < ln.length:
-            p = ln.interpolate(d)
-            self.tree(p.x + self.rng.uniform(-jitter, jitter), p.y + self.rng.uniform(-jitter, jitter), species, (h or 11) * self.rng.uniform(0.85, 1.15))
+            i += 1
+            p, u = ln.interpolate(min(ln.length, d + uneven * 0.3 * step * math.sin(i * 2.4))), [self.rng.uniform(-jitter, jitter), self.rng.uniform(-jitter, jitter), self.rng.uniform(0.85, 1.15)]
+            if not (gap and i % gap == gap // 2):
+                self.tree(p.x + u[0], p.y + u[1], species, (h or 11) * (1 + (u[2] - 1) * (1 + uneven)))
             d += step
 
     def grove(self, area, step, species, h=None, jitter=3.0):

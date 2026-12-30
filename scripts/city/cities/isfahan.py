@@ -135,7 +135,7 @@ C.quarters(town, 2900, w=2.8, tilt=8, dead_ends=0.45)
 C.add(town, kind='extent')
 C.block(town, floors_min=1, floors_max=2, shops=False)
 for b, s in ((bw - 9, -1), (be + 9, 1)):
-    C.row([at(a0 + 14, b), at(a1 - 14, b)], 15, 'plane', 11, 0.8)
+    C.row([at(a0 + 14, b), at(a1 - 14, b)], 15, 'plane', 11, 0.8, uneven=1.0, gap=9)
 # the square as Chardin saw it: a stone water channel before the trees, traders' tents, the marble polo goals and the tall mast
 n = 22   # short, so each lies level on the sloping ground
 for b, s in ((bw, -1), (be, 1)):

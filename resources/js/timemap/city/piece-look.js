@@ -306,25 +306,30 @@ vec3 pkTile(vec3 c, vec2 r, float un) {
   }
   return o;
 }
-// the courses of a big stone wall in a light pen: whole near its ends and in drifts, lifted off between; p metres along and up it
+// the courses of a big stone wall in a light pen: whole stones, in a few drifts, and the wall's own wash left alone between (Astra, check 59:
+// evenly repeated detail). A joint is there when a stone on either side of it is, so none is cut off at the edge of a drift.
+float pkOn(vec2 at, float seed) { return smoothstep(0.495, 0.545, 0.62 * vnoise(at * vec2(0.10, 0.15) + seed) + 0.38 * vnoise(at * 0.45 + seed + 7.0)); }
+// one size of stone: how much pen, and how much darker this one is; p metres along and up the wall, y the same height with the hand's sag
+vec2 pkCourses(vec2 p, float y, float sp, float seed, float fx, float fy) {
+  float bl = sp * 2.1, i = floor(y / sp + 0.5), row = floor(y / sp), off = 0.5 * mod(row, 2.0) + 0.3 * hash(vec2(row, 3.0)), bx = p.x / bl + off, n = floor(bx + 0.5);
+  float on = pkOn(vec2((n - off) * bl, (row + 0.5) * sp), seed);
+  float onU = max(on, pkOn(vec2((n + (bx > n ? 1.0 : -1.0) - off) * bl, (row + 0.5) * sp), seed));
+  float r2 = i > row ? row + 1.0 : row - 1.0, off2 = 0.5 * mod(r2, 2.0) + 0.3 * hash(vec2(r2, 3.0)), n2 = floor(p.x / bl + off2 + 0.5);
+  float onB = max(on, pkOn(vec2((n2 - off2) * bl, (r2 + 0.5) * sp), seed));
+  float bed = pkLine(y - i * sp, fy) * step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3))), up = pkLine((fract(bx) - 0.5) * bl, fx);
+  float t = hash(vec2(n, row) + 8.0);
+  return vec2(max(bed * (0.05 + 0.41 * onB), up * 0.46 * onU), on * step(0.62, t) * 0.11 * (t - 0.3));
+}
+// (further off the stones are drawn twice as large, one size melting into the next: upright joints used to go all at once; Mac, check 60)
 vec3 pkAshlar(vec3 c, vec2 p, float seed, float dist) {
   float fx = max(fwidth(p.x), 1e-5), fy = max(fwidth(p.y), 1e-5);
-  float unit = vColor.g < vColor.r * 0.72 ? 0.24 : 0.48;                                        // a red wall is brick: smaller courses
-  float lvl = max(log2(max(fy * 7.5, fx * 4.0) / unit), 0.0), l0 = floor(lvl), lf = lvl - l0, sp = unit * exp2(l0);
+  float unit = vColor.g < vColor.r * 0.72 ? 0.24 : 0.48;   // a red wall is brick: smaller courses
+  float lvl = max(log2(max(fy * 7.5, fx * 4.0) / unit), 0.0), l0 = floor(lvl), k = smoothstep(0.15, 0.95, lvl - l0), sp = unit * exp2(l0);
   float y = p.y + 0.03 * (vnoise(vec2(p.x * 0.35, p.y * 0.2)) - 0.5);
-  float i = floor(y / sp + 0.5), row = floor(y / sp);
-  float odd = mod(i, 2.0) > 0.5 ? 1.0 - smoothstep(0.35, 0.9, lf) : 1.0;
-  float bl = sp * 2.1, off = 0.5 * mod(row, 2.0) + 0.3 * hash(vec2(row, 3.0)), bx = p.x / bl + off;
-  float bed = pkLine(y - i * sp, fy) * odd, up = pkLine((fract(bx) - 0.5) * bl, fx) * (1.0 - smoothstep(0.35, 0.9, lf));
-  // (told stone by stone: whole stones, in a few drifts, and the wall's own wash left alone between; Astra, check 59: evenly repeated detail)
-  vec2 at = mix(vec2((floor(bx) + 0.5 - off) * bl, (row + 0.5) * sp), p, smoothstep(0.35, 0.9, lf));
-  float zone = 0.62 * vnoise(at * vec2(0.10, 0.15) + seed) + 0.38 * vnoise(at * 0.45 + seed + 7.0);
-  float on = smoothstep(0.495, 0.545, zone), lift = step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3)));
-  vec2 id = vec2(floor(bx + 0.5), row);
-  float t = hash(id + 8.0);
-  c *= 1.0 - on * step(0.62, t) * 0.11 * (t - 0.3) * vec3(0.8, 1.2, 1.9) * (1.0 - smoothstep(0.35, 0.9, lf));
-  float far = 1.0 - smoothstep(500.0, 1100.0, dist);
-  return mix(c, PK_PEN, far * (0.05 + 0.41 * on) * max(bed * lift, up * on));
+  vec2 a = k < 0.999 ? pkCourses(p, y, sp, seed, fx, fy) : vec2(0.0);
+  if (k > 0.001) a = mix(a, pkCourses(p, y, sp * 2.0, seed, fx, fy), k);
+  c *= 1.0 - a.y * vec3(0.8, 1.2, 1.9);
+  return mix(c, PK_PEN, (1.0 - smoothstep(500.0, 1100.0, dist)) * a.x);
 }
 `;
 

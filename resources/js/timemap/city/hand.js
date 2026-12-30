@@ -216,10 +216,12 @@ const mix3 = (c, t, k) => { const o = c.clone(); o.r += (t[0] - o.r) * k; o.g +=
 export function agedRoof(c, r) {
   if (!S().on) return c;
   if (c.b > c.r) return c.clone().multiplyScalar(0.82 + 0.36 * r);
-  if (r < 0.26) return mix3(c, [0.46, 0.235, 0.135], 0.38 + r);            // old: brown, some moss-grey in it
-  if (r < 0.46) return mix3(c, [0.88, 0.62, 0.42], 0.35 + (r - 0.26));     // bleached
-  if (r < 0.62) return mix3(c, [0.80, 0.27, 0.12], 0.32);                  // new tiles
-  return c.clone().multiplyScalar(0.92 + (r - 0.62) * 0.4);
+  // (check 60, Astra on Paris, Rome and Constantinople: roof after roof of one orange, where an illustrator treats each apart)
+  if (r < 0.15) return mix3(c, [0.36, 0.165, 0.095], 0.50 + 1.2 * r);        // old and burnt: brown
+  if (r < 0.28) return mix3(c, [0.42, 0.30, 0.17], 0.42 + (r - 0.15));       // moss and soot in it: a greyed olive brown
+  if (r < 0.46) return mix3(c, [0.90, 0.66, 0.45], 0.45 + (r - 0.28));       // bleached
+  if (r < 0.60) return mix3(c, [0.78, 0.22, 0.09], 0.42);                    // new tiles
+  return c.clone().multiplyScalar(0.88 + (r - 0.60) * 0.5);
 }
 
 /** How many straight pieces a long level edge of a near roof is laid in, so that it can dip and rise (bendBuilding). */
