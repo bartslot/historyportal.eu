@@ -409,11 +409,17 @@ void main() {
       for (int k = 0; k < 2; k++) {
         if (k == 0 && air > 170.0) continue;                         // far off only the long ones
         float kf = float(k); vec2 cell = k == 0 ? vec2(9.5, 1.9) : vec2(19.0, 4.1), g = q / cell + kf * 9.3, i = floor(g), o = (g - i - 0.5 - 0.4 * (h2(i + 5.0) - 0.5)) * cell;
-        float who = h1(i + 41.0 + kf * 60.0), L = cell.x * (0.16 + 0.22 * fract(who * 13.0)) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = 0.022 * cell.y * sin(s * 2.2 + who * 20.0), press = max(0.0, 1.0 - s * s);
-        float calm = step(0.42, vn(i * 0.35 + kf * 7.0));
-        inked = max(inked, step(who, 0.30) * calm * line(abs(o.y - bend), 0.035 * press, py) * step(abs(s), 1.0) * 0.62 * press * pen);
-        inked = max(inked, step(who, 0.18) * calm * line(abs(o.y - bend - 0.32), 0.03 * press, py) * step(abs(s + 0.2), 0.7) * 0.5 * press * pen);
-        float g2 = step(0.70, who) * step(abs(s), 1.0) * under(abs(o.y - bend), (0.055 + 0.10 * fract(who * 31.0)) * cell.y * 0.55 * press, py);
+        float who = h1(i + 41.0 + kf * 60.0), len_ = fract(who * 13.0), L = cell.x * (0.13 + 0.29 * len_ * len_) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = cell.y * (0.022 * sin(s * 2.2 + who * 20.0) + 0.05 * fract(who * 7.0) * (vn(vec2(q.x * 0.45, i.y * 5.0 + kf)) - 0.5)), press = max(0.0, 1.0 - s * s);
+        // (Astra, check 57: even water, the same ripples over and over): wide stretches lie still, in others the strokes crowd; a brush
+        // presses and lifts along its stroke, and no two are of a length
+        float busy = fbm(q * vec2(0.021, 0.060) + 33.0), calm = step(0.42, vn(i * 0.35 + kf * 7.0)) * step(0.37, busy), many = smoothstep(0.37, 0.62, busy);
+        float brush = smoothstep(0.18, 0.46, vn(vec2(q.x * 0.55 + who * 40.0, i.y * 3.0)));
+        inked = max(inked, step(who, 0.18 + 0.26 * many) * calm * line(abs(o.y - bend), 0.035 * press, py) * step(abs(s), 1.0) * 0.62 * press * pen);
+        inked = max(inked, step(who, 0.10 + 0.16 * many) * calm * line(abs(o.y - bend - 0.32), 0.03 * press, py) * step(abs(s + 0.2), 0.7) * 0.5 * press * pen);
+        float g2 = step(0.80 - 0.24 * many, who) * step(abs(s), 1.0) * under(abs(o.y - bend), (0.055 + 0.10 * fract(who * 31.0)) * cell.y * 0.55 * press * brush, py) * step(0.02, brush);
+        // between them dabs of the water's own blue, laid wet: a stroke without a pen
+        float dab = step(0.42, who) * step(who, 0.42 + 0.13 * many) * step(abs(s), 1.0) * under(abs(o.y + bend), 0.085 * cell.y * press * (0.5 + 0.8 * brush), py);
+        col = mix(col, mix(base, deep, 0.75), 0.5 * dab);
         col = mix(col, paper, g2 * (0.86 - 0.35 * dim));
       }
       float rim = f.w > 0.5 ? line(shore, 0.05, fine) * step(0.25, vn(p * 0.6 + 4.0)) * 0.5 : 0.0;

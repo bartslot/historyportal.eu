@@ -102,7 +102,7 @@ void main() {
       // the shaded side of each crag, and the gullies the pen pulls down from between them
       float g = vnoise(vec2(run * 2.1 + 9.0, el * 0.5)), ga = max(fwidth(g), 1e-4);
       c *= mix(vec3(1.0), vec3(0.86, 0.81, 0.84), smoothstep(-ga, ga, g - 0.56) * (1.0 - 0.7 * hang));
-      c = mix(c, uInk, 0.42 * (1.0 - smoothstep(0.5, 1.5, abs(g - 0.56) / ga)) * step(0.42, vnoise(vec2(run * 1.3, el * 2.2 + 50.0))) * (1.0 - smoothstep(0.35, 0.85, hang)));
+      c = mix(c, uInk, 0.32 * (1.0 - smoothstep(0.4, 2.2, abs(g - 0.56) / ga)) * step(0.42, vnoise(vec2(run * 1.3, el * 2.2 + 50.0))) * (1.0 - smoothstep(0.35, 0.85, hang)));
     }
     // a few fold lines of the pen down the slopes, and trees
     float fy = az * 1.15 + kf * 31.0 + 0.55 * el * (s > 0.0 ? 1.0 : -1.0) + 0.5 * vnoise(vec2(az * 0.8, el * 1.5)), id = floor(fy), r1 = hash2(vec2(id, kf + 3.0));
@@ -127,7 +127,7 @@ void main() {
     c = mix(c, uFoot, (k == 0 ? 0.30 : 0.22) * (1.0 - smoothstep(0.0, 0.5, el / max(top, 0.01))));
     // the pen along the ridge: thin and dark, pressed and lifted, here and there broken off
     float press = vnoise(vec2(az * 2.1 + kf * 7.0, 1.0)) * 0.6 + vnoise(vec2(az * 7.0, kf)) * 0.4;
-    float line = (1.0 - smoothstep(0.35, 0.95 + 0.5 * press, abs(in_ - 0.9))) * smoothstep(0.40, 0.50, press) * (0.45 + 0.75 * press);
+    float line = (1.0 - smoothstep(0.35, 0.95 + 0.5 * press + 0.6 * uBare, abs(in_ - 0.9 - 0.4 * uBare))) * smoothstep(0.40, 0.50, press) * (0.45 + 0.75 * press);
     c = mix(c, uInk, line * (k == 0 ? 0.30 : k == 1 ? 0.46 : 0.58));
     col = vec4(mix(col.rgb, c, cover), max(col.a, cover));
   }
