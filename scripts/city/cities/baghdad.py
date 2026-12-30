@@ -36,6 +36,7 @@ def ring_part(r0, r1, a, b):
     return Polygon(arc(r1, a, b) + arc(r0, a, b)[::-1])
 
 
+# (the mats on posts for the watch, on some of the towers, are a guess)
 def wall_arc(name, r, a, b, h, w, tower=None, merlon='big'):
     pts = arc(r, a, b)
     x, y = pol(r, (a + b) / 2)
@@ -50,7 +51,7 @@ for name, g in gates.items():
         a, b = ends(half_at(R_OUT, 38))
         a2, b2 = ends(half_at(R_MAIN, 28.5))
         near = min(abs((a + b) / 2 - KUFA) % 360, 360 - abs((a + b) / 2 - KUFA) % 360) < 40
-        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, joints=True, size=21, h=16.5, round=True, n=16, side=-1))
+        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, joints=True, size=21, h=16.5, round=True, n=16, side=-1, shed=0.4))
         wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12, merlon='big')
         wall_arc(f'Inner wall {name} {k + 1}', R_IN, g + 1.6 + (90 - 3.2) * k / 3, g + 1.6 + (90 - 3.2) * (k + 1) / 3, 9, 4, merlon=None)
     # the gate: an outer gatehouse and, behind a small court, the main one under its cupola
@@ -131,7 +132,8 @@ bank = Polygon([pol(1349, a) for a in (223.1, 224, 225, 226, 227)] + [pol(r, a) 
 C.square(bank.union(circle(*way(3), 13)), 'Market before the bridge')
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
-C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=1.7, spring=0.2, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
+# piers with a cutwater on pointed arches, after the brick bridge at Harba (1228), later than our year: a guess
+C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=1.7, spring=0.2, shape='pointed', cut=1, cuty=1.5, worn='#dcc39c')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
 sector = Polygon([pol(1346, a) for a in range(207, 244)] + [pol(1660, a) for a in range(243, 206, -3)])
 ring = Polygon([pol(1204, a) for a in range(205, 246, 2)] + [pol(856, a) for a in range(245, 204, -2)])
 C.street(arc(1194, 198, 252), 'street', 6)

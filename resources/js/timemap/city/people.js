@@ -154,7 +154,7 @@ bool notMine() {
 `;
 /**
  * One stall is not the next. What is the turn at the waist with people is with a stall 4 x how its cloth hangs (dress.js FORM: 0 down to
- * the front, 1 level and slack, 2 a ridge, 3 none, the goods in the open) + 0..3: how wide it is and how far it leans.
+ * the front, 1 level and slack, 2 a ridge, 3 none, the goods in the open: every other one of those has no table either, but a mat) + 0..3: how wide it is and how far it leans.
  */
 const BOOTH = /* glsl */`
 float hang(int k, vec2 p) {
@@ -166,6 +166,7 @@ float hang(int k, vec2 p) {
 }
 void booth(int code, int part, inout vec3 p, inout vec3 n) {
   int k = (code >> 8) & 15, one = k & 3;
+  if (k > 13 && p.z < 0.5) p.y = p.y < 0.83 ? p.y * 0.1 : p.y - 0.74;      // (the baskets before it stay as they are)
   float high = smoothstep(1.2, 1.7, p.y);
   p.y += hang(k, p.xz) * high;
   if (part == 4) {
@@ -652,14 +653,23 @@ export function* peopleSteps(walks, looks, rnd, groundAt = () => 0, footOf = () 
   });
   people.forEach((p, i) => { p.rare = (i * 0.6180339887) % 1; });   // spread evenly: who is left out where the crowd is thinned
   // what goes on a round goes with its driver: metres along it, as the people
+  const sold = [];
   const thing = (kind, more) => {
-    const mine = looks.flatMap((l, i) => (l.kind === KINDS[kind] ? [i] : [])), look = mine[Math.floor(rnd() * mine.length)];
+    const mine = looks.flatMap((l, i) => (l.kind === KINDS[kind] ? [i] : []));
+    let look = mine[Math.floor(rnd() * mine.length)];
+    if (kind === 0) {      // of the stalls round about none has the same cloth, nor the same goods in the same colours, if it can be helped
+      const by = sold.filter((o) => Math.hypot(o.x - more.x, o.z - more.z) < 16), n = Math.floor(rnd() * mine.length), CLOTH = 4;
+      const same = (a, b) => (a === b ? 3 : 0) + (looks[a].colours[CLOTH] === looks[b].colours[CLOTH] ? 2 : 0) + (looks[a].worn === looks[b].worn ? 1 : 0);
+      let best = Infinity;
+      for (let k = 0; k < mine.length; k++) { const l = mine[(n + k) % mine.length], s = by.reduce((t, o) => t + same(l, o.look) * (Math.hypot(o.x - more.x, o.z - more.z) < 7 ? 3 : 1), 0); if (s < best) { best = s; look = l; } }
+      sold.push({ x: more.x, z: more.z, look });
+    }
     if (look !== undefined) people.push({ beast: KINDS[kind], look, size: looks[look].size, broad: 0, phase: rnd(), pace: 1, aside: 0, rare: 0, ...more, ...(looks[look].forms && { turn: 4 * looks[look].forms[more.turn >> 2] + (more.turn & 3) }) });
   };
   for (const r of rounds) for (let i = 0; i < r.b.length; i += 2) thing(r.b[i], { round: r, from: r.b[i + 1] / 10, clip: 0 });
   const w = walks.things ?? [];
   // a stall's own shape (BOOTH): of two side by side never the same
-  const booth = (i) => ({ turn: 4 * Math.floor(((i * 0.7548776662) % 1) * 4) + Math.floor(((i * 0.6180339887) % 1) * 4), mirror: ((i * 0.5698402910) % 1) < 0.5 });
+  const booth = (i) => ({ turn: 4 * Math.floor(((i * 0.7548776662) % 1) * 4) + Math.floor(((i * 0.6180339887) % 1) * 4), mirror: ((i * 0.5698402910) % 1) < 0.5, broad: 0.3 * ((i * 0.3819660113) % 1) - 0.12, size: 0.92 + 0.16 * ((i * 0.2451223338) % 1) });
   for (let i = 0; i < w.length; i += 4) thing(w[i], { ...(KINDS[w[i]] === 'stall' && booth(i / 4)), x: w[i + 1] / 10, z: w[i + 2] / 10, y: groundAt(w[i + 1] / 10, w[i + 2] / 10), way: (w[i + 3] * Math.PI) / 180, clip: 1 });
   return people;
 }

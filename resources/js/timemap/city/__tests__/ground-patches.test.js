@@ -15,3 +15,10 @@ it('washes on the open ground: brown and pale everywhere, grass only where a tow
   expect(count(run(patchesSteps(data, { ring: box(0.004) })).ring, 'grass')).toBe(0);
   expect(run(patchesSteps(data, { ring: box(0.004), grass: 0.7, wide: box(0.008) }))).toEqual(a);
 });
+
+it('a court with a palace in its middle: washes round it, none under it', () => {
+  const hole = box(0.002), a = run(patchesSteps(data, { open: { type: 'MultiPolygon', coordinates: [[box(0.006), hole]] } }));
+  const blots = a.open.features.filter((f) => f.properties.k !== 'ground').flatMap((f) => f.geometry.coordinates);
+  expect(blots.length).toBeGreaterThan(40);
+  expect(blots.every(([r]) => r.every(([x, y]) => Math.abs(x - 12) > 0.00199 || Math.abs(y - 42) > 0.00199))).toBe(true);
+});

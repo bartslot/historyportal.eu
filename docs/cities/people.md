@@ -36,7 +36,7 @@ The numbers per town are our choice everywhere, and so are the goods. The rest, 
 ## What lies on the stalls
 
 A stall sells one of four things: fruit in crates, bread, pots or rolls of cloth. Which of them a town has is our choice (`TRADE` in
-`dress.js`). No stall is quite like the next: narrow or wide, leaning, its cloth sloping, slack or over a ridge like a tent, or none at all.
+`dress.js`). No stall is quite like the next: narrow or wide, leaning, its cloth sloping, slack or over a ridge like a tent, or none at all, and a few sell from a mat on the ground. Of stalls near each other no two have the same cloth and goods, if it can be helped.
 Which of these a town has is `FORM` in `dress.js`: tents in Isfahan's square are sure, the rest is our choice.
 In the start views of Baghdad and Hormuz the stalls stand in rows along a lane (`LANES` in `walks.py`); evenly spread over an open square they looked stamped.
 

@@ -82,10 +82,12 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   };
   const merlons = (w, y, kind, c, th2 = 0.6) => {
     // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
-    const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h = kind === 'big' ? 1.9 : 1.1;
+    const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h0 = kind === 'big' ? 1.9 : 1.1, plain = kind === 'big' || kind === 'square';
     if (detail) S.ink(w.at(0, y, -th2), w.at(w.len, y, -th2), 'fine');   // their foot, seen from the roof side: without it the teeth were loose marks
     for (let i = 0; i < n; i++) {
-      const s = p * (i + 0.5);
+      // laid by hand: a tooth stands a little lower or off its place, one in twenty-five has crumbled to half
+      const at0 = w.at(p * (i + 0.5), 0), r1 = hash01(at0[0], at0[2], 61), r2 = hash01(at0[2], at0[0], 67);
+      const s = p * (i + 0.5) + (plain ? (r2 - 0.5) * p * 0.12 : 0), h = !plain ? h0 : h0 * (r1 > 0.96 ? 0.5 : 0.88 + 0.16 * r2);
       const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
         : kind === 'swallow' ? [[-tw / 2, 0], [-tw / 2, h * 1.2], [0, h * 0.75], [tw / 2, h * 1.2], [tw / 2, 0]]
           : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
@@ -396,8 +398,15 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           if (T.joints) run = 0;
           for (; run < L; run += T.joints ? L + 1 : T.every ?? 50) {
             const t = run / L, a = p[0] + (q[0] - p[0]) * t + nn[0] * sg * hw * 0.8, b = p[1] + (q[1] - p[1]) * t + nn[1] * sg * hw * 0.8;
-            if (T.round) make.cyl({ a, b, r: T.size / 2, n: T.n ?? 8, y0: 0, y1: T.h, c: o.c, along: Math.atan2(q[1] - p[1], q[0] - p[0]), merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
-            else make.box({ a, b, la: T.size, lb: T.size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: T.h, c: o.c, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
+            // no two towers of a wall alike: each a little wider, higher and of its own firing (Baghdad's equal towers gave the row away; Astra, Mac check 69)
+            const g = P2(a, b), u = (k) => hash01(g[0], g[1], k) - 0.5, size = T.size * (1 + 0.2 * u(71)), top = Math.max(h + 1, T.h + (T.cone ? 0 : (T.h - h) * 1.3 * u(73))), tc = dim(o.c, 1 + 0.13 * u(79));
+            if (T.round) make.cyl({ a, b, r: size / 2, n: T.n ?? 8, y0: 0, y1: top, c: tc, along: Math.atan2(q[1] - p[1], q[0] - p[0]), merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null });
+            else make.box({ a, b, la: size, lb: size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: top, c: tc, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
+            if (T.shed && u(103) + 0.5 < T.shed) {   // a mat on posts, for the watch: on some of them, never in the same spot
+              const s1 = size * 0.12, x = a + size * 0.2 * u(107) * 2, y = b + size * 0.2 * u(109) * 2, turn = 180 * u(113);
+              for (const [p1, p2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const t2 = (turn * Math.PI) / 180, ex = p1 * s1 * 0.85, ey = p2 * s1 * 0.65; make.box({ a: x + ex * Math.cos(t2) - ey * Math.sin(t2), b: y + ex * Math.sin(t2) + ey * Math.cos(t2), la: 0.3, lb: 0.3, y0: top, y1: top + 2.7, c: '#8a6242', marks: false, pen: 'hair' }); }
+              make.box({ a: x, b: y, la: s1 * 2, lb: s1 * 1.6, turn, y0: top + 2.7, y1: top + 2.95, c: u(127) > 0 ? '#d8bd84' : '#c9a878', marks: false });
+            }
             if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
           }
           if (!T.joints) run -= L;
@@ -540,7 +549,19 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (const [s, e] of [[a, -1], [b, 1]]) if (s > 0.01 && s < L - 0.01) S.quad(Q(s, -hw, bed), Q(s, hw, bed), Q(s, hw, deck(s)), Q(s, -hw, deck(s)), [e * (fa[0] * ux + fb[0] * uz), 0, e * (fa[1] * ux + fb[1] * uz)], dim(o.c, 0.85), 0.7, MAT.stone);
       }
       const M = Math.max(8, k * 4);
-      for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; const v = wooden ? hw : hw - 0.4; S.quad(Q(a, -v, deck(a)), Q(b, -v, deck(b)), Q(b, v, deck(b)), Q(a, v, deck(a)), UP, wooden ? '#c79c69' : o.road ?? dim(o.c, 1.04), 0, wooden ? MAT.timber : MAT.stone, wooden ? [[0, a], [0, b], [2 * v, b], [2 * v, a]] : null); }
+      if (o.worn && !wooden) {   // a road trodden down the middle, its edges wandering; the slabs show in patches along the sides
+        const e = (q, sg) => { const g = P2(q, sg * 7); return sg * (hw - 0.4) * (0.42 + 0.3 * hash01(g[0], g[1], 83)); }, m = M * 2, y = (q) => (L * q) / m;
+        for (let q = 0; q < m; q++) {
+          const a = y(q), b = y(q + 1), v = hw - 0.4, strip = (v0, v1, w0, w1, c) => S.quad(Q(a, v0, deck(a)), Q(b, w0, deck(b)), Q(b, w1, deck(b)), Q(a, v1, deck(a)), UP, c, 0, MAT.stone);
+          strip(-v, e(q, -1), -v, e(q + 1, -1), dim(o.c, 1.04)); strip(e(q, -1), e(q, 1), e(q + 1, -1), e(q + 1, 1), o.worn); strip(e(q, 1), v, e(q + 1, 1), v, dim(o.c, 1.04));
+        }
+        for (const sg of [-1, 1]) for (let s = 0.8, i = 0; s < L - 1; i++) {
+          const r = hash01(i, sg, 89), len = 1.1 + 0.9 * hash01(i, sg, 97), q = Math.min(m - 1, Math.floor((s / L) * m)), v = sg * (hw - 0.4), w = e(q, sg);
+          if (hash01(Math.floor(i / 4), sg, 101) > 0.4) { S.ink(Q(s, v, deck(s) + 0.03), Q(s + (r - 0.5) * 0.3, w, deck(s) + 0.03), 'hair'); if (r > 0.35 && s + len < L) S.ink(Q(s, (v + w) / 2, deck(s) + 0.03), Q(s + len, (v + w) / 2, deck(s + len) + 0.03), 'hair'); }
+          if (r > 0.25) S.ink(Q(s, v, deck(s) + par + 0.02), Q(s, sg * hw, deck(s) + par + 0.02), 'hair');   // the coping stones of the parapet
+          s += len;
+        }
+      } else for (let q = 0; q < M; q++) { const a = (L * q) / M, b = (L * (q + 1)) / M; if (Math.floor((a + b) / 2 / span) === gap) continue; const v = wooden ? hw : hw - 0.4; S.quad(Q(a, -v, deck(a)), Q(b, -v, deck(b)), Q(b, v, deck(b)), Q(a, v, deck(a)), UP, wooden ? '#c79c69' : o.road ?? dim(o.c, 1.04), 0, wooden ? MAT.timber : MAT.stone, wooden ? [[0, a], [0, b], [2 * v, b], [2 * v, a]] : null); }
       if (o.paved) {   // laid stone: joints across the road, staggered between its rows
         const v0 = -hw + 0.4, rows = Math.max(2, Math.round((o.w - 0.8) / o.paved)), rw = (o.w - 0.8) / rows, y = (s) => deck(s) + 0.03;
         for (let r = 0; r < rows; r++) {

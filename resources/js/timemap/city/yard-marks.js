@@ -254,7 +254,7 @@ export function tornRing(ring, origin, out = 16) {
  *   the plan's houses, grass: how much of it is grown over; wide: the ground on past the last houses
  * @returns {Generator<void, {ring: object, wide: object}>} feature collections, k: 'brown' | 'pale' | 'grass' | 'ground' (the whole)
  */
-export function* patchesSteps(data, { ring, grass = 0, wide } = {}) {
+export function* patchesSteps(data, { ring, grass = 0, wide, open } = {}) {
   const out = {};
   const lay = function* (key, on, sorts) {
     const features = [];
@@ -269,6 +269,15 @@ export function* patchesSteps(data, { ring, grass = 0, wide } = {}) {
   if (wide) {
     yield* lay('wide', wide, [['brown', [[70, 2400, 0.8], [38, 2700, 0.55]]], ['pale', [[52, 3000, 0.42]]]]);
     out.wide.features.push({ type: 'Feature', properties: { k: 'ground' }, geometry: { type: 'Polygon', coordinates: [wide] } });
+  }
+  if (open) {   // bare ground in the town (plan.json trodden): each piece round what stands in its middle
+    const features = [{ type: 'Feature', properties: { k: 'ground' }, geometry: open }];
+    for (const [ring, hole] of open.type === 'Polygon' ? [open.coordinates] : open.coordinates) {
+      const bare = hole ? { type: 'Polygon', coordinates: [hole] } : null;
+      yield* lay('open', ring, [['brown', [[54, 3300, 0.75], [23, 3600, 0.6]], bare], ['pale', [[44, 3900, 0.4], [19, 4200, 0.4]], bare]]);
+      features.push(...out.open.features);
+    }
+    out.open.features = features;
   }
   return out;
 }
