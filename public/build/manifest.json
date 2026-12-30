@@ -338,7 +338,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DHtSaoLZ.js",
+    "file": "assets/app-Z3Xw0b8f.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -398,7 +398,7 @@
     ]
   },
   "resources/js/booth/index.js": {
-    "file": "assets/index-R9D8_byZ.js",
+    "file": "assets/index-bzVpDL0u.js",
     "name": "index",
     "src": "resources/js/booth/index.js",
     "isDynamicEntry": true,
@@ -440,7 +440,7 @@
     ]
   },
   "resources/js/caravan/board/index.js": {
-    "file": "assets/index-DUpLkf6k.js",
+    "file": "assets/index-DwcQ4ciN.js",
     "name": "index",
     "src": "resources/js/caravan/board/index.js",
     "isDynamicEntry": true,
@@ -490,7 +490,7 @@
     ]
   },
   "resources/js/editor/cutout-dialog.js": {
-    "file": "assets/cutout-dialog-mtuXe-U-.js",
+    "file": "assets/cutout-dialog-C0Xf-MOm.js",
     "name": "cutout-dialog",
     "src": "resources/js/editor/cutout-dialog.js",
     "isDynamicEntry": true,
@@ -541,7 +541,7 @@
     "isEntry": true
   },
   "resources/js/lesson-map.js": {
-    "file": "assets/lesson-map-BAafrQA4.js",
+    "file": "assets/lesson-map-DuyvxruL.js",
     "name": "lesson-map",
     "src": "resources/js/lesson-map.js",
     "isEntry": true,
@@ -559,7 +559,7 @@
     ]
   },
   "resources/js/lesson-player.js": {
-    "file": "assets/lesson-player-CxipKxjD.js",
+    "file": "assets/lesson-player-DMti6U4x.js",
     "name": "lesson-player",
     "src": "resources/js/lesson-player.js",
     "isEntry": true,
@@ -752,7 +752,7 @@
     ]
   },
   "resources/js/scene/index.js": {
-    "file": "assets/index-mrTUrpaD.js",
+    "file": "assets/index-CGUNZ_fx.js",
     "name": "index",
     "src": "resources/js/scene/index.js",
     "isDynamicEntry": true,
@@ -878,7 +878,7 @@
     ]
   },
   "resources/js/test-session/recorder.js": {
-    "file": "assets/recorder-D3T2jdhq.js",
+    "file": "assets/recorder-CvfPNslV.js",
     "name": "recorder",
     "src": "resources/js/test-session/recorder.js",
     "isDynamicEntry": true,
@@ -928,7 +928,7 @@
     ]
   },
   "resources/js/timemap/map-landmarks.js": {
-    "file": "assets/map-landmarks-BLtHRYbc.js",
+    "file": "assets/map-landmarks-DSjeFbeh.js",
     "name": "map-landmarks",
     "src": "resources/js/timemap/map-landmarks.js",
     "isDynamicEntry": true,
@@ -937,8 +937,8 @@
       "_GLTFLoader-Cx-cYDhM.js",
       "_map-chart-C76aP38K.js",
       "_earcut-CLHqjTcc.js",
-      "_vite-helpers-DqutJMZx.js",
       "resources/js/lesson-map.js",
+      "_vite-helpers-DqutJMZx.js",
       "_i18n-DoByrmTl.js",
       "_map-prefetch-B0q8-DVH.js",
       "_scene-animation-CAyLi1rU.js",
@@ -965,7 +965,7 @@
     ]
   },
   "resources/js/voyage-tour.js": {
-    "file": "assets/voyage-tour-jumRtya9.js",
+    "file": "assets/voyage-tour-CutYVXB1.js",
     "name": "voyage-tour",
     "src": "resources/js/voyage-tour.js",
     "isEntry": true,

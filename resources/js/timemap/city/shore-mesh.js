@@ -406,16 +406,18 @@ void main() {
       col = mix(col, col * vec3(0.76, 0.83, 0.90), dim);
       col = mix(col, col * 0.93, dim * under(sh, 0.12, fine));
       // ripples: short level strokes in little groups; and glints, the paper left bare
+      // (their rows bend and close up and open out, and no two strokes lie quite level: evenly spaced and all alike they gave the water away; check 58)
+      vec2 qw = q + vec2(0.0, 3.4 * (vn(q * vec2(0.040, 0.075) + 90.0) - 0.5) + 1.5 * (vn(q * vec2(0.11, 0.19) + 17.0) - 0.5));
       for (int k = 0; k < 2; k++) {
         if (k == 0 && air > 170.0) continue;                         // far off only the long ones
-        float kf = float(k); vec2 cell = k == 0 ? vec2(9.5, 1.9) : vec2(19.0, 4.1), g = q / cell + kf * 9.3, i = floor(g), o = (g - i - 0.5 - 0.4 * (h2(i + 5.0) - 0.5)) * cell;
-        float who = h1(i + 41.0 + kf * 60.0), len_ = fract(who * 13.0), L = cell.x * (0.13 + 0.29 * len_ * len_) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = cell.y * (0.022 * sin(s * 2.2 + who * 20.0) + 0.05 * fract(who * 7.0) * (vn(vec2(q.x * 0.45, i.y * 5.0 + kf)) - 0.5)), press = max(0.0, 1.0 - s * s);
+        float kf = float(k); vec2 cell = k == 0 ? vec2(9.5, 1.9) : vec2(19.0, 4.1), g = qw / cell + kf * 9.3, i = floor(g), aside = 0.4 * (h2(i + 5.0) - 0.5), o = (g - i - 0.5 - aside) * cell;
+        float who = h1(i + 41.0 + kf * 60.0), len_ = fract(who * 13.0), L = cell.x * min(0.5 - abs(aside.x), 0.13 + 0.29 * len_ * len_) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = o.x * 0.055 * (h1(i + 77.0) - 0.5) + cell.y * (0.022 * sin(s * 2.2 + who * 20.0) + 0.05 * fract(who * 7.0) * (vn(vec2(q.x * 0.45, i.y * 5.0 + kf)) - 0.5)), press = max(0.0, 1.0 - s * s), over2 = max(0.0, 1.0 - (s + 0.2) * (s + 0.2) / 0.49);
         // (Astra, check 57: even water, the same ripples over and over): wide stretches lie still, in others the strokes crowd; a brush
         // presses and lifts along its stroke, and no two are of a length
         float busy = fbm(q * vec2(0.021, 0.060) + 33.0), calm = step(0.42, vn(i * 0.35 + kf * 7.0)) * step(0.37, busy), many = smoothstep(0.37, 0.62, busy);
         float brush = smoothstep(0.18, 0.46, vn(vec2(q.x * 0.55 + who * 40.0, i.y * 3.0)));
         inked = max(inked, step(who, 0.18 + 0.26 * many) * calm * line(abs(o.y - bend), 0.035 * press, py) * step(abs(s), 1.0) * 0.62 * press * pen);
-        inked = max(inked, step(who, 0.10 + 0.16 * many) * calm * line(abs(o.y - bend - 0.32), 0.03 * press, py) * step(abs(s + 0.2), 0.7) * 0.5 * press * pen);
+        inked = max(inked, step(who, 0.10 + 0.16 * many) * calm * line(abs(o.y - bend - 0.32), 0.03 * over2, py) * step(abs(s + 0.2), 0.7) * 0.5 * over2 * pen);
         float g2 = step(0.80 - 0.24 * many, who) * step(abs(s), 1.0) * under(abs(o.y - bend), (0.055 + 0.10 * fract(who * 31.0)) * cell.y * 0.55 * press * brush, py) * step(0.02, brush);
         // between them dabs of the water's own blue, laid wet: a stroke without a pen
         float dab = step(0.42, who) * step(who, 0.42 + 0.13 * many) * step(abs(s), 1.0) * under(abs(o.y + bend), 0.085 * cell.y * press * (0.5 + 0.8 * brush), py);

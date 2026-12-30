@@ -1,5 +1,6 @@
 import { addGroundSource, groundLayer, holdPattern, slabPattern, wavePattern } from './ground-style.js';
 import { styleOf } from './styles.js';
+import { HILLS_PROTOCOL } from '../../map-detail-coast.js';
 
 // The ground of a town on the lesson map: its hills, its water, and what its streets put on it (map-landmarks.js). Only
 // the town the class is near has its sources and layers on the map. With thirteen towns' worth of them always there
@@ -9,6 +10,8 @@ import { styleOf } from './styles.js';
 export const CITY_ZOOM = 10;
 /** Its ground is put on the map this much zoom before its first layer shows (CITY_ZOOM - 1). */
 export const ARRIVE_ZOOM = CITY_ZOOM - 1.5;
+/** The coarsest tiles in a town's file of hills (scripts/city/terrain.py): one covers all there is to see. */
+const HILLS_FROM = 6;
 const WATER = '#6babbc';             // CHART.detailWaterColor: the close-up coast's water
 const LAND = '#f1e6cd';              // the chart's painted land, for a shore that has since moved (cities/*.py land)
 const INK = '#4e3a2a';               // CHART.inkColor (map-chart.js)
@@ -39,8 +42,9 @@ export function addCityPack(map, c, beforeId) {
   try {
     if (c.terrain && !map.getSource(dem)) {
       map.addSource(dem, {
-        type: 'raster-dem', url: `pmtiles://${location.origin}${c.terrain}`, encoding: 'terrarium',
-        tileSize: 256, maxzoom: c.terrain_maxzoom || 12, attribution: c.attribution || '',
+        // `tiles`, not `url`: the file's own bounds are the town's, and beyond them MapLibre would ask for nothing, not even the coarse tiles
+        type: 'raster-dem', tiles: [`${HILLS_PROTOCOL}://${location.origin}${c.terrain}/{z}/{x}/{y}`], encoding: 'terrarium',
+        tileSize: 256, minzoom: HILLS_FROM, maxzoom: c.terrain_maxzoom || 12, attribution: c.attribution || '',
       });
       // The shade reads its own copy: MapLibre draws a hillshade and the terrain best from separate sources.
       map.addSource(`${dem}-shade`, {
