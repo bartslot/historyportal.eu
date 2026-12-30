@@ -4,7 +4,7 @@ Build `ebf15aefb`, compared with `8889c1ebf`. Mac graphics chip, headless and mu
 
 ## In short
 - **Rome's stop is shorter, but one layer still doubles the work.** Every town has **two** stacks, not one. The layer in between is **`territory-ink`** (custom layer, `resources/js/map/territory-ink.js`), between `boundaries-fill` and `lesson-route`.
-- **Flying from town to town got heavier.** The signs are now back below zoom 14.2, so between Rome and Paris there are four stacks where the old build had two. Peak memory went up by about 380 MB.
+- **Flying from town to town got heavier.** The signs are now back below zoom 14.2, so between Rome and Paris there are four stacks where the old build had two. Peak memory went up by about 310 to 360 MB.
 - **Both go away together** when I take `territory-ink` out and put the two sign layers above the flat layers, in the browser only: one stack all the way, the stop is about 50 ms, and the memory peak is lower than in either build.
 - Due south, ships and Carthage's shore: fixed.
 
@@ -81,4 +81,4 @@ Seen in passing, not compared with the old build:
 - Babylon: from above, the green ground is one patch that repeats visibly.
 
 ## The Mac's disk
-The disk ran full during this check. My memory recordings used the last 4 GB. I deleted only my own files from this check and measured memory without recordings after that. About 4.4 GB is free now.
+The disk ran full during this check. I had a memory recording and other test browsers running at the same time. Most of the space went to the memory the Mac itself parks on disk (16 GB at that moment, 13 GB a little later), the rest to my recordings. I deleted only my own files from this check and measured memory without recordings, one browser at a time, after that. About 4.4 GB is free now.
