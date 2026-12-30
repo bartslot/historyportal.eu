@@ -252,7 +252,9 @@ uniform vec3 uRoof;
 uniform vec3 uSand;
 uniform vec3 uGrass;
 uniform vec3 uDirt;
-uniform vec2 uLook;      // the way the town's first view looks, on the ground
+uniform vec2 uLook;      // the way the view looks, on the ground, in steps of LOOK_STEP from the town's first view
+uniform vec2 uLookTo;    // the next one, coming in
+uniform float uTurn;     // how far it has, 0..1
 uniform vec2 uBank;      // how wide its shingle lies, metres; how much grass grows over it, 0..1
 varying vec3 vP;
 varying vec2 vUv;
@@ -332,7 +334,9 @@ void main() {
     vec2 side = min(p - uBox.xy, uBox.xy + uBox.zw - p);
     alpha *= smoothstep(4.0, 60.0, min(side.x, side.y));          // where the sheet ends it runs out into the map's own water
     float wob = 0.5 * (vn(p * 0.45) - 0.5) + 0.2 * (vn(p * 1.9 + 9.0) - 0.5), shore = f.x + (f.w > 0.5 ? wob : 0.0);
-    vec2 q = vec2(dot(p, vec2(-uLook.y, uLook.x)), dot(p, uLook));   // across the view and away from it: everything on the water lies level
+    // the map turned: the strokes are laid anew, spot by spot, or they ran at the viewer (Mac, check 66)
+    vec2 look = uTurn > 0.0 && 0.65 * vn(p * 0.31 + 51.0) + 0.35 * vn(p * 1.9 + 7.0) < uTurn ? uLookTo : uLook;
+    vec2 q = vec2(dot(p, vec2(-look.y, look.x)), dot(p, look));   // across the view and away from it: everything on the water lies level
     if (shore < 0.0) {
       // ---- the bank
       if (f.w < 0.5) discard;
@@ -448,6 +452,25 @@ export function* shoreMeshSteps(plan, water, local, heightAt, uniforms, style, s
   const d = yield* shoreDataSteps(plan, water, local, heightAt, style, ships);
   return d && shoreMesh(d, plan, uniforms, style);
 }
+/** The water's strokes lie level in the view: one laying of them for every LOOK_STEP degrees, the next once the view is LOOK_KEEP from the last, in LOOK_S seconds. */
+export const LOOK_STEP = 45, LOOK_KEEP = 30, LOOK_S = 1.6;
+/**
+ * @param {number} first the first view's bearing, radians @param {object} u the uniforms uLook, uLookTo, uTurn
+ * @returns {(bearing: number, now: number, unseen: boolean) => boolean} asked every frame (radians, seconds); true while it is under way. unseen: at once
+ */
+export function lookTurner(first, u) {
+  const step = (LOOK_STEP * Math.PI) / 180, off = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  let at = 0, to = null, since = 0;
+  const way = (v, k) => v.value.set(Math.sin(first + k * step), -Math.cos(first + k * step));
+  return (bearing, now, unseen) => {
+    if (to === null && Math.abs(off(bearing - first - at * step)) > (LOOK_KEEP * Math.PI) / 180) { to = Math.round(off(bearing - first) / step); since = now; way(u.uLookTo, to); }
+    if (to === null) return false;
+    const k = unseen ? 1 : Math.max(0, (now - since) / LOOK_S);
+    if (k < 1) { u.uTurn.value = k; return true; }
+    at = to; to = null; way(u.uLook, at); u.uTurn.value = 0;
+    return false;
+  };
+}
 /** Its arrays alone (town-work.js works them out in a worker), and the mesh made of them. */
 /** Is the ground level over a whole block of cells and one cell round it (a corner's height looks at its neighbours')? */
 const flat = (at, x, z) => {
@@ -510,7 +533,7 @@ export function shoreMesh({ f, poles, pos, uv, part, high, sheet, solids }, plan
       uInk: { value: seen(INK) }, uHazeCol: { value: seen(HAZE) }, uWater: { value: seen(style.water ?? '#6babbc') }, uStone: { value: seen(banks.stone ?? '#ecdcc0') },
       uWall: { value: seen(style.walls?.[0] ?? '#f5ead2') }, uRoof: { value: seen(style.roof?.c?.[0] ?? '#d98d66') },
       uSand: { value: seen(banks.sand ?? '#ecdcbb') }, uGrass: { value: seen(banks.grass ?? '#c3cf94') }, uDirt: { value: seen(G.dirt ?? '#ecdcbc') },
-      uLook: { value: new THREE.Vector2(Math.sin(b), -Math.cos(b)) }, uBank: { value: new THREE.Vector2(banks.beach ?? 4, banks.green ?? 0.5) } },
+      uLook: { value: new THREE.Vector2(Math.sin(b), -Math.cos(b)) }, uLookTo: { value: new THREE.Vector2(Math.sin(b), -Math.cos(b)) }, uTurn: { value: 0 }, uBank: { value: new THREE.Vector2(banks.beach ?? 4, banks.green ?? 0.5) } },
     vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     // the ships float in it, and its depth is taken nearer than it lies: so it is laid first, before the houses and the ships
     // (blended, yet not in three's list of see-through things, which come last), and leaves no depth to hide them
@@ -521,7 +544,7 @@ export function shoreMesh({ f, poles, pos, uv, part, high, sheet, solids }, plan
   mesh.name = 'shore';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
-  mesh.userData = { triangles: (sheet.length + solids.length) / 3, calls: 1, poles, dispose: () => tex.dispose() };
+  mesh.userData = { triangles: (sheet.length + solids.length) / 3, calls: 1, poles, dispose: () => tex.dispose(), look: lookTurner(b, material.uniforms) };
   if (solids.length) {     // the walls and the poles stand in the round, so they are a mesh of their own over the same points
     const w = new THREE.BufferGeometry(), solid = material.clone();
     for (const [k, a] of Object.entries(g.attributes)) w.setAttribute(k, a);

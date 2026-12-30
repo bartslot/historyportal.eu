@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SKYLINES, skylineOf } from '../skyline.js';
 import { waterShadeSteps } from '../water-shade.js';
-import { yardMarksSteps, kitchenBedsSteps, treeShade } from '../yard-marks.js';
+import { yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from '../yard-marks.js';
 import { drain } from '../ground-style.js';
 
 const highest = (city, k) => { const s = skylineOf(city); let m = 0; for (let i = 0; i < 360; i++) m = Math.max(m, s[i * 4 + k]); return m; };
@@ -58,5 +58,7 @@ describe('the yards', () => {
     expect(mean[0]).toBeGreaterThan(0);
     expect(mean[1]).toBeLessThan(0);
     expect(treeShade([])).toBe(null);
+    const palms = [1, 2].map((lng) => ({ lng, lat: 0, species: 'palm', height_m: 10 }));
+    expect(treeShade(palms, new Set([treeKey(palms[1])])).coordinates).toHaveLength(treeShade([palms[1]]).coordinates.length);
   });
 });

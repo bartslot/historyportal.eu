@@ -2,7 +2,7 @@
 // the paving that stops at the water, the fields (country.js) and the sown trees (scripts/city/plant.py).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { quayRibbon, shoreMeshSteps, shoreFieldSteps, walledAt } from '../shore-mesh.js';
+import { quayRibbon, shoreMeshSteps, shoreFieldSteps, walledAt, lookTurner, LOOK_S } from '../shore-mesh.js';
 import { streetFieldSteps, hollow } from '../street-mesh.js';
 import { STYLES } from '../styles.js';
 import { fieldsSteps } from '../country.js';
@@ -122,4 +122,19 @@ describe('the green', () => {
     const own = new Set(plan.trees.filter((t) => !t.sown).map((t) => t.species));
     if (own.size) expect(treeShade(sown).coordinates.length).toBeGreaterThanOrEqual(sown.length);
   });
+});
+
+it('the strokes on the water follow the view in steps, and only one laying at a time', () => {
+  const v = () => ({ value: { x: 0, y: 0, set(x, y) { this.x = x; this.y = y; } } }), u = { uLook: v(), uLookTo: v(), uTurn: { value: 0 } }, deg = Math.PI / 180;
+  const look = lookTurner(10 * deg, u);
+  expect(look(35 * deg, 0, false)).toBe(false);          // near enough to the first
+  expect(look(100 * deg, 1, false)).toBe(true);
+  expect(u.uTurn.value).toBe(0);
+  expect(look(250 * deg, 1 + LOOK_S / 2, false)).toBe(true);   // turned on meanwhile: this one is finished first
+  expect(u.uTurn.value).toBeCloseTo(0.5);
+  expect(look(100 * deg, 1.01 + LOOK_S, false)).toBe(false);
+  expect(u.uTurn.value).toBe(0);
+  expect([u.uLook.value.x, u.uLook.value.y]).toEqual([Math.sin(100 * deg), -Math.cos(100 * deg)].map((n) => expect.closeTo(n, 6)));
+  expect(look(12 * deg, 9, true)).toBe(false);           // out of sight: at once
+  expect(u.uLook.value.x).toBeCloseTo(Math.sin(10 * deg));
 });

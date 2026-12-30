@@ -1478,10 +1478,11 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   if (made) made.streets = made.shore = null;   // the meshes have what they need of it
   yield;
   /** How much of them shows at a zoom: none far out, where the map's own paving carries on. */
-  const showStreets = (zoom) => {
+  const showStreets = (zoom, bearing = null) => {
     const t = clamp01((zoom - STREET_FADE[0]) / (STREET_FADE[1] - STREET_FADE[0]));
     const high = clamp01((uniforms.uEye.value.y - STREETS_TOP[0]) / (STREETS_TOP[1] - STREETS_TOP[0]));   // from high up its stones are under a pixel, and it cost 2.6 ms a frame (Mac, check 50)
     for (const [m, k] of [[streets, t * (1 - high)], [shore, t]]) if (m) { m.material.uniforms.uStreet.value = k; m.visible = k > 0; }
+    if (shore && bearing !== null && shore.userData.look(bearing, uniforms.uNow.value, t === 0)) uniforms.uNow.until = Math.max(uniforms.uNow.until ?? 0, uniforms.uNow.value + 0.1);   // (the map draws on)
   };
   const treeTriangles = () => (kitIn ? Object.values(treePools).reduce((s, t) => s + t.triangles(), 0) : builtTreeTris);
 
@@ -1508,6 +1509,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
   };
 
   group.userData = {
+    treesStanding: placed,   // the ground's shade goes by them (ground-style.js)
     uniforms,
     stats,
     baseElevation: base,

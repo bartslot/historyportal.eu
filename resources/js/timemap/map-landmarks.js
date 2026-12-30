@@ -22,7 +22,7 @@ import { createHorizonHills, createClouds, createFarPlain, plainDepth } from './
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
 import { loadKit, creditLine } from './city/kit.js';
-import { endSigns } from './city/map-signs.js';
+import { endSigns, groundInOne } from './city/map-signs.js';
 import { addShips, shipCredit, SHIPS_URL } from './city/ships.js';
 import { addPeople } from './city/people.js';
 import { addSpectators } from './city/spectators.js';
@@ -459,7 +459,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   let ended = false;   // the map is being taken down
   const filesOf = (c) => ({ plan: new URL(c.plan || c.street_m0, location.href).href, water: c.water ? new URL(c.water, location.href).href : null });
   const layStreet = (c, st) => {
-    st.removeGround ??= addStreetGround(map, st.data, beforeId, { work: painters?.works() ? (what, args) => painters.ask('ground', { ...filesOf(c), what, args }) : null, city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
+    st.removeGround ??= addStreetGround(map, st.data, beforeId, { work: painters?.works() ? (what, args) => painters.ask('ground', { ...filesOf(c), what, args }) : null, city: c.id === 'rome' ? null : c.id, colours: groundColours(st.data), standing: st.group?.userData.treesStanding, water: st.data.style ? waterOf(c) : null, waterColour: styleOf(st.data.style)?.water, ...(c.reference ? { referenceUrl: c.reference, show: showReference } : {}) });
   };
   const keptCities = () => {
     const { lng, lat } = map.getCenter(), box = map.getCanvas();
@@ -509,12 +509,14 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     return Math.round((TERRAIN_EXAGGERATION + (1 - TERRAIN_EXAGGERATION) * t) * 4) / 4;   // steps of 0.25
   };
   let terrainExag = null;
+  const oneGround = streetTest ? groundInOne(map) : null;
   const updateTerrain = () => {
     const keep = keptCities();
     arrive(keep);
     const c = cityInView();
     const want = c ? cityIds(c).dem : null;
     const exag = want ? exaggerationAt(map.getZoom()) : null;
+    try { if (want) oneGround?.gather(); else if (terrainOn) oneGround?.back(); } catch (_) { /* the style is being replaced */ }
     if (want !== terrainOn || exag !== terrainExag) {
       terrainOn = want;
       terrainExag = exag;
@@ -714,6 +716,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     if (!r.done) return false;
     st.steps = null;
     st.group = r.value;
+    setTimeout(() => st.removeGround?.standing(st.group.userData.treesStanding), 0);
     st.grounded = true;     // the archive's heights do not change: no rebuild when the map settles
     st.retry = false;
     st.group.visible = false;
@@ -1036,7 +1039,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           prepareNearAhead(group, { eye: [cx - forward[0] * b, cz - forward[1] * b], forward, ahead: b * 0.6 });
         }
         group.userData.updateNear(nearView);
-        group.userData.showStreets?.(st.grounded ? zoom : 0);
+        group.userData.showStreets?.(st.grounded ? zoom : 0, bearing);
         // the people in the streets, once one can make them out; they walk on while the map stands still
         if (st.people) {
           const seen = st.people.update({ eye: nearView.eye, up: eyeM * Math.cos(pitch), forward, seen: camera.projectionMatrix.elements, now: peopleClock(), show: st.grounded && zoom >= PEOPLE_ZOOM, dpr: window.devicePixelRatio || 1 });
@@ -1069,6 +1072,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
           if (part.name === 'far-plain') { const up = centreM * Math.cos(pitch); hu.uDeep.value = plainDepth(up); hu.uShow.value *= smoothstep(130, 200, up); part.visible = st.data.city === 'rome' && hu.uShow.value > 0.01; }
         }
         horizon.visible = far.w > 0 && hu.uHorizon.value < 1.05 && zoom >= 15.7;
+        if (!horizon.visible) for (const part of horizon.children) part.userData.uniforms.uBearing.value = 0;   // whoever comes down again finds the same hills, however often the map went round
         // The houses rise out of the 2D town plan (ground-style.js) as the class comes down.
         const rise = Math.max(0.02, smoothstep(RISE_FROM, RISE_TO, zoom));
         // Each house grows from its own ground (uRise in the shaders): a scale on the whole group pressed the hills flat
@@ -1438,7 +1442,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       map.off('moveend', arrived); map.off('zoom', halfway);
       coolHills?.off();
       settled();
-      try { if (terrainOn) map.setTerrain(null); leave(new Set()); } catch (_) {}
+      try { if (terrainOn) { map.setTerrain(null); oneGround?.back(); } leave(new Set()); } catch (_) {}
       try { if (map.getLayer('map-landmarks')) map.removeLayer('map-landmarks'); } catch (_) {}
       try { if (map.getLayer(SOURCE)) map.removeLayer(SOURCE); if (map.getSource(SOURCE)) map.removeSource(SOURCE); } catch (_) {}
       scene.traverse((n) => { n.geometry?.dispose?.(); if (n.material !== inkMaterial) n.material?.dispose?.(); });

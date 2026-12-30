@@ -165,13 +165,15 @@ export function* kitchenBedsSteps(size = 512, garden = '#d9e3bd', deep = '#c3d2a
  * (palette.js SUN: 315 degrees, 50 high). Without one a palm stood on the page as a cut-out. The trees sown after the plan's
  * own shadows were cut (scripts/city/plant.py) have theirs here too: a scalloped round, a long one under a cypress or a poplar.
  * @param {Array<{lng:number, lat:number, species?:string, height_m?:number}>} trees
+ * @param {Set<string>|null} [standing] treeKey of those that stand: the scene leaves out one whose crown has no room, and its shade lay there alone
  * @returns {object|null} a GeoJSON MultiPolygon
  */
-export function treeShade(trees = []) {
+export const treeKey = (t) => `${t.lng},${t.lat}`;
+export function treeShade(trees = [], standing = null) {
   const out = [];
   trees.forEach((t, n) => {
     const palm = /palm/.test(t.species ?? '');
-    if (!palm && !t.sown) return;
+    if ((!palm && !t.sown) || (standing && !standing.has(treeKey(t)))) return;
     const H = t.height_m ?? 12, kx = 111320 * Math.cos((t.lat * Math.PI) / 180), d = (0.8 * H) / Math.tan((50 * Math.PI) / 180), q = Math.SQRT1_2;
     const at = (x, y) => [t.lng + x / kx, t.lat + y / 110574], c = [d * q, -d * q], w = 0.028 * H * q;
     const stem = [[-w, -w], [w, w], [c[0] + w * 0.7, c[1] + w * 0.7], [c[0] - w * 0.7, c[1] - w * 0.7]], star = [], many = 11 + Math.floor(3 * hash(n, 1, 61));

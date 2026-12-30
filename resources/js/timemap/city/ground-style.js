@@ -4,7 +4,7 @@ import { oneSource } from './one-source.js';
 import { keepField, planFieldSteps } from './plan-field.js';
 import { waterShadeSteps } from './water-shade.js';
 import { fieldsSteps } from './country.js';
-import { yardMarksSteps, kitchenBedsSteps, treeShade } from './yard-marks.js';
+import { yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from './yard-marks.js';
 import { addAppiaGroundNear, appiaShadowsSteps, appiaBands, basoliPatternSteps, keepAppiaShadows, washPatternSteps } from './appia-ground.js';
 import { FAR_GROUND, GARDEN, GARDEN_DEEP, YARD, PAVING, PAVING_WORN, DIRT, SHADOW_TINT, SHADOW_HATCH, INK, PLASTER, ROOF, PAINT_LIGHT } from './palette.js';
 
@@ -486,7 +486,8 @@ function renamed(map, prefix) {
  *   on the map at its real position); drawn at 0.6 opacity under the plan, only when show is true (?ref=1). The file
  *   may be absent: a 404 is ignored quietly. work: (what, args) => Promise of town-work.js GROUND_WORK[what], done elsewhere;
  *   without it, or when it is refused, the same is made here in slices between the frames.
- * @returns {() => void} remove
+ *   standing: the trees that stand in the scene, where it is up already
+ * @returns {(() => void) & {standing: (placed: object[]) => void}} remove
  */
 export function addStreetGround(realMap, data, beforeId, opts = {}) {
   // every city its own layers and pictures: the ids below, written m0-*, become m0-<city>-* on the map
@@ -613,6 +614,10 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     map.addSource('m0-trodden', { type: 'geojson', data: feature(data.trodden) });
     map.addLayer({ id: 'm0-trodden-fill', source: 'm0-trodden', type: 'fill', minzoom: 12.8, paint: { 'fill-color': yard, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 14.5, 1], 'fill-antialias': false } }, underWater);
     ids.push('m0-trodden-fill');
+    // earth worn in patches, stones, no grass: it was one flat colour from wall to wall (Mac, check 67)
+    image('m0-trodden-marks', 'yard', [512, garden, dirt, yard, 0], { pixelRatio: 2 });
+    map.addLayer({ id: 'm0-trodden-wear', source: 'm0-trodden', type: 'fill', minzoom: 16, paint: { 'fill-pattern': 'm0-trodden-marks', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 17, 0.7], 'fill-antialias': false } }, underWater);
+    ids.push('m0-trodden-wear');
   }
   // the country round the town (country.js): fields in flat washes, where it was one pale strip from the last roofs to the hills
   if (data.origin && G.fields !== 0) {
@@ -753,7 +758,8 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     { type: 'fill', paint: { 'fill-color': wetShade ? ['match', ['get', 'wet'], 1, WET_SHADE, shadowTint] : shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.8, 0, 13.6, 0.38, 16, 0.38, 17, 0.28], 'fill-antialias': false } },   // 12-21: lighter where the hatching draws it
     ...(data.shadow_edge ? [] : [shadowEdge]),
   ]);
-  const palms = data.style ? treeShade(data.trees) : null;
+  const shadeOf = (placed) => treeShade(data.trees, placed ? new Set(placed.map(treeKey)) : null);
+  const palms = data.style ? shadeOf(opts.standing) : null;
   if (palms) {
     map.addSource('m0-palm-shade', { type: 'geojson', data: feature(palms) });
     map.addLayer({ id: 'm0-palm-shade-fill', source: 'm0-palm-shade', type: 'fill', minzoom: 15.5, paint: { 'fill-color': shadowTint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 17, 0.34] } }, before);
@@ -840,7 +846,7 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     }).catch(() => { /* no reference for this city: fine */ });
   }
 
-  return () => {
+  const remove = () => {
     gone = true;
     for (const id of ids) if (map.getLayer(id)) map.removeLayer(id);
     for (const k of ['open', 'dense', 'trodden', 'roads', 'lots', 'paper', 'roofwash', 'edge-fade', 'street', 'street_ink', 'rough', 'yards', 'yard_gardens', 'gardens', 'squares', 'worn', 'dirt', 'sidewalk', 'carriageway', 'kerb', 'shadows', 'shadow_edge', 'water-strokes', 'palm-shade', 'bare', 'fields', 'reference']) if (map.getSource(`m0-${k}`)) map.removeSource(`m0-${k}`);
@@ -848,6 +854,9 @@ export function addStreetGround(realMap, data, beforeId, opts = {}) {
     unresolve();
     for (const e of pending.values()) e.finish(null);   // no one waits on a picture that will not come
   };
+  /** The town stands: only the trees that do throw a shade. */
+  remove.standing = (placed) => { if (palms && !gone) map.getSource('m0-palm-shade')?.setData(feature(shadeOf(placed) ?? { type: 'MultiPolygon', coordinates: [] })); };
+  return remove;
 }
 
 /** The ground of plan.json quarter as features: its courts, and its lanes gathered by width. */

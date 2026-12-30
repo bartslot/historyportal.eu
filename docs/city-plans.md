@@ -455,3 +455,5 @@ Round 64: Carthage opens 30 m up over the causeway to the admiral's island (the 
 Round 65: the ships on the water have a crew (`aboard` in walks.py), a gondolier on most of Venice's gondolas. How many were on deck, and where, is a guess.
 
 Round 66: the shore of the war harbour of Carthage is drawn all the way round (`beyond` in styles.js); how it looked there is a guess.
+
+Round 67: the open ground between Baghdad's walls is worn earth with stones; how it looked is a guess. The water behind the ship sheds of Carthage ends under the sheds.
