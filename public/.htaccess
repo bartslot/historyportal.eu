@@ -66,14 +66,15 @@
 </IfModule>
 FileETag None
 
-# Compress the text-shaped assets that are not already. Map tiles are the big one: 111 MB of .pbf
-# served raw, and protobuf compresses well.
-<IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE application/x-protobuf application/vnd.mapbox-vector-tile
-    AddOutputFilterByType DEFLATE application/json image/svg+xml
-    # The chart's .geojson (2.7 MB raw, ~0.8 MB compressed), under either type a server may give it.
-    AddOutputFilterByType DEFLATE application/geo+json
-</IfModule>
+# Compress the text-shaped assets that are not already: 111 MB of .pbf map tiles and the chart's
+# .geojson (2.7 MB raw, ~0.8 MB compressed).
+#
+# In production SiteGround's nginx does the compressing, by content type: it takes JSON and SVG, but
+# not geo+json, and not a .pbf, which has no type of its own. So the map files are sent as JSON. The
+# map reads the bytes and ignores the type. DEFLATE covers a server where Apache answers directly.
 <IfModule mod_mime.c>
-    AddType application/geo+json .geojson
+    AddType application/json .geojson .pbf .mvt
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json image/svg+xml
 </IfModule>
