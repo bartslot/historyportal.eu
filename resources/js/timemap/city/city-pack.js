@@ -52,12 +52,13 @@ export function addCityPack(map, c, beforeId) {
         tileSize: 256, maxzoom: c.terrain_maxzoom || 12,
       });
       map.addLayer({
-        id: `${dem}-shade`, type: 'hillshade', source: `${dem}-shade`, minzoom: CITY_ZOOM - 1,
+        id: `${dem}-shade`, type: 'hillshade', source: `${dem}-shade`, minzoom: CITY_ZOOM + 1,
         paint: {
           'hillshade-shadow-color': 'rgba(78, 58, 42, 0.55)',      // the chart's sepia ink, thinned
           'hillshade-highlight-color': 'rgba(246, 241, 228, 0.45)', // paper
           'hillshade-accent-color': 'rgba(78, 58, 42, 0.25)',
-          'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM - 1, 0, CITY_ZOOM + 1, 0.5],
+          // from where its ground fills the view (Rome's, the widest, is 42 km): sooner the ground's own straight edge showed (Mac, check 67)
+          'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], CITY_ZOOM + 1.2, 0, CITY_ZOOM + 2.5, 0.5],
           'hillshade-illumination-direction': 315,
         },
       }, before);

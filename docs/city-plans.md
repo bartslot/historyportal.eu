@@ -457,3 +457,5 @@ Round 65: the ships on the water have a crew (`aboard` in walks.py), a gondolier
 Round 66: the shore of the war harbour of Carthage is drawn all the way round (`beyond` in styles.js); how it looked there is a guess.
 
 Round 67: the open ground between Baghdad's walls is worn earth with stones; how it looked is a guess. The water behind the ship sheds of Carthage ends under the sheds.
+
+Round 68: round the towns the open ground is worn earth with stones (`wear` in ground-style.js), in Babylon also in blots through the grass (`bald`); how it looked is a guess.

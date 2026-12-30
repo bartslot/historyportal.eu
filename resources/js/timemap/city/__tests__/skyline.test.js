@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SKYLINES, skylineOf } from '../skyline.js';
 import { waterShadeSteps } from '../water-shade.js';
-import { yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from '../yard-marks.js';
+import { baldSpots, tornRing, yardMarksSteps, kitchenBedsSteps, treeKey, treeShade } from '../yard-marks.js';
 import { drain } from '../ground-style.js';
 
 const highest = (city, k) => { const s = skylineOf(city); let m = 0; for (let i = 0; i < 360; i++) m = Math.max(m, s[i * 4 + k]); return m; };
@@ -60,5 +60,19 @@ describe('the yards', () => {
     expect(treeShade([])).toBe(null);
     const palms = [1, 2].map((lng) => ({ lng, lat: 0, species: 'palm', height_m: 10 }));
     expect(treeShade(palms, new Set([treeKey(palms[1])])).coordinates).toHaveLength(treeShade([palms[1]]).coordinates.length);
+  });
+  it('wears the grass off in blots that lie inside it and are never twice the same', () => {
+    const d = 0.004, ring = [[-d, -d], [d, -d], [d, d], [-d, d], [-d, -d]], blots = baldSpots(ring, [0, 0], 0.6), size = (b) => Math.hypot(b[0][0][0] - b[0][20][0], b[0][0][1] - b[0][20][1]);
+    expect(blots.length).toBeGreaterThan(60);
+    expect(blots.flat(2).every(([x, y]) => Math.abs(x) <= d && Math.abs(y) <= d)).toBe(true);
+    expect(new Set(blots.map((b) => size(b).toFixed(11))).size).toBe(blots.length);
+    expect(baldSpots(ring, [0, 0], 0.6)).toEqual(blots);
+  });
+  it('tears the edge of the grass outward only', () => {
+    const d = 0.004, torn = tornRing([[-d, -d], [d, -d], [d, d], [-d, d], [-d, -d]], [0, 0], 16), off = torn.map(([x, y]) => (Math.max(Math.abs(x), Math.abs(y)) - d) * 111000);
+    expect(torn[0]).toEqual(torn[torn.length - 1]);
+    expect(Math.min(...off)).toBeGreaterThan(-0.01);
+    expect(Math.max(...off)).toBeLessThan(16.5);
+    expect(Math.max(...off) - Math.min(...off)).toBeGreaterThan(5);
   });
 });

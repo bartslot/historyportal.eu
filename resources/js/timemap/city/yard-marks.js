@@ -193,3 +193,50 @@ export function treeShade(trees = [], standing = null) {
   });
   return out.length ? { type: 'MultiPolygon', coordinates: out } : null;
 }
+
+/**
+ * Worn earth in the grass: blots, each its own size and outline, no two at the same distance. A town whose open ground is one
+ * wide green sheet (Babylon) showed the sheet's repeat from above (Mac, check 67); a blot falls on another part of it every time.
+ * @param {number[][]} ring lng/lat, the ground the grass covers @param {number[]} origin @param {number} share 0..1, how many of the places have one
+ * @returns {number[][][][]} the coordinates of a MultiPolygon
+ */
+export function baldSpots(ring, origin, share, cell = 46) {
+  const kx = 111320 * Math.cos((origin[1] * Math.PI) / 180), ky = 110574, at = ring.map(([x, y]) => [(x - origin[0]) * kx, (y - origin[1]) * ky]);
+  const inside = (x, y) => { let c = false; for (let i = 0, j = at.length - 1; i < at.length; j = i++) if ((at[i][1] > y) !== (at[j][1] > y) && x < ((at[j][0] - at[i][0]) * (y - at[i][1])) / (at[j][1] - at[i][1]) + at[i][0]) c = !c; return c; };
+  const xs = at.map((q) => q[0]), ys = at.map((q) => q[1]), span = (v) => [Math.floor(Math.min(...v) / cell), Math.ceil(Math.max(...v) / cell)], [i0, i1] = span(xs), [j0, j1] = span(ys), out = [];
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    const r = (k) => hash(i, j, 200 + k);
+    // they come together in places and leave others green
+    if (r(1) > share * (0.4 + 1.2 * hash(Math.floor(i / 3), Math.floor(j / 3), 199))) continue;
+    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.12 + 0.36 * r(4) * r(4)), long = 1 + 0.9 * r(5), turn = r(6) * Math.PI, n = 40, blot = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * 2 * Math.PI, u = k / n, q = R * (0.62 + 0.75 * closing(u, 0, 4, 211 + i * 7 + j * 13) + 0.3 * closing(u, 0, 11, 223 + i * 5 + j * 3) + 0.12 * closing(u, 0, 29, 227 + i + j)) * 0.8;
+      const px = Math.cos(a) * q * long, py = (Math.sin(a) * q) / long;
+      blot.push([x + px * Math.cos(turn) - py * Math.sin(turn), y + px * Math.sin(turn) + py * Math.cos(turn)]);
+    }
+    if (!blot.every(([a, b]) => inside(a, b))) continue;
+    const back = blot.map(([a, b]) => [origin[0] + a / kx, origin[1] + b / ky]);
+    out.push([[...back, back[0]]]);
+  }
+  return out;
+}
+
+/**
+ * The edge of the grass, torn: a ring pushed outward by its own noise, so that it nowhere ends in a straight line.
+ * @param {number[][]} ring lng/lat, closed @param {number[]} origin @param {number} [out] metres, at most @returns {number[][]}
+ */
+export function tornRing(ring, origin, out = 16) {
+  const kx = 111320 * Math.cos((origin[1] * Math.PI) / 180), ky = 110574, at = ring.slice(0, -1).map(([x, y]) => [(x - origin[0]) * kx, (y - origin[1]) * ky]);
+  const mid = at.reduce((a, q) => [a[0] + q[0] / at.length, a[1] + q[1] / at.length], [0, 0]), fine = [], legs = at.map((q, i) => { const b = at[(i + 1) % at.length]; return Math.hypot(b[0] - q[0], b[1] - q[1]); }), all = legs.reduce((a, b) => a + b, 0);
+  let gone = 0;
+  at.forEach((q, i) => {
+    const b = at[(i + 1) % at.length], n = Math.max(1, Math.round(legs[i] / 1.5));
+    for (let k = 0; k < n; k++) {
+      const x = q[0] + ((b[0] - q[0]) * k) / n, y = q[1] + ((b[1] - q[1]) * k) / n, u = (gone + (legs[i] * k) / n) / all, w = (m) => Math.max(4, Math.round(all / m)), far = Math.hypot(x - mid[0], y - mid[1]) || 1;
+      const push = out * (0.6 * closing(u, 0, w(26), 241) + 0.28 * closing(u, 0, w(8), 251) + 0.12 * closing(u, 0, w(3), 257));
+      fine.push([origin[0] + (x + ((x - mid[0]) / far) * push) / kx, origin[1] + (y + ((y - mid[1]) / far) * push) / ky]);
+    }
+    gone += legs[i];
+  });
+  return [...fine, fine[0]];
+}
