@@ -343,7 +343,9 @@ void main() {
       col = mix(mix(uSand, paper, 0.5), uSand, 0.75 * second.x) * (1.0 - 0.05 * second.y);
       col = mix(col, uSand * vec3(0.80, 0.765, 0.70), 0.85 * damp.x) * (1.0 - 0.10 * damp.y);
       vec2 g = p / 0.95, o = (fract(g) - 0.5 - 0.6 * (h2(floor(g)) - 0.5)) * 0.95; float who = h1(floor(g) + 3.0), r = 0.05 + 0.13 * fract(who * 7.0) * fract(who * 7.0), dd = length(o * vec2(0.8, 1.2));
-      float is = step(0.52, who) * step(d, beach + 1.0);
+      // (in drifts, as on the squares: street-mesh.js, check 59)
+      vec2 lies = (floor(g) + 0.5) * 0.95;
+      float is = step(0.94 - 0.64 * smoothstep(0.42, 0.62, fbm(lies * 0.085 + 57.0) + 0.24 * (vn(lies * 0.4 + 8.0) - 0.5)), who) * step(d, beach + 1.0);
       col = mix(col, mix(paper, vec3(0.80, 0.77, 0.73), step(0.0, o.x + o.y)), is * under(dd, r, fine) * 0.9);
       inked = is * line(abs(dd - r), 0.011, fine) * 0.75 * pen;
       // grass above it: a first wash, a second in the hollows, each with the rim where it dried; tufts of a few blades
@@ -413,8 +415,8 @@ void main() {
         float kf = float(k); vec2 cell = k == 0 ? vec2(9.5, 1.9) : vec2(19.0, 4.1), g = qw / cell + kf * 9.3, i = floor(g), aside = 0.4 * (h2(i + 5.0) - 0.5), o = (g - i - 0.5 - aside) * cell;
         float who = h1(i + 41.0 + kf * 60.0), len_ = fract(who * 13.0), L = cell.x * min(0.5 - abs(aside.x), 0.13 + 0.29 * len_ * len_) * (1.0 - 0.45 * smoothstep(60.0, 320.0, air)), s = o.x / L, bend = o.x * 0.055 * (h1(i + 77.0) - 0.5) + cell.y * (0.022 * sin(s * 2.2 + who * 20.0) + 0.05 * fract(who * 7.0) * (vn(vec2(q.x * 0.45, i.y * 5.0 + kf)) - 0.5)), press = max(0.0, 1.0 - s * s), over2 = max(0.0, 1.0 - (s + 0.2) * (s + 0.2) / 0.49);
         // (Astra, check 57: even water, the same ripples over and over): wide stretches lie still, in others the strokes crowd; a brush
-        // presses and lifts along its stroke, and no two are of a length
-        float busy = fbm(q * vec2(0.021, 0.060) + 33.0), calm = step(0.42, vn(i * 0.35 + kf * 7.0)) * step(0.37, busy), many = smoothstep(0.37, 0.62, busy);
+        // presses and lifts along its stroke, and no two are of a length (asked stroke by stroke, or the edge of a still stretch cuts one through)
+        float busy = fbm((i + 0.5 - kf * 9.3) * cell * vec2(0.021, 0.060) + 33.0), calm = step(0.42, vn(i * 0.35 + kf * 7.0)) * step(0.37, busy), many = smoothstep(0.37, 0.62, busy);
         float brush = smoothstep(0.18, 0.46, vn(vec2(q.x * 0.55 + who * 40.0, i.y * 3.0)));
         inked = max(inked, step(who, 0.18 + 0.26 * many) * calm * line(abs(o.y - bend), 0.035 * press, py) * step(abs(s), 1.0) * 0.62 * press * pen);
         inked = max(inked, step(who, 0.10 + 0.16 * many) * calm * line(abs(o.y - bend - 0.32), 0.03 * over2, py) * step(abs(s + 0.2), 0.7) * 0.5 * over2 * pen);

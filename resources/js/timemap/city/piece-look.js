@@ -314,15 +314,17 @@ vec3 pkAshlar(vec3 c, vec2 p, float seed, float dist) {
   float y = p.y + 0.03 * (vnoise(vec2(p.x * 0.35, p.y * 0.2)) - 0.5);
   float i = floor(y / sp + 0.5), row = floor(y / sp);
   float odd = mod(i, 2.0) > 0.5 ? 1.0 - smoothstep(0.35, 0.9, lf) : 1.0;
-  float bl = sp * 2.1, bx = p.x / bl + 0.5 * mod(row, 2.0) + 0.3 * hash(vec2(row, 3.0));
+  float bl = sp * 2.1, off = 0.5 * mod(row, 2.0) + 0.3 * hash(vec2(row, 3.0)), bx = p.x / bl + off;
   float bed = pkLine(y - i * sp, fy) * odd, up = pkLine((fract(bx) - 0.5) * bl, fx) * (1.0 - smoothstep(0.35, 0.9, lf));
-  float zone = 0.6 * vnoise(p * 0.13 + seed) + 0.4 * vnoise(p * 0.45 + seed + 7.0);
-  float on = smoothstep(0.42, 0.54, zone), lift = step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3)));
+  // (told stone by stone: whole stones, in a few drifts, and the wall's own wash left alone between; Astra, check 59: evenly repeated detail)
+  vec2 at = mix(vec2((floor(bx) + 0.5 - off) * bl, (row + 0.5) * sp), p, smoothstep(0.35, 0.9, lf));
+  float zone = 0.62 * vnoise(at * vec2(0.10, 0.15) + seed) + 0.38 * vnoise(at * 0.45 + seed + 7.0);
+  float on = smoothstep(0.495, 0.545, zone), lift = step(0.3, vnoise(vec2(p.x * 0.7 / sp, i * 3.3)));
   vec2 id = vec2(floor(bx + 0.5), row);
   float t = hash(id + 8.0);
   c *= 1.0 - on * step(0.62, t) * 0.11 * (t - 0.3) * vec3(0.8, 1.2, 1.9) * (1.0 - smoothstep(0.35, 0.9, lf));
   float far = 1.0 - smoothstep(500.0, 1100.0, dist);
-  return mix(c, PK_PEN, far * (0.10 + 0.36 * on) * max(bed * lift, up * on));
+  return mix(c, PK_PEN, far * (0.05 + 0.41 * on) * max(bed * lift, up * on));
 }
 `;
 

@@ -471,15 +471,20 @@ void main() {
       #endif
     #else
       // small stones and short dry strokes
-      vec4 g = stones(p / (KIND == 4 ? 0.42 : 1.15), 1.0);
-      vec2 c = (fract(p / (KIND == 4 ? 0.42 : 1.15)) - 0.5 - (h2(floor(p / (KIND == 4 ? 0.42 : 1.15))) - 0.5) * 0.6) * (KIND == 4 ? 0.42 : 1.15);
-      float who = h1(floor(p / (KIND == 4 ? 0.42 : 1.15)) + 3.0), r = (0.035 + 0.06 * fract(who * 7.0)), dd = length(c * vec2(0.8, 1.2));
-      float is = step(KIND == 4 ? 0.45 : 0.62, who);
+      // (check 59, Astra: the same detail over and over, evenly: a square strewn with pebbles from wall to wall): they lie in drifts, thick
+      // in the middle and thinning out, more of them along the walls, with bare ground between; most are small and a few are not
+      const float PEB = KIND == 4 ? 0.42 : 1.15;
+      vec2 pi_ = floor(p / PEB), at = (pi_ + 0.5) * PEB;
+      float who = h1(pi_ + 3.0), big = fract(who * 7.0), r = 0.026 + 0.034 * big + 0.075 * big * big * big * big * big * big;
+      vec2 c = p - at - (h2(pi_) - 0.5) * min(0.6 * PEB, PEB - 2.7 * r);   // (a big one stays inside its cell)
+      float dd = length(c * vec2(0.8, 1.2));
+      float drift = fbm(at * 0.105 + 57.0) + 0.22 * (vn(at * 0.55 + 8.0) - 0.5) + 0.10 * (1.0 - smoothstep(0.6, 3.2, f.x));
+      float is = step(1.0 - (KIND == 4 ? 0.80 : 0.58) * smoothstep(0.47, 0.68, drift) - 0.035, who);
       col = mix(col, paper, is * under(dd, r, fine) * 0.8);
       inked = max(inked, is * line(abs(dd - r), 0.008, fine) * step(-0.3 * r, c.y) * 0.6 * pen);
       vec2 sc = vec2(2.3, 0.55), sq = w / sc, si = floor(sq), sf = (sq - si - 0.5) * sc;
       float sl = h1(si + 71.0);
-      inked = max(inked, step(0.86, sl) * line(abs(sf.y + 0.05 * sin(sf.x * 3.0 + sl * 9.0) + (sl - 0.85)), 0.009, fine) * step(abs(sf.x), 0.3 + 0.6 * fract(sl * 13.0)) * 0.4 * pen * pen * step(0.35, vn(p * 4.0)));
+      inked = max(inked, step(0.90 - 0.22 * smoothstep(0.40, 0.30, fbm((si + 0.5) * sc * 0.09 + 21.0)), sl) * line(abs(sf.y + 0.05 * sin(sf.x * 3.0 + sl * 9.0) + (sl - 0.85)), 0.009, fine) * step(abs(sf.x), 0.3 + 0.6 * fract(sl * 13.0)) * 0.4 * pen * pen * step(0.35, vn(p * 4.0)));
     #endif
     #ifdef GUTTER
       inked = max(inked * (1.0 - 0.75 * under(rutG, 0.17, fine) * drawnG), gutterInk);
