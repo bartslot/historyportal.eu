@@ -567,13 +567,13 @@
    "accuracy": "A sign, not to scale: the round wall and the Green Dome.",
    "view": {
     "center": [
-     44.3264114,
-     33.3395614
+     44.325122,
+     33.3395829
     ],
-    "zoom": 16.51,
-    "pitch": 63,
-    "bearing": 45.5,
-    "fov": 68
+    "zoom": 17.7,
+    "pitch": 70.5,
+    "bearing": 49,
+    "fov": 60
    },
    "city": "baghdad"
   },
@@ -3956,13 +3956,13 @@
    "plan": "/map-cities/baghdad/plan.json",
    "view": {
     "center": [
-     44.3264114,
-     33.3395614
+     44.325122,
+     33.3395829
     ],
-    "zoom": 16.51,
-    "pitch": 63,
-    "bearing": 45.5,
-    "fov": 68
+    "zoom": 17.7,
+    "pitch": 70.5,
+    "bearing": 49,
+    "fov": 60
    },
    "ships": [
     {

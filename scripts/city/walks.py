@@ -38,7 +38,7 @@ HALF = {CART: (0.85, 1.2), HORSE: (0.45, 1.2), MULE: (0.38, 0.95), CAMEL: (0.55,
 LONG = {CART: 2.35, HORSE: 2.6, MULE: 2.1, CAMEL: 3.1}                                      # from the middle of one that goes to the next behind it
 #          stalls, carts that stand, animals that wait, and the trains that go: each what follows its driver
 QUIET = {'baghdad': {'Golden Gate palace': 108}, 'carthage': {"The Admiral's house": 206}}   # where nobody sells: within so many metres of a monument (the caliph's own garden)
-FULL = {'baghdad': 8, 'carthage': 15, 'hormuz': 12, 'cordoba': 12, 'cairo': 11}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
+FULL = {'baghdad': 18, 'carthage': 15, 'hormuz': 12, 'cordoba': 12, 'cairo': 11}   # how many stalls the start view sees at the least, where its ground lay bare (elsewhere two)
 MARKET = {
     'rome': (34, 2, 9, [[MULE]] * 7 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]]),
     'constantinople': (34, 4, 8, [[MULE]] * 6 + [[HORSE]] * 4 + [[MULE, MULE]] * 2 + [[HORSE, CART]] * 3),
@@ -389,7 +389,7 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if min(0.55, 0.94 - 5.5 / e[7]) * e[5] < ahead < 1.13 * e[5] + 1.5 and abs(aside) < half_at(e, ahead) * WIDEST + 1.5: return True
         return False
     n, tries, rows, put_ = 0, 0, [], []
-    least, views_ = lambda k: FULL.get(city, 2) if k == 0 else 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
+    least, views_ = lambda k: FULL.get(city, 2) if k == min(1, len(eyes) - 1) else 2, [k for k, q in enumerate(looks_of) if len(q) > 7 and stalls]      # a street or a square one looks into has its stalls
     quiet = [(*local(l['center']), QUIET[city][l['name']]) for l in plan['landmarks'] if l['name'] in QUIET.get(city, {})]
     hush = lambda x, z: any(math.dist((x, z), q[:2]) < q[2] for q in quiet)  # noqa: E731
     views_ = [k for k in views_ if not all(hush(*q) for q in looks_of[k])]
@@ -442,9 +442,14 @@ def part(city, number, west_, north_, east_, south_, crowd):
             if not here((x, z)) or not free(x, z, 5) or not seen(e, x, z) or not apart(x, z, front + 1) or not clear(x, z, way, hw + 1, back + 1, front + 1.5): continue
             if any(q and q[0] < 90 and abs(math.sin(way) * f[3] + math.cos(way) * f[4]) > 0.75 for f in eyes for q in [from_eye(f, x, z)]) or awnings(*turned(x, z, way, 0, 1.2 if k == CART else 0), 4.2 if k == CART else 2.6): continue
             left(k, x, z, way); break
+    known = {}
+    def shows(k, x, z):
+        """A stall one sees from there, not behind a roof (those counted too: Baghdad's market had two)."""
+        if (k, x, z) not in known: known[k, x, z] = close_to(k, x, z) and seen(eyes[k], x, z, 2.4)
+        return known[k, x, z]
     while n < stalls * crowd and tries < 60000:
         tries += 1
-        short = [k for k in views_ if sum(close_to(k, *q[1:3]) for q in stood) < least(k)] if tries < 20000 else []
+        short = [k for k in views_ if sum(shows(k, *q[1:3]) for q in stood) < least(k)] if tries < 20000 else []
         # a stall draws the next: they stand in rows along a wall, or on a square
         if rows and not short and rnd.random() < 0.2:
             x, z, way = rnd.choice(rows[-4:])

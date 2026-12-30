@@ -126,7 +126,9 @@ def way(d, turn=24):
 ax = [way(700, 17), way(480, 20), way(300), way(150), way(0)]
 C.street(ax, 'main', 15)
 C.street([pol(1332, 225), pol(1296, 225)], 'main', 10)
-C.square(circle(*way(3), 13), 'Before the bridge')   # the street widens where people wait to cross
+# before the bridge a market along the bank: from 773 the markets lay outside the walls, in al-Karkh to the south-west (Bosworth, Historic Cities of the Islamic World, p. 32); one right here is a guess
+bank = Polygon([pol(1349, a) for a in (223.1, 224, 225, 226, 227)] + [pol(r, a) for r, a in ((1381, 227), (1391, 225.8), (1394, 224.6), (1388, 223.6), (1376, 223.1))])
+C.square(bank.union(circle(*way(3), 13)), 'Market before the bridge')
 C.street([pol(1206, 225), pol(860, 225)], 'main', 14)
 C.street([pol(845, 225), pol(240, 225)], 'main', 14)
 C.mark('Moat bridge', pol(R_OUT + 48, 225), 225, [dict(t='bridge', a0=-26, b0=0, a1=26, b1=0, w=11, y=3.3, spans=5, foot=3, parapet=1, low=1.7, spring=0.2, shape='pointed')], 3, c=BRICK, outline=rect(*pol(R_OUT + 48, 225), 52, 11, 225), on='low')
@@ -185,7 +187,8 @@ for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the ba
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.ships = [dict(model='river-boat', at=C.ll(pol(r, g)), bearing=(g + t) % 360, size=[1.2] * 3) for r, g, t in ((1337, 220.4, 88), (1326, 227.6, 268), (1346, 231, 80), (1330, 240, 95), (1337, 205, 90), (1322, 218.9, 262), (1343, 223.3, 90), (1328, 229.6, 86), (1338, 235, 270))]   # boats on the moat: a guess
-C.eye(pol(1520, 223), 170, 45.5, pitch=63, fov=68, name='hero')   # high enough to see it is a round city: both walls bend away to either side, the ring of houses inside
+C.eye(way(106), 64, 49, pitch=70.5, fov=60, name='hero')   # over the shop street to the market at the bridge, the gate with its dome and both walls bending away
+C.eye(pol(1520, 223), 170, 45.5, pitch=63, fov=68, name='high')   # high enough to see it is a round city: both walls bend away to either side, the ring of houses inside
 C.eye(pol(1360, 217.5), 30, 326, pitch=76, fov=63, name='moat')   # over the last roofs on the bank: the moat and the double wall bend away together, the gate with its dome, the round town behind it
 C.eye((way(64)[0] + 5, way(64)[1] - 5), 16, 53, pitch=79, fov=54, name='bridge')   # where the shop street comes to the water: the bridge, the gate with its dome, the double wall
 C.eye(way(110), 38, 42, pitch=78, fov=50, name='roofs')   # over the last roofs of the suburb to the gate

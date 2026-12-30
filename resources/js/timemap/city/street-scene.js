@@ -61,6 +61,8 @@ export const FAR_TILE_M = 800;
 const QUARTER_TILE_M = 600, QUARTER_AT = [1250, 990];
 /** And from low over the ground (the Forum) only as far as this: behind the first rows on the slope the rest is hidden. */
 const QUARTER_LOW_M = 480;
+/** From this height on one looks over a town wall, and sees that ground: Baghdad's ring lay bare left and right of its gate from 64 m up. */
+const OVER_WALLS_M = 45;
 /** Roofs beyond the plan closer than this to it are drawn only from high up (step 11). */
 export const RING_EDGE_M = 170;
 /** The streets close by (street-mesh.js) go between these heights of the eye, metres: the map's own paving carries on. */
@@ -690,7 +692,7 @@ export function* buildStreetSceneSteps(data, groundAt = () => 0, opts = {}) {
       const want = showRing
         // (not a tile with a few dozen houses at the very end of the town, over 1200 m off: a call for some specks in the haze; and
         // the closer rows of the crowded city by the Tiber (plan.json dense) only from among them: behind the hills they are not seen)
-        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < 90 ? QUARTER_LOW_M : (style?.far || !t.userData.quarter) && eye.y > 90 ? DENSE_HIGH_M : DENSE_M) * keep)
+        ? !t.userData.edge && !(t.geometry.userData.triangles < 800 && far > 1200 * keep) && !(t.userData.dense && far > (t.userData.quarter && eye.y < OVER_WALLS_M ? QUARTER_LOW_M : (style?.far || !t.userData.quarter) && eye.y > (t.userData.quarter ? OVER_WALLS_M : 90) ? DENSE_HIGH_M : DENSE_M) * keep)
         : ringFar;
       ringFades = ask(t, want) || ringFades;
     }

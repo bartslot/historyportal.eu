@@ -83,7 +83,7 @@ function* bodyNormalsSteps(pos, tri, verts, frames) {
 async function loadBodies() {
   const [index, bin] = await Promise.all([
     fetch(`${PEOPLE_URL}/people.json`).then((r) => { if (!r.ok) throw new Error(`people.json ${r.status}`); return r.json(); }),
-    fetch(`${PEOPLE_URL}/people.bin`).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer().then(unpacked); }),
+    fetch(`${PEOPLE_URL}/people.bin`, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(`people.bin ${r.status}`); return r.arrayBuffer().then(unpacked); }),
   ]);
   const frames = index.frames * index.clips, kinds = Object.entries(index.kinds), bodies = {}, u = index.unit_m;
   // all corners side by side, a row a frame; the animals and things, with one way to go and one to stand, in rows of their own below

@@ -447,3 +447,5 @@ Round 49: Baghdad opens from 200 m up before the Kufa Gate, so that its two roun
 Round 50: the view on Baghdad stands closer (170 m up, over the last houses before the moat). Left and right of the planned houses the ring has rows of houses along invented lanes (`quarter`), further round looser ones (`dense`). The ground round the palace and between the walls is bare earth (`trodden`): that it lay open is known (Le Strange), how it looked is a guess.
 
 Hormuz's hills: their heights are the measured ones (skyline.js). That they are bare rock and salt in red, orange and yellow is known ([NASA Earth Observatory, Iran's Rainbow Island](https://science.nasa.gov/earth/earth-observatory/irans-rainbow-island-147428/)); where each crag and band of colour lies is ours.
+
+Round 63: Baghdad opens lower, 64 m up over the shop street, on a market at the bridge before the Kufa Gate (the view from high up is still there as `high`). That al-Mansur moved the markets out of the Round City to al-Karkh, to the south-west, in 773 is known (Bosworth, Historic Cities of the Islamic World, p. 32); that one lay right before this bridge is a guess.

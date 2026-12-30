@@ -590,7 +590,10 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (!r.done) { later(run, r.value === 'wait' ? 30 : 0); return; }
       const group = r.value;
       const ready = () => { if (ended) return; group.userData.linked = false; primer = group; scene.add(group); map.triggerRepaint(); };
-      primerPeople(group, towns[0]).then(ready, ready);
+      // its people (2.5 MB) after the land and the hills: on a slow line they came in first, and the class flew over an empty sea (Mac, check 63)
+      const since = performance.now(), busy = () => [...streets.values()].some((st) => st === 'pending' || st.demWait) || !map.areTilesLoaded();
+      const people = () => { if (ended) return; if (busy() && performance.now() - since < 30000) setTimeout(people, 250); else primerPeople(group, towns[0]).then(ready, ready); };
+      people();
     };
     later(run, 0);
   };
@@ -1306,7 +1309,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       if (h === null || endLevel !== end || Math.abs(h - ground) < 1 || k() >= 1) return;
       since = k(); start = now(); ground = Math.max(0, h);
     });
-    const end = () => { endLevel = null; map.off('move', onFrame); map.off('render', onFrame); map.setCenterClampedToGround(true); };
+    // Each frame of the flight MapLibre lifts a camera out of the ground, and turned the view down for it: it asked with the height the
+    // flight set off from (0 m), before onFrame set ours, so with Rome's hills just in every frame counted as 40 m under them (Mac, check 63)
+    const lift = camera_._raiseCameraByPitchAndZoom;
+    if (lift) camera_._raiseCameraByPitchAndZoom = function (tr) { if (alive()) tr.setElevation(level()); return lift.call(this, tr); };
+    const end = () => { endLevel = null; if (lift) delete camera_._raiseCameraByPitchAndZoom; map.off('move', onFrame); map.off('render', onFrame); map.setCenterClampedToGround(true); };
     endLevel = end;
     map.on('move', onFrame); map.on('render', onFrame);
   };
