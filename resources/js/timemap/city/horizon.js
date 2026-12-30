@@ -36,6 +36,7 @@ uniform vec3 uInk;
 uniform float uPlain;
 uniform float uShow;
 uniform float uTrees;   // 0..1: how many trees stand on the nearer hills
+uniform float uBare;    // 1: hills of bare salt and red earth (Hormuz): crags, gullies, and rock in bands of red, ochre and white
 uniform float uLow;     // the low line of a plain: 0 none, 1 palm groves, 2 hedges and copses, 3 a flat shore
 varying vec2 vNdc;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -61,6 +62,10 @@ void main() {
   // the hand along the ridge: small humps, more of them on a high range; nothing where there is no hill
   float rough = (vnoise(vec2(az * 1.7, 2.0)) - 0.5) * 0.6 + (vnoise(vec2(az * 5.3, 9.0)) - 0.5) * 0.28 + (vnoise(vec2(az * 14.0, 5.0)) - 0.5) * 0.10;
   h += rough * min(h * 0.30, vec3(0.22));
+  if (uBare > 0.5) {   // the measured heights are a degree apart; between them these hills are all crags
+    float a = 1.0 - abs(2.0 * vnoise(vec2(az * 0.31, 21.0)) - 1.0), b = 1.0 - abs(2.0 * vnoise(vec2(az * 0.83 + 0.25 * a, 27.0)) - 1.0), c = 1.0 - abs(2.0 * vnoise(vec2(az * 2.3, 33.0)) - 1.0);
+    h.yz *= 0.80 + 0.27 * smoothstep(0.1, 1.0, a) + 0.17 * b * b + 0.07 * c;
+  }
   float grain = vnoise(vec2(az, el) * 9.0) * 0.5 + vnoise(vec2(az, el) * 21.0) * 0.5 - 0.5;
   vec4 col = vec4(0.0);
   for (int k = 0; k < 3; k++) {                        // far, middle, near
@@ -86,6 +91,19 @@ void main() {
     c = mix(c, vec3(1.0), 0.14 * smoothstep(-aa, aa, 0.30 - fold));
     // the pigment that dried along the ridge
     c *= 1.0 - 0.07 * (1.0 - smoothstep(1.0, 3.2, in_));
+    if (uBare > 0.5 && k > 0) {
+      // rock laid bare: washes of red and ochre with the white of the salt between them, dragged down the gullies, each with its dried edge
+      float run = az * 0.62 + el * (vnoise(vec2(az * 0.5, 41.0)) - 0.5) * 1.6, m = vnoise(vec2(run, el * 0.8 + 5.0)) * 0.6 + vnoise(vec2(run * 2.9 + 3.0, el * 1.7)) * 0.4, ma = max(fwidth(m), 1e-4);
+      vec3 rock = mix(vec3(0.80, 0.47, 0.32), vec3(0.62, 0.30, 0.22), 0.35 * smoothstep(-ma, ma, m - 0.30));
+      rock = mix(rock, vec3(0.86, 0.63, 0.34), smoothstep(-ma, ma, m - 0.44));
+      rock = mix(rock, vec3(0.94, 0.87, 0.77), smoothstep(-ma, ma, m - 0.60));
+      c = mix(c, rock, (kf > 1.5 ? 0.62 : 0.4) * (1.0 - 0.45 * hang));
+      c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 2.0 * ma, min(abs(m - 0.44), abs(m - 0.60))));
+      // the shaded side of each crag, and the gullies the pen pulls down from between them
+      float g = vnoise(vec2(run * 2.1 + 9.0, el * 0.5)), ga = max(fwidth(g), 1e-4);
+      c *= mix(vec3(1.0), vec3(0.86, 0.81, 0.84), smoothstep(-ga, ga, g - 0.56) * (1.0 - 0.7 * hang));
+      c = mix(c, uInk, 0.42 * (1.0 - smoothstep(0.5, 1.5, abs(g - 0.56) / ga)) * step(0.42, vnoise(vec2(run * 1.3, el * 2.2 + 50.0))) * (1.0 - smoothstep(0.35, 0.85, hang)));
+    }
     // a few fold lines of the pen down the slopes, and trees
     float fy = az * 1.15 + kf * 31.0 + 0.55 * el * (s > 0.0 ? 1.0 : -1.0) + 0.5 * vnoise(vec2(az * 0.8, el * 1.5)), id = floor(fy), r1 = hash2(vec2(id, kf + 3.0));
     float at = (fract(fy) - 0.3 - 0.4 * r1) / max(fwidth(fy), 1e-5);
@@ -187,6 +205,7 @@ export function createHorizonHills() {
     uRidge: { value: ridgeOf('rome') },
     uTrees: { value: 0 },
     uLow: { value: 0 },
+    uBare: { value: 0 },
     uNear: { value: new THREE.Color(HILL_NEAR) },
     uFar: { value: new THREE.Color(HILL_FAR) },
     uFoot: { value: new THREE.Color(SKY_HORIZON) },
@@ -199,13 +218,14 @@ export function createHorizonHills() {
   mesh.renderOrder = -10;
   mesh.name = 'horizon-hills';
   mesh.userData.uniforms = uniforms;
-  /** The hills round another town (styles.js hills: {near, far, foot, trees, low, sea: a town whose view ends on open water, plain: on bare land}); Rome's without. city: whose skyline. */
+  /** The hills round another town (styles.js hills: {near, far, foot, trees, bare: crags of coloured rock, low, sea: a town whose view ends on open water, plain: on bare land}); Rome's without. city: whose skyline. */
   mesh.userData.paint = (hills, city = 'rome') => {
     uniforms.uNear.value.set(hills?.near ?? HILL_NEAR);
     uniforms.uFar.value.set(hills?.far ?? HILL_FAR);
     uniforms.uRidge.value = ridgeOf(city);
     uniforms.uTrees.value = hills?.trees ?? 0.3;
     uniforms.uLow.value = LOW[hills?.low] ?? 0;
+    uniforms.uBare.value = hills?.bare ? 1 : 0;
     uniforms.uFoot.value.set(hills?.foot ?? SKY_HORIZON);
     uniforms.uPlain.value = hills?.plain ? 1 : 0;
     uniforms.uSea.value.set(hills?.sea ?? hills?.plain ?? hills?.foot ?? SKY_HORIZON);
