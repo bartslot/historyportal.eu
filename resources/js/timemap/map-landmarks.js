@@ -13,7 +13,7 @@ import { loadPlants, plantsGrown } from './city/plants.js';
 import { createInkMesh } from './city/ink-lines.js';
 import { FADE_S } from './city/lod-fade.js';
 import { addStreetGround, cutOnce } from './city/ground-style.js';
-import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack, turnWaves } from './city/city-pack.js';
+import { CITY_ZOOM, addCityPack, addShipCredit, citiesToKeep, cityIds, removeCityPack, tintRound, turnWaves } from './city/city-pack.js';
 import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
@@ -523,6 +523,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       try { map.setTerrain(want ? { source: want, exaggeration: exag } : null); } catch (_) {}
     }
     leave(keep);   // after the terrain has let go of its hills
+    try { tintRound(map, c ?? CITIES.find((o) => o.id === ahead)); } catch (_) { /* the style is being replaced */ }
   };
   // Every town that was once flown to stayed on the graphics chip and in memory, a few hundred MB each: a class that saw them all had a
   // page of several GB. The one on the map and the one before it stay (back and forth is quick), the others go, and are built again when asked.
@@ -541,6 +542,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   // Where only one town is kept, the old one goes while the flight is high up, out of sight of both: they stood in memory together
   // until the landing, and that was the page's peak (Mac check 44).
   const halfway = () => {
+    if (flying && ahead && map.getZoom() < 12) try { tintRound(map, CITIES.find((o) => o.id === ahead)); } catch (_) { /* the style is being replaced */ }   // out of sight still
     if (TOWNS_KEPT > 1 || !flying || !ahead || map.getZoom() > HIGH_UP) return;
     release((id) => id === ahead);
   };

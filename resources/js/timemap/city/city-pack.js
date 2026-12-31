@@ -87,7 +87,6 @@ export function addCityPack(map, c, beforeId) {
         },
       }, before);
     }
-    tintRound(map, c);
     if (c.water && !map.getSource(water)) {
       addGroundSource(map, water, { type: 'geojson', data: `${location.origin}${c.water}` });
       // the coast of the town's own year where it is not today's: its land first, its water over it
@@ -123,11 +122,12 @@ export function addCityPack(map, c, beforeId) {
         }
         lying.set(map, { ...lying.get(map), [water]: across });
       }
-      // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker
+      // the shade of the banks and quays on the water: two soft bands inside its edge, the inner one darker. Along
+      // the shore lines (the water lies on their right), not round the area: that drew the edge of the town's box as a line in the open sea (check 70)
       if (styleOf(c.id)?.water) for (const [k, m, o] of [['deep', 1.6, 0.3], ['shade', 5, 0.16]]) {
         const W = (q) => ['interpolate', ['exponential', 2], ['zoom'], 15, q * 0.3, 20, q * 9.6];
         map.addLayer(groundLayer({
-          id: `${water}-${k}`, type: 'line', source: water, minzoom: 15, filter: ['==', ['get', 'kind'], 'area'],
+          id: `${water}-${k}`, type: 'line', source: water, minzoom: 15, filter: ['==', ['get', 'kind'], 'shore'],
           paint: { 'line-color': '#3f6f78', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, o], 'line-width': W(m), 'line-offset': W(m / 2), 'line-blur': W(m * 0.45) },
         }), before);
       }
@@ -158,31 +158,28 @@ export function addShipCredit(map, c, line) {
 }
 
 // The map's own sea and land past the edge of a town's box, close up in the town's colours: Venice's lagoon changed colour
-// along a straight line, with olive shoals behind it (Mac, checks 68 and 69). From zoom 14.5; further out the chart keeps its own.
-const tinted = new WeakMap();   // map -> {by: town, was: {layer: [property, value]}}
-function tintRound(map, c) {
-  const S = styleOf(c.id);
-  if (!S?.water) return;
-  const t = tinted.get(map) ?? { was: {} };
-  for (const [id, prop] of [['detail-sea', 'fill-color'], ['detail-water', 'fill-color'], ['detail-land-wash', 'raster-opacity']]) {
-    if (!map.getLayer(id)) continue;
+// along a straight line, with olive shoals behind it (Mac, checks 68 and 69). From zoom 13.5; further out the chart keeps its own.
+// It follows the town in view, not the last one laid: Florence, laid and lifted on the way in, took Venice's colours with it (check 70).
+const tinted = new WeakMap();   // map -> {by: town, was: {layer: [property, its own value]}, done: layers coloured}
+export function tintRound(map, c) {
+  const S = c && styleOf(c.id), t = tinted.get(map) ?? { by: null, was: {}, done: 0 };
+  const here = [['detail-sea', 'fill-color'], ['detail-water', 'fill-color'], ['detail-land-wash', 'raster-opacity']].filter(([id]) => map.getLayer(id));
+  const by = S?.water ? c.id : null;
+  if (t.by === by && (!by || t.done === here.length)) return;
+  for (const [id, prop] of here) {
     const own = (t.was[id] ??= [prop, map.getPaintProperty(id, prop)])[1];
-    if (prop === 'fill-color') map.setPaintProperty(id, prop, ['interpolate', ['linear'], ['zoom'], 12.5, own, 14.5, S.water]);
-    else if (Array.isArray(own) && own[0] === 'interpolate') map.setPaintProperty(id, prop, [...own, 12.5, own.at(-1), 14.5, own.at(-1) * 0.25]);
+    let v = own;
+    if (by && prop === 'fill-color') v = ['interpolate', ['linear'], ['zoom'], 12.5, own, 13.5, S.water];
+    else if (by && Array.isArray(own) && own[0] === 'interpolate') v = [...own, 12.5, own.at(-1), 13.5, own.at(-1) * 0.25];
+    map.setPaintProperty(id, prop, v);
   }
-  t.by = c.id; tinted.set(map, t);
-}
-function untint(map, c) {
-  const t = tinted.get(map);
-  if (t?.by !== c.id) return;       // another town has them by now
-  for (const [id, [prop, v]] of Object.entries(t.was)) if (map.getLayer(id)) map.setPaintProperty(id, prop, v);
-  tinted.delete(map);
+  tinted.set(map, { by, was: t.was, done: here.length });
+  map.terrain?.tileManager?.releaseAllRTT?.();   // (the ground's kept pictures do not see a colour change: turnWaves)
 }
 
 /** Take a town's hills, water and ship credit off the map again. The map must not stand on its hills any more. */
 export function removeCityPack(map, c) {
   const { dem, water, ships } = cityIds(c);
-  untint(map, c);
   for (const id of [`${dem}-shade`, ...['land', 'paved', 'area', 'waves', 'waves-up', 'deep', 'shade', 'river', 'ink'].map((k) => `${water}-${k}`), ships]) if (map.getLayer(id)) map.removeLayer(id);
   for (const id of [dem, `${dem}-shade`, water, ships]) if (map.getSource(id)) map.removeSource(id);
 }

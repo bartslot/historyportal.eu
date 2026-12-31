@@ -215,14 +215,16 @@ export function grassPatches(ring, origin, share, cell = 46, salt = 0, bare = nu
     const r = (k) => hash(i, j, 200 + salt + k);
     // they come together in places and leave others green
     if (r(1) > share * (0.4 + 1.2 * hash(Math.floor(i / 3), Math.floor(j / 3), 199 + salt))) continue;
-    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.3 + 0.45 * r(4)), long = 1 + 0.45 * r(5), turn = r(6) * Math.PI, n = Math.max(26, Math.min(56, Math.round(R * 2.4))), blot = [];
+    const x = (i + r(2)) * cell, y = (j + r(3)) * cell, R = cell * (0.3 + 0.45 * r(4)), long = 1 + 0.45 * r(5), turn = r(6) * Math.PI, n = Math.max(26, Math.min(64, Math.round(R * 3))), blot = [];
     for (let k = 0; k < n; k++) {
       const a = (k / n) * 2 * Math.PI, u = k / n, q = R * (0.25 + 1.0 * closing(u, 0, 5, 211 + salt + i * 7 + j * 13) + 0.5 * closing(u, 0, 11, 223 + salt + i * 5 + j * 3) + 0.22 * closing(u, 0, 27, 227 + salt + i + j)) * 0.85;
       const px = Math.cos(a) * q * long, py = (Math.sin(a) * q) / long;
       blot.push([x + px * Math.cos(turn) - py * Math.sin(turn), y + px * Math.sin(turn) + py * Math.cos(turn)]);
     }
     if (!blot.every(([a, b]) => inside(a, b))) continue;
-    const back = blot.map(([a, b]) => [origin[0] + a / kx, origin[1] + b / ky]);
+    // its corners cut once: from close by the washes were straight-edged, like cut paper (Mac, check 70)
+    const round = blot.flatMap((p, k) => { const q = blot[(k + 1) % n]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; });
+    const back = round.map(([a, b]) => [origin[0] + a / kx, origin[1] + b / ky]);
     out.push([[...back, back[0]]]);
   }
   return out;

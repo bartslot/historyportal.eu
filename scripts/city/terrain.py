@@ -19,7 +19,7 @@ import urllib.request
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, label
 from shapely.geometry import shape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +58,16 @@ def mask(g, x0, y0, w, h, z):
     return np.asarray(im) > 0
 
 
+def seaward(m, low, box):
+    """The sea past the town's own box, where the source draws none: all that lies low in one piece with the sea inside it.
+    Left at LAND_MIN it stood 1.4 m over that sea, and the hill shade drew the edge of the box as a line through the water
+    (Constantinople; Mac, check 70). @param m the sea, bool @param low bool @param box the town's own, (x0, y0, x1, y1) in cells"""
+    out = np.ones_like(m)
+    out[box[1]:box[3], box[0]:box[2]] = False
+    parts, _ = label(m | (out & low))
+    return m | (out & np.isin(parts, np.unique(parts[m])) & (parts > 0))
+
+
 def build(city):
     info = json.load(open(os.path.join(HERE, 'cities', 'out', f'{city}.json')))
     w, s, e, n = info['bbox']
@@ -92,6 +102,8 @@ def build(city):
     river = shape(info['river']) if info.get('river') else None
     if sea is not None:
         m = mask(sea, ox, oy, W, Ht, ZC)
+        (bx0, by0), (bx1, by1) = px(w, n, ZC), px(e, s, ZC)
+        m = seaward(m, lo <= 0.5, (int(bx0 - ox), int(by0 - oy), int(math.ceil(bx1 - ox)), int(math.ceil(by1 - oy))))
         soft = np.clip(gaussian_filter((~m).astype(float), 10 / mpp) * 2 - 1, 0, 1)      # the shore eases up from the water in some 20 m
         h = np.where(m, 0.0, np.maximum(h, LAND_MIN) * soft + LAND_MIN * (1 - soft))
     h = np.maximum(h, LAND_MIN) if sea is None else np.where(m, 0.0, np.maximum(h, LAND_MIN))
@@ -116,10 +128,8 @@ def build(city):
                 el = np.zeros((256, 256))
                 sx, sy = int(round(x * 256 - gx)), int(round(y * 256 - gy))
                 a0, b0, a1, b1 = max(0, sx), max(0, sy), min(level.shape[1], sx + 256), min(level.shape[0], sy + 256)
-                fill = float(np.median(level)) if sea is None else LAND_MIN
-                el[:] = fill
-                if a1 > a0 and b1 > b0:
-                    el[b0 - sy:b1 - sy, a0 - sx:a1 - sx] = level[b0:b1, a0:a1]
+                if a1 > a0 and b1 > b0:   # what lies past the mosaic goes on as its edge is
+                    el = np.pad(level[b0:b1, a0:a1], ((b0 - sy, sy + 256 - b1), (a0 - sx, sx + 256 - a1)), mode='edge')
                 buf = io.BytesIO()
                 pack._encode(el).save(buf, 'webp', lossless=True, method=6)
                 tiles[(z, x, y)] = buf.getvalue()

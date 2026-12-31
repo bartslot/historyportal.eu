@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('location', { origin: 'http://test', search: '' });
-const { addCityPack, addShipCredit, ARRIVE_ZOOM, citiesToKeep, cityIsNear, cityIds, removeCityPack, turnWaves } = await import('../city-pack.js');
+const { addCityPack, addShipCredit, ARRIVE_ZOOM, citiesToKeep, cityIsNear, cityIds, removeCityPack, tintRound, turnWaves } = await import('../city-pack.js');
 const { CITIES } = await import('../../map-landmarks.js');
 
 const city = (id) => CITIES.find((c) => c.id === id);
@@ -72,13 +72,17 @@ it("the open sea's waves lie level again after a turn, and do not waver at the d
   vi.useRealTimers();
 });
 
-it("the map's own sea takes the town's colour close up, and gets its own back", () => {
-  const map = fakeMap(), c = city('venice'), sea = { id: 'detail-sea', source: 'w', paint: { 'fill-color': '#6babbc' } };
+it("the map's own sea takes the colour of the town in view, whatever town leaves, and gets its own back", () => {
+  const map = fakeMap(), sea = { id: 'detail-sea', source: 'w', paint: { 'fill-color': '#6babbc' } };
   map.sources.set('w', {}); map.addLayer(sea);
   map.getPaintProperty = (id, k) => map.layers.get(id).paint[k];
   map.setPaintProperty = (id, k, v) => { map.layers.get(id).paint = { ...map.layers.get(id).paint, [k]: v }; };
-  addCityPack(map, c);
-  expect(sea.paint['fill-color'].at(-1)).toBe('#8cc0b8');
-  removeCityPack(map, c);
-  expect(sea.paint['fill-color']).toBe('#6babbc');
+  const colour = () => map.layers.get('detail-sea').paint['fill-color'];
+  addCityPack(map, city('venice')); addCityPack(map, city('florence'));
+  tintRound(map, city('florence')); tintRound(map, city('venice'));
+  removeCityPack(map, city('florence'));
+  expect(colour().at(-1)).toBe('#8cc0b8');
+  expect(colour()[4]).toBe('#6babbc');       // its own further out, not Florence's
+  tintRound(map, null);
+  expect(colour()).toBe('#6babbc');
 });

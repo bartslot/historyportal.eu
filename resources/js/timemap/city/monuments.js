@@ -404,8 +404,8 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
             else make.box({ a, b, la: size, lb: size, turn: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, y0: 0, y1: top, c: tc, merlon: o.merlon ? (o.merlon === true ? 'square' : o.merlon) : null, bands: o.bands, win: T.win });
             if (T.shed && u(103) + 0.5 < T.shed) {   // a mat on posts, for the watch: on some of them, never in the same spot
               const s1 = size * 0.12, x = a + size * 0.2 * u(107) * 2, y = b + size * 0.2 * u(109) * 2, turn = 180 * u(113);
-              for (const [p1, p2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const t2 = (turn * Math.PI) / 180, ex = p1 * s1 * 0.85, ey = p2 * s1 * 0.65; make.box({ a: x + ex * Math.cos(t2) - ey * Math.sin(t2), b: y + ex * Math.sin(t2) + ey * Math.cos(t2), la: 0.3, lb: 0.3, y0: top, y1: top + 2.7, c: '#8a6242', marks: false, pen: 'hair' }); }
-              make.box({ a: x, b: y, la: s1 * 2, lb: s1 * 1.6, turn, y0: top + 2.7, y1: top + 2.95, c: u(127) > 0 ? '#d8bd84' : '#c9a878', marks: false });
+              for (const [p1, p2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const t2 = (turn * Math.PI) / 180, ex = p1 * s1 * 0.85, ey = p2 * s1 * 0.65; make.box({ a: x + ex * Math.cos(t2) - ey * Math.sin(t2), b: y + ex * Math.sin(t2) + ey * Math.cos(t2), la: 0.18, lb: 0.18, y0: top, y1: top + 2.3, c: '#b08a62', marks: false, noCorner: true, pen: 'hair' }); }
+              make.box({ a: x, b: y, la: s1 * 2, lb: s1 * 1.6, turn, y0: top + 2.3, y1: top + 2.42, c: u(127) > 0 ? '#efdcae' : '#dcb98c', marks: false, noCorner: true, pen: 'hair' });
             }
             if (T.cone) make.cone({ a, b, r: T.size / 2 + 0.6, y0: T.h, h: T.cone, n: 8, c: T.cc ?? '#7f8791' });
           }
