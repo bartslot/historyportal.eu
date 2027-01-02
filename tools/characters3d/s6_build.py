@@ -65,6 +65,10 @@ if SP.get('sideburn'):                                 # what was hair there lie
     for _ in range(6):wb=np.maximum(wb,.85*(M@wb)/dg[:,0])
     wb=(np.clip(wb*2.2,0,1)*sk)[:,None]
     for _ in range(60):v=v+.7*wb*((M@v)/np.maximum(dg,1)-v)
+if SP.get('temple'):                                   # skin that flares out beside the eye, under the hair, is laid flat
+    sk=np.zeros(N,bool);sk[t[cls==1].ravel()]=1;q=SP['temple'];y_=np.abs(v[:,1]);k=ss((.024-v[:,0])/.006)*ss((v[:,2]-.402)/.006)*ss((.432-v[:,2])/.006)*sk;v=v.copy();v[:,1]-=np.sign(v[:,1])*np.maximum(y_-q,0)*.85*k
+if SP.get('hair_fuller'):                              # more hair at the sides and at the back, as far as it stands off the head
+    hh=np.zeros(N,bool);hh[t[cls==2].ravel()]=1;hh[t[cls!=2].ravel()]=0;q=SP['hair_fuller'];k=ss((np.abs(v[:,1])-.038)/.022)*ss((v[:,2]-.345)/.03)*ss((.468-v[:,2])/.03);b_=ss((-.030-v[:,0])/.03)*ss((.480-v[:,2])/.03);v=v.copy();v[hh,1]+=(np.sign(v[:,1])*k*q['sides'])[hh];v[hh,0]-=(b_*q['back'])[hh]
 relax(cls==0,40)
 eA=Es[1:][same];be=eA[(cls[A]!=cls[B])&((cls[A]==2)|(cls[B]==2)|((np.minimum(cls[A],cls[B])==0)&(np.maximum(cls[A],cls[B])==1)&(v[eA[:,0],2]>.30)))]
 bs=np.zeros(N,bool);bs[be.ravel()]=1;v0=v.copy();M_=coo_matrix((np.ones(2*len(be)),(np.r_[be[:,0],be[:,1]],np.r_[be[:,1],be[:,0]])),shape=(N,N)).tocsr();g_=np.asarray(M_.sum(1)).ravel()
@@ -132,9 +136,9 @@ ka=np.einsum('ni,nij,nj->n',X1,Kt,X1);kb=np.einsum('ni,nij,nj->n',X1,Kt,X2);kc=n
 al_=np.where(np.abs(m_+h_)>=np.abs(m_-h_),th+np.pi/2,th);run=X1*np.cos(al_)[:,None]+X2*np.sin(al_)[:,None];cf=np.clip(np.abs(np.abs(m_+h_)-np.abs(m_-h_))/40,0,1)
 St=(run[:,:,None]*run[:,None])*cf[:,None,None]+(T_[:,:,None]*T_[:,None])*.05;St=sm(St,10);_,ev_=np.linalg.eigh(St);Tt=ev_[:,:,2];Tt-=Ns*(Tt*Ns).sum(1)[:,None];Tt/=np.linalg.norm(Tt,axis=1)[:,None]+1e-9
 Xa=np.cross(Ns,Tt)                                   # across the lock
-for _ in range(7):cav_=.5*cav_+.5*(W@cav_)/dg
+for _ in range(11):cav_=.5*cav_+.5*(W@cav_)/dg
 dc=(cav_[b_]-cav_[a_])*1000/el_;gr=np.zeros((nh,3));np.add.at(gr,a_,ed_*dc[:,None]);np.add.at(gr,b_,ed_*dc[:,None]);gr*=2/dg[:,None]
-gr=Xa*(gr*Xa).sum(1)[:,None];gr=sm(gr,2)*.01        # points to the groove from both sides, nothing at its bottom
+gr=Xa*(gr*Xa).sum(1)[:,None];gr=sm(gr,5)*.01        # points to the groove from both sides, nothing at its bottom
 from scipy.spatial import cKDTree
 border[~hv]=np.minimum(1,cKDTree(v[hd]).query(v[~hv])[0])
 print('groove',np.round(np.percentile(cav_,[5,25,50,75,90,97])*1000,2))

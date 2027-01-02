@@ -109,7 +109,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
     vec3 base,shade;float cut=.12,ink=0.,gran=.05,soft=.07,hat=0.;
     if(c==0){base=${col('cloth', 0)};shade=${col('cloth', 1)};cut=.16;gran=.02;ink=smoothstep(.60,.40,lum)*.9*(1.-smoothstep(.245,.255,vP.z)*step(length(vP.xy+vec2(.01,0.)),.085));soft=.10;
       float a=vP.z<.08&&abs(vP.y)<.17?atan(vP.y,vP.x)*.085:dot(vP,vec3(.5,.62,.6));float cell=a*330.+n3(vP*40.)*1.6;hat=smoothstep(.30,.16,abs(fract(cell)-.5)*1.6)*smoothstep(.50,.62,n3(vec3(floor(cell)*7.3,vP.z*26.,2.)))*smoothstep(.02,-.22,d-cut);}
-    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut-.24,mix(-.10,.55,smoothstep(.333,.353,vP.z))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095)*smoothstep(.3875,.3835,vP.z))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
+    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut-.24,mix(-.10,.55,smoothstep(.343,.361,vP.z))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095)*smoothstep(.3875,.3835,vP.z))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
       if(c==1&&vB>8.){vec2 p=vec2((vP.x-(${f(F_.ear?.x ?? 0)})),vP.z-${f(F_.ear?.z ?? 0)})/${f(F_.ear?.height ?? 1)};cut=-9.;      // the ear: the fold along the rim and the shell
         vec2 a=(p-vec2(.01,.06))/vec2(.16,.27),b=(p-vec2(.03,-.04))/vec2(.11,.16);ink=max(ink,pen(max(abs(length(a)-1.)*.18,max(.05-p.y,p.x-.13)),.011));ink=max(ink,pen(max(abs(length(b)-1.)*.12,p.x-.03),.011));
         base=mix(base,shade,.55*smoothstep(.17,.05,length((p-vec2(.03,-.05))*vec2(1.3,1.))));shade=base;}
@@ -124,7 +124,8 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
       float gl=max(length(vec2(length(dFdx(vS)),length(dFdy(vS)))),1e-5),far=length(vS)/gl,deep=smoothstep(.0,.55,vB+(n3(vP*24.+3.)-.5)*.35);          // one stroke along the bottom of a groove, thicker where it is deep
       float w1=penW*(.16+.46*deep);ink=smoothstep(w1+.6,w1-.6,far)*smoothstep(.02,.16,deep)*smoothstep(.0,.0016,gl/max(penW,1.))*.94;
       float v=big+.25*(mid-.5);base=mix(base,${col('hair', 2)},smoothstep(.46,.60,v)*.8);base=mix(base,${col('hair', 3)},smoothstep(.42,.32,v)*.5);
-      shade=mix(shade,${col('hair', 4)},smoothstep(.5,1.5,gv)*.9);if(back>0.){base=mix(base,${col('hair', 4)}*1.25,back);shade=mix(shade,${col('hair', 4)},back);ink*=1.-back;}}      // the inside of the hair
+      shade=mix(shade,${col('hair', 4)},smoothstep(.5,1.5,gv)*.9);float inner=smoothstep(.051,.045,length(vP.xy+vec2(.018,0.))+(mid-.5)*.012+(big-.5)*.014-clamp(vB,-1.,2.)*.004)*smoothstep(.412,.398,vP.z);base=mix(base,${col('hair', 4)}*1.35,inner*.85);shade=mix(shade,${col('hair', 4)},inner);      /* the hair against the neck lies in the dark */
+      if(back>0.){base=mix(base,${col('hair', 4)}*1.25,back);shade=mix(shade,${col('hair', 4)},back);ink*=1.-back;}}      // the inside of the hair
     else if(c==7){eyeball(base,shade,ink);cut=-9.;gran=0.;n=vec3(0.,.3,.95);}
     else if(c==3){base=${col('belt', 0)};shade=${col('belt', 1)};gran=.08;if(lum>.5)base=${col('buckle')};}
     else if(c==6&&(gape<.06||vB<1.)){base=shade=${col('skin', 0)};cut=-9.;n=vec3(0.,0.,1.);c=1;}      // lips that touch: no mouth behind them
@@ -132,7 +133,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
     else {base=vP.z<${f(meta.paint.boots_below)}?${col('boots')}:${col('legs')};shade=base*vec3(.68,.63,.60);gran=.08;soft=.10;cut=.18;ink=smoothstep(.24,.14,lum)*.9;
       float cell=vP.z*210.+vP.y*60.+n3(vP*50.)*2.;hat=smoothstep(.34,.18,abs(fract(cell)-.5)*1.7)*smoothstep(.50,.62,n3(vP*60.+floor(cell)*3.))*smoothstep(-.05,-.35,d-cut);}
     float e=smoothstep(cut+soft,cut-soft*.4,d);
-    vec3 col=mix(base,shade,e*(c==0?.75:.85));
+    vec3 col=mix(base,shade,e*(c==0?.75:c==1?.62:.85));
     if(c!=6)col=mix(col,shade*.93,smoothstep(.05,.0,abs(d-cut-soft*.25))*(c==1||c==5?.05:.2));                                // pigment settles at the edge of the second wash
     float deep=smoothstep(cut-.30,cut-.62,d);col=mix(col,shade*(c==1||c==5?vec3(.93,.86,.82):vec3(.80,.77,.77)),deep*.55);
     float tide=fbm(vP*30.+11.);if(c!=6)col*=1.+(tide-.45)*(c==0?.05:c==1||c==5?.08:.22);

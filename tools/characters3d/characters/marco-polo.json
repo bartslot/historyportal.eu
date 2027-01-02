@@ -18,7 +18,9 @@
     "collar": 0.31,
     "hair_ends": 0.325,
     "sideburn": [[0.0, 0.4025], [0.0186, 0.4185]],
-    "front_lock": { "from": 0.051, "above": 0.428, "keep": 0.42 },
+    "front_lock": { "from": 0.051, "above": 0.428, "keep": 0.62 },
+    "temple": 0.0372,
+    "hair_fuller": { "sides": 0.006, "back": 0.011 },
     "lacing": true
   },
 
@@ -76,7 +78,7 @@
       { "sheet": "marco/colour-03.png", "box": [934, 0, 137], "camera": [[1.3, 0, 0.3945], [0, 0, 0.3945]], "fov": 9.1 },
       { "sheet": "marco-3d/head-colour-02.png", "box": [68, 167, 441], "camera": [[1.3, 0, 0.4113], [0, 0, 0.4113]], "fov": 6.14 },
       { "sheet": "marco-3d/head-colour-02.png", "box": [585, 167, 441], "camera": [[0.013, 1.3, 0.4113], [0.013, 0, 0.4113]], "fov": 6.14 },
-      { "sheet": "marco/colour-03.png", "box": [653, 565, 289], "camera": [[1.019, -0.796, 0.27], [0, 0, 0.3986]], "fov": 7.75 }
+      { "sheet": "marco/colour-03.png", "box": [653, 565, 289], "camera": [[1.019, -0.796, 0.2755], [0, 0, 0.4041]], "fov": 7.75 }
     ]
   },
 
