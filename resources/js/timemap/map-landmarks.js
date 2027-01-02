@@ -18,6 +18,7 @@ import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
+import { createCloudFlight } from './city/cloud-flight.js';
 import { createHorizonHills, createClouds, createFarPlain, plainDepth } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
@@ -1248,7 +1249,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   let flying = false;
   let flight = 0;   // the current flight, so a plan that comes in after it ended (or after another click) is not flown to
   const DEFAULT_FOV = 36.87;
-  const STREET_MS = 7000;
+  const STREET_MS = 7000, CLOUD_MS = 9500;   // from the far map it goes through the clouds, and takes its time there
+  const flightMs = () => (streetTest && !calm && map.getZoom() < 9 ? CLOUD_MS : STREET_MS);
+  const clouds = streetTest ? createCloudFlight(map, { calm }) : null;
   // the lens eased to its new width while the flight turns, rather than in one jump
   const easeFov = (to, ms, alive) => {
     const from = map.getVerticalFieldOfView?.() ?? DEFAULT_FOV, t0 = performance.now();
@@ -1329,7 +1332,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
   };
 
   const flyTo = (lm) => {
-    const me = ++flight, mine = touched;
+    const me = ++flight, mine = touched, ms = flightMs();
     let locked = [];
     // Lock the map for the flight, so a stray drag doesn't pull the class off course.
     const lock = () => {
@@ -1357,11 +1360,11 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         // A view may narrow the field of view (the hero street: a longer lens, so the Colosseum stands larger).
         map.setVerticalFieldOfView(view.fov ?? DEFAULT_FOV);   // (a moveend at rest, so the heading is set after it)
         headFor(lm);
-        map.flyTo(aim = viewCamera(view, STREET_MS));
-        holdLevel(view, STREET_MS, () => flight === me && touched === mine);
+        map.flyTo(aim = viewCamera(view, ms));
+        holdLevel(view, ms, () => flight === me && touched === mine);
       } else {
         headFor(lm);
-        map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: streetTest ? STREET_MS : FLY_MS, essential: true });
+        map.flyTo({ center: [lm.lng, lm.lat], zoom: Math.min(FLY_ZOOM, map.getMaxZoom()), pitch: FLY_PITCH, bearing: map.getBearing(), duration: streetTest ? ms : FLY_MS, essential: true });
       }
       map.on('moveend', landed);
     };
@@ -1376,7 +1379,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
         go: (view) => { setOff = performance.now(); go(view ?? town.view ?? null); },
         retarget: (view) => {
           if (flight !== me || touched !== mine) return;
-          const left = Math.max(2500, STREET_MS - (performance.now() - setOff));
+          const left = Math.max(2500, ms - (performance.now() - setOff));
           if (flying) map.off('moveend', landed);   // flyTo stops the flight under way, and that stop is a moveend at rest
           else lock();
           map.flyTo(aim = viewCamera(view, left));
@@ -1388,6 +1391,7 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       });
     };
     lock();
+    clouds?.fly(() => flight === me && flying);
     // off before the map ever came to rest: the hills' shaders are made first, or the flight stops for them halfway
     const hills = coolHills?.soon();
     if (hills) hills.then(() => { if (flight === me) setOffFor(); }); else setOffFor();
@@ -1431,8 +1435,15 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
       const c = CITIES.find((o) => o.id === id);
       if (c) flyTo({ id: c.id, lng: (c.bbox[0] + c.bbox[2]) / 2, lat: (c.bbox[1] + c.bbox[3]) / 2 });
     },
+    /** Back up out of a town to a camera of the far map, through the clouds again. */
+    flyOut(camera) {
+      const me = ++flight, mine = touched;
+      map.flyTo({ pitch: 0, bearing: 0, ...camera, duration: flightMs(), essential: true });
+      clouds?.fly(() => flight === me && touched === mine && map.isMoving());
+      easeFov(DEFAULT_FOV, 1500, () => flight === me);
+    },
     destroy() {
-      endLevel?.();
+      endLevel?.(); clouds?.destroy();
       ended = true; clearTimeout(resting); builders?.stop(); painters?.stop(); masons.forEach((m) => m.stop());
       map.off('click', onClick);
       map.off('movestart', onTouch);
