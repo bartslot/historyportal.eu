@@ -1,4 +1,51 @@
-# Check 70 of the 3D cities: first part
+# Check 70, Baghdad first (65a92878c)
+
+Mac with M3 Pro, on its charger, headless and muted, window 1672 x 941. In Brave: Chrome is no longer on this Mac. Pictures: `sheet-baghdad.webp`.
+
+## Right
+- The round city reads at once. The caliph's court has a ring of palaces and houses round it with gardens, domes and courtyards, no two next to each other alike. From 35 m up they hold.
+- The gates stand open. From in front you look through both, with the iron leaves swung inward.
+- The battlements are round and have thickness. Palms on the horizon are small now.
+- The flight from Far and back goes through the clouds without a jump. I compared every picture the window showed (701 in, 456 out): no odd step except where the page itself stopped, below.
+- Turning round: nothing over 50 ms. Longest 37 ms (f718e0256: 35 ms).
+- Flying out: longest 19 to 26 ms. Flying in a second time: 20 to 26 ms.
+
+## Wrong
+1. **Baghdad draws more slowly.** Middle frame (p95) in ms, three runs each, alternating:
+
+| view | f718e0256 | 65a92878c |
+|---|---|---|
+| hero | 16.6 (18) | 19.8 (23) |
+| high | 18.4 (21.4) | 23.6 (26.3) |
+
+   The new code with the old plan gives the old times, so it is the plan. Tried in the browser only:
+   - Without round battlements (`merlon: "big"` for all 40): high 20.1, hero 19.2. They are 83,000 of the 104,000 extra far triangles, and everything is drawn twice. In "high" that is most of the loss. Far away, give them the old four-point shape without thickness.
+   - With all the old landmarks: high 19.5, hero 18.0. So about half of hero's loss is not in the landmarks. Not found yet. The plan also has half as many bytes of trees again and more street quarters.
+   - Without the princes' houses, or with the old gates: no difference.
+2. **A gap between the great wall and the gate, on its left.** In the start view at (835, 360) you look through it to the houses behind. `Main wall Kufa Gate` ends a few metres short of the gate block. On the right it joins.
+3. **The fields come late on the way in.** At 5.0 s (zoom 15.4), out of the clouds, the town lies in bare sand. The green fields and the ground of the court fade in from about 5.3 s. On the way out they are there at the same zoom. Ask for them while the clouds still cover everything.
+
+## Could be better
+- The first flight in stops once for 163 to 181 ms, at zoom 13 to 14 (f718e0256: 202 and 212). It falls inside the clouds, which then jump on. A little before, at 1.1 to 1.3 s, 75 to 90 ms, when the clouds come up.
+- In "high" and while flying, a sector of pale houses lies between brown ones, with straight edges. It is the border between the near houses and the far ones.
+- The court itself is empty, and its brown patches are strong and hard-edged from 35 to 260 m.
+- Between the town and the green horizon lies a pale empty strip. The palms seem to float above it (hero, y 95 to 110).
+- From about 70 m the round battlements turn into six-sided ones, with a hard angle.
+
+## Astra on the hero view alone: 7 out of ten
+1. (1180, 365) battlements: same shape, same distance.
+2. (760, 760) roofs in front: the same openings and parallel edges.
+3. (420, 610) palms along the river: evenly spaced, alike.
+
+Best: the composition from the air, the warm restrained colours, the line work of wall and water.
+
+## Uncertain
+- The named view `court` still ends up inside a wall when I set it from the plan's numbers. It may be my way of setting it.
+- Numbers before this check were from Chrome; these are from Brave.
+
+---
+
+## Check 70 of the 3D cities: first part
 
 **Not finished.** The Mac went to sleep on battery (12 %) around half past midnight on 31 December and since then wakes only for moments. I stopped there, because nothing measured in that state can be trusted. What is below was done before that, except Babylon's court (see 3).
 
