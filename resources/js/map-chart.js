@@ -273,6 +273,16 @@ export const coarseHandover = (cfg = CHART, minzoom = 7) => ({
   'chart-wash-land': { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], minzoom - DETAIL_FADE / 2, cfg.landWash, minzoom + DETAIL_FADE / 2, 0] },
 })
 
+/**
+ * What the close-up plate hides altogether once it is full: detail-sea is one opaque sheet over the whole world, so nothing of
+ * the sea's rasters under it can be seen, and the old land wash has faded to nothing. MapLibre still laid each of them over the
+ * hills on every frame, down to a town's streets; stopped at that zoom, nothing changes in the picture, and coming back out the
+ * zoom itself brings them back. ('land' stays: it lies above detail-sea.)
+ */
+export const HIDDEN_BY_DETAIL = ['chart-wash-sea', 'chart-glaze', 'chart-sea-grain', 'chart-bleed', 'chart-wash-land']
+/** From this zoom they are off. */
+export const detailFullZoom = (minzoom = 7) => minzoom + DETAIL_FADE / 2
+
 /** Every image the chart draws, with the pixel ratio it was painted at. */
 export function chartImages () {
   const art = (file) => `${CHART_BASE}/art/${file}`

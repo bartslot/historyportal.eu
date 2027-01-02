@@ -75,5 +75,8 @@ FileETag None
     AddOutputFilterByType DEFLATE application/geo+json
 </IfModule>
 <IfModule mod_mime.c>
-    AddType application/geo+json .geojson
+    # As JSON, though the tiles are not: on SiteGround it is nginx in front that compresses, and it knows JSON and SVG, not
+    # geo+json or protobuf, and does nothing for a file without a type. Measured live on 2026-12-30: the border tiles of a first visit
+    # went out raw, 12.3 MB where 1.9 would do. The map reads both by their bytes and does not look at the type.
+    AddType application/json .geojson .pbf .mvt
 </IfModule>

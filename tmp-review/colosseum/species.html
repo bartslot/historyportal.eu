@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tree species contact sheet</title>
+<style>html,body{margin:0;background:#f6f1e4;font:600 15px Georgia,serif;color:#3b2a1c}#wrap{position:relative}canvas{display:block}
+.l{position:absolute;text-align:center;width:220px}.r{position:absolute;left:6px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px}</style></head>
+<body><div id="wrap"></div>
+<script type="module">
+// Review only (not shipped): every tree species near, mid and far, the drawn pine first (the target).
+import * as THREE from 'three'
+import { createCityUniforms } from '../../resources/js/timemap/city/wash-material.js'
+import { createLeafMaterial } from '../../resources/js/timemap/city/leaf-material.js'
+import { makePlant } from '../../resources/js/timemap/city/plants.js'
+const SP = [['pine', 14, 'umbrella pine (target)'], ['palm', 15, 'date palm'], ['plane', 16, 'plane'], ['lime', 14, 'lime'], ['oak', 13, 'oak'], ['poplar', 18, 'poplar'],
+  ['olive', 6, 'olive'], ['orange', 5, 'orange'], ['fig', 11, 'sycamore fig'], ['tamarisk', 6, 'tamarisk'], ['cypress', 14, 'cypress']]
+const only = new URLSearchParams(location.search).get('only')
+const list = only ? SP.filter((s) => only.split(',').includes(s[0])) : SP
+const W = 220, ROWS = [['near', 0, 330, 0.82], ['mid', 1, 170, 0.62], ['far', 2, 90, 0.5]], TOPPAD = 30
+const H = ROWS.reduce((s, r) => s + r[2] + TOPPAD, 0)
+const wrap = document.getElementById('wrap')
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1); renderer.setSize(W * list.length + 30, H)
+renderer.setClearColor(0xf6f1e4); renderer.autoClear = false
+wrap.appendChild(renderer.domElement)
+const uniforms = createCityUniforms()
+uniforms.uResolution.value.set(W * list.length + 30, H)
+const mat = createLeafMaterial(uniforms)
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8dcc0 }))
+renderer.clear()
+let y0 = 0
+for (const [row, level, h, fill] of ROWS) {
+  const lab = document.createElement('div'); lab.className = 'r'; lab.style.top = (y0 + TOPPAD) + 'px'; lab.style.height = h + 'px'; lab.textContent = row; wrap.appendChild(lab)
+  list.forEach(([sp, height, name], i) => {
+    const g = makePlant(sp, [0, level])
+    g.computeBoundingBox()
+    const bb = g.boundingBox, wide = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * height, tall = bb.max.y * height
+    const scene = new THREE.Scene()
+    const m = new THREE.Mesh(g, mat); m.scale.setScalar(height); m.frustumCulled = false; scene.add(m)
+    const gr = ground.clone(); gr.scale.setScalar(wide * 0.7 + 2); scene.add(gr)
+    const fov = 30, aspect = W / h, span = Math.max(tall, wide / aspect) / fill
+    const d = span / 2 / Math.tan(fov * Math.PI / 360)
+    const cam = new THREE.PerspectiveCamera(fov, aspect, 0.5, 5000)
+    const pitch = 0.16
+    cam.position.set(0, tall * 0.5 + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(0, tall * 0.48, 0)
+    uniforms.uEye.value.copy(cam.position)
+    const x = 30 + i * W, yy = H - (y0 + TOPPAD + h)
+    renderer.setViewport(x, yy, W, h); renderer.setScissor(x, yy, W, h); renderer.setScissorTest(true)
+    renderer.render(scene, cam)
+    if (level === 0) { const t = document.createElement('div'); t.className = 'l'; t.style.left = x + 'px'; t.style.top = '6px'; t.textContent = name; wrap.appendChild(t) }
+  })
+  y0 += h + TOPPAD
+}
+window.__done = true
+</script></body></html>

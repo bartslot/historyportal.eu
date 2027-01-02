@@ -63,3 +63,39 @@ export const modelMatrix = (lngLat, altitude = 0, globe = true) => {
     x, y, altitude * s, 1,
   ]
 }
+
+/** How near (degrees) the top edge of the screen may come to the horizon: pitch + fov / 2 = 90. */
+export const HORIZON_GAP = 0.05
+/**
+ * MapLibre's guard for `transformCameraUpdate`. With the top edge exactly on the horizon a corner of the screen meets
+ * the ground at infinity, and MapLibre 6 (`getVisibleUnwrappedCoordinates`) counts the copies of the world up to there
+ * for ever: tilting a town down with the mouse, in half degrees, froze the page for good (Mac check 5, 2026-12-24).
+ * The camera steps over that one angle; everything else stays as asked.
+ *
+ * @param {{pitch: number, fov: number}} tr the camera asked for
+ * @returns {{pitch?: number}} what to change of it
+ */
+export const offTheHorizon = ({ pitch, fov }) => {
+  const level = 90 - fov / 2, off = pitch - level
+  return Math.abs(off) < HORIZON_GAP ? { pitch: level + (off > 0 ? HORIZON_GAP : -HORIZON_GAP) } : {}
+}
+
+/**
+ * One more frame when the map comes to rest on hills. MapLibre 6 picks the ground tiles of a frame with the heights it knew before it, then
+ * raises the camera to the ground under it and calls itself idle: on a hill (Carthage's Byrsa) five tiles in the front of the picture stayed
+ * out, and one saw the streaked skirts of their neighbours until the mouse moved (Mac check 38, 2026-12-29). Once per resting camera.
+ *
+ * @returns {() => void} stop
+ */
+export const settleGround = (map) => {
+  let last = ''
+  const again = () => {
+    if (!map.terrain) return
+    const c = map.getCenter(), now = [c.lng, c.lat, map.getZoom(), map.getPitch(), map.getBearing(), mapTransform(map)?.elevation].join()
+    if (now !== last) { last = now; map.triggerRepaint() }
+  }
+  const moved = () => { last = '' }   // also when a move ends where the last one did
+  map.on('idle', again)
+  map.on('movestart', moved)
+  return () => { map.off('idle', again); map.off('movestart', moved) }
+}

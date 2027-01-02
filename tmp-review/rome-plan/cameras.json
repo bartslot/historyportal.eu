@@ -1,0 +1,43 @@
+{
+ "_note": "Frozen cameras of the Rome look test (city builder plan 1.2). hero: the side-by-side camera of gate 3, viewport 1672 x 941. regression: the lesson view the earlier frames were taken at. mid and far: the two wider checks of step 1.",
+ "viewport": [
+  1672,
+  941
+ ],
+ "hero": {
+  "center": [
+   12.49649,
+   41.888915
+  ],
+  "zoom": 19.4,
+  "pitch": 76,
+  "bearing": 280.0
+ },
+ "regression": {
+  "center": [
+   12.49448,
+   41.889182
+  ],
+  "zoom": 17.6,
+  "pitch": 62,
+  "bearing": 301.8
+ },
+ "mid": {
+  "center": [
+   12.4945,
+   41.8893
+  ],
+  "zoom": 16.5,
+  "pitch": 60,
+  "bearing": 300
+ },
+ "far": {
+  "center": [
+   12.4945,
+   41.8893
+  ],
+  "zoom": 14.5,
+  "pitch": 45,
+  "bearing": 320
+ }
+}

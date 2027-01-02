@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapTransform, modelMatrix, EARTH_RADIUS_M } from '../maplibre-compat.js'
+import { mapTransform, modelMatrix, offTheHorizon, settleGround, EARTH_RADIUS_M } from '../maplibre-compat.js'
 
 /** Column-major 4x4 times a point. */
 const apply = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
@@ -59,5 +59,36 @@ describe('modelMatrix (MapLibre 5 transform.getMatrixForModel, removed in 6)', (
 
   it('accepts {lng, lat} as well as [lng, lat]', () => {
     expect(modelMatrix({ lng: 3, lat: 4 }, 5, true)).toEqual(modelMatrix([3, 4], 5, true))
+  })
+})
+
+describe('offTheHorizon', () => {
+  it('never leaves the top of the screen on the horizon, and leaves every other camera alone', () => {
+    for (const fov of [35, 36.87, 40, 44, 52]) {
+      expect(offTheHorizon({ pitch: 90 - fov / 2, fov }).pitch).toBeCloseTo(90 - fov / 2 - 0.05, 9)
+      expect(offTheHorizon({ pitch: 90 - fov / 2 + 0.01, fov }).pitch).toBeCloseTo(90 - fov / 2 + 0.05, 9)
+      expect(offTheHorizon({ pitch: 90 - fov / 2 + 0.5, fov })).toEqual({})
+      expect(offTheHorizon({ pitch: 0, fov })).toEqual({})
+    }
+  })
+})
+
+describe('settleGround', () => {
+  it('asks for one more frame per resting camera on hills, and then lets the map rest', () => {
+    let idle, start, asked = 0
+    const map = { terrain: {}, zoom: 19, on: (e, f) => { if (e === 'idle') idle = f; else start = f }, off: (e) => { if (e === 'idle') idle = null }, getCenter: () => ({ lng: 10, lat: 36 }), getZoom: () => map.zoom, getPitch: () => 80, getBearing: () => 0, transform: { elevation: 0 }, triggerRepaint: () => { asked++ } }
+    const stop = settleGround(map)
+    idle(); idle(); idle()
+    expect(asked).toBe(1)
+    map.transform.elevation = 48   // the camera was lifted by that frame: the tiles are picked once more
+    idle(); idle()
+    expect(asked).toBe(2)
+    start(); idle(); idle()        // moved, and back on the very same spot
+    expect(asked).toBe(3)
+    map.zoom = 18; map.terrain = null
+    idle()
+    expect(asked).toBe(3)
+    stop()
+    expect(idle).toBeNull()
   })
 })

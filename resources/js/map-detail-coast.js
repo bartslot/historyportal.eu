@@ -23,6 +23,21 @@ export const DETAIL_MAX_ZOOM = 15
 /** The source name in the style. */
 export const DETAIL_SOURCE = 'chart-detail'
 
+/** A town's hills (city-pack.js): the same files, read through hillTile. */
+export const HILLS_PROTOCOL = 'hills'
+
+/**
+ * A town's file of hills holds close-up tiles for the town only, and coarser ones around it. For a tile that is not in the file the
+ * pmtiles protocol answers "empty", and MapLibre takes that for flat ground known: whether the slopes beyond the town stood there then
+ * hung on which coarse tiles happened to be left over from the flight in (Cordoba's far slope was missing in one visit out of four,
+ * check 58). "Not found" makes it look for the coarser tile, every time.
+ */
+export const hillTile = (from) => async (params, abort) => {
+  const got = await from.tilev4({ ...params, url: params.url.replace(/^hills:/, 'pmtiles:') }, abort)
+  if (params.type !== 'json' && !got?.data) throw Object.assign(new Error('no such tile of hills'), { status: 404 })
+  return got
+}
+
 let protocol = null
 let available = null
 
@@ -39,6 +54,7 @@ export function detailCoastAvailable (maplibregl, origin = location.origin) {
   try {
     protocol = new Protocol()
     maplibregl.addProtocol('pmtiles', protocol.tile)
+    maplibregl.addProtocol(HILLS_PROTOCOL, hillTile(protocol))
     const archive = new PMTiles(`${origin}${DETAIL_COAST_URL}`)
     protocol.add(archive)
     available = archive.getHeader().then((h) => Boolean(h && h.maxZoom >= DETAIL_ZOOM), () => false)

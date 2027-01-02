@@ -1,0 +1,11 @@
+{
+ "amphora": {"height_m": 1.05, "drop": ["Dressel-02_0"], "colour": "ROOF.2", "tris": [260, 120, 50], "detail": [0.75, 0.3], "skin": 150, "fill_below": 1},
+ "dolium": {"height_m": 1.2, "turn": [11, 0, 0], "cut_below": 0.22, "skin": 110, "colour": {"base": "ROOF.0", "inside": "OPENING_DEEP", "inside_above": 0.8}, "tris": [260, 110, 40], "follow": true, "fill_below": 0.9},
+ "bowl": {"height_m": 0.12, "colour": {"base": "ROOF.3", "inside": "ROOF.2", "inside_above": 0.2}, "tris": [160, 70, 28]},
+ "basin": {"height_m": 0.95, "cut_below": 0.15, "skin": 120, "colour": "STONE", "tris": [300, 130, 50], "base_m": [0.66, 0.66, 0.12]},
+ "capital": {"height_m": 1.0, "skin": 80, "colour": "STONE", "tris": [800, 300, 100], "follow": false, "close": 2},
+ "statue": {"height_m": 2.1, "turn": [0, 0, 180], "cut_below": 0.03, "cut_above": 0.95, "skin": 170, "colour": "STONE", "base_m": [0.95, 0.85, 1.1], "tris": [1100, 420, 140], "detail": [0.82, 0.5], "follow": false, "dome": 8, "close": 2, "fill_below": 1},
+ "antefix": {"height_m": 0.26, "skin": 120, "colour": "ROOF.0", "tris": [150, 70, 24], "cut_back": 0.5, "follow": true, "close": 1},
+ "pine": {"height_m": 14, "drop": ["Ground", "pine_pine.001_0"], "foot": 0.1, "crown_above": 0.6, "cell_m": 0.55, "colour": {"base": "TREE_TRUNK", "crown": ["TREE_CROWN.2", "TREE_CROWN.1"]}, "tris": [200, 90, 40], "crumbs": 0, "smooth": 2},
+ "cypress": {"height_m": 12, "crown_above": 0, "cell_m": 0.35, "crown_share": 0.94, "colour": {"base": "TREE_TRUNK", "crown": ["TREE_CROWN.0", "TREE_CROWN.1"]}, "tris": [154, 70, 30], "crumbs": 0, "slim": 0.72, "smooth": 2}
+}
