@@ -142,7 +142,7 @@ void main() {
     // the ground under them: a flat strip, its upper edge lifted a little where a grove stands
     float strip = (0.07 + 0.05 * stand) * open + (uLow > 2.5 ? 0.05 * some : 0.0);
     if (uLow < 1.5) {                                  // scrub and young palms under the tall ones: a low scalloped edge
-      float ub = az / 0.13; strip += 0.075 * smoothstep(0.38, 0.5, stand) * open * (0.4 + hash2(vec2(floor(ub), 3.0))) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(ub) - 1.0, 2.0)));
+      float ub = az / 0.13; strip += 0.05 * smoothstep(0.38, 0.5, stand) * open * (0.4 + hash2(vec2(floor(ub), 3.0))) * sqrt(max(0.0, 1.0 - pow(2.0 * fract(ub) - 1.0, 2.0)));
     }
     vec3 g = mix(uNear, uFoot, 0.35);
     float in_ = (strip - el) / px, cover = clamp(in_ + 0.5, 0.0, 1.0);
@@ -150,19 +150,19 @@ void main() {
     if (uLow < 2.5) {
       // two rows of crowns: scalloped, the nearer ones darker
       for (int k = 0; k < 2; k++) {
-        float kf = float(k), step_ = uLow < 1.5 ? 0.46 : 0.30, u = az / step_ + kf * 0.37, id = floor(u), r1 = hash2(vec2(id, 11.0 + kf)), r2 = hash2(vec2(id, 23.0 + kf));
+        float kf = float(k), step_ = uLow < 1.5 ? 0.17 : 0.30, u = az / step_ + kf * 0.37, id = floor(u), r1 = hash2(vec2(id, 11.0 + kf)), r2 = hash2(vec2(id, 23.0 + kf));
         if (r1 > 0.8 * some) continue;
         vec2 q = vec2((fract(u) - 0.5 - 0.42 * (r2 - 0.5)) * step_, el - strip);
         float d, d2 = 1e3;
         vec3 leaf = uNear * (k == 0 ? vec3(0.90, 0.95, 0.88) : vec3(0.76, 0.83, 0.68));
         if (uLow < 1.5) {                                // a date palm: a bare stem and a star of drooping fronds
-          float H = 0.10 + 0.20 * hash2(vec2(id, 37.0 + kf)); q.x -= 0.10 * (r1 - 0.4) * q.y / H;
+          float H = 0.10 + 0.20 * hash2(vec2(id, 37.0 + kf)); q /= 0.36; q.x -= 0.10 * (r1 - 0.4) * q.y / H;   // 0.36: a palm of 15 m some four km off; at full size they stood there as giants (bart, 2027-01-02)
           vec2 v = q - vec2(0.0, H);
           float a = atan(v.x, v.y), l = length(v), droop = l * l * 2.2;
           v.y += droop; a = atan(v.x, v.y);
           float blade = abs(fract(a / 6.28319 * 9.0 + r2) - 0.5);          // nine fronds round the head
           d = max(l - 0.14 * (0.8 + 0.5 * r1), (0.12 + 0.9 * l - blade) * l * 0.7);
-          d2 = max(abs(q.x) - 0.45 * px - 0.004, max(-q.y, q.y - H));
+          d2 = max(abs(q.x) - 0.9 * px - 0.004, max(-q.y, q.y - H)) * 0.36; d *= 0.36;
         } else {                                        // a copse: round heads on a common foot
           float H = 0.08 + 0.10 * r2;
           d = (length((q - vec2(0.0, H * 0.55)) / vec2(0.15, H)) - 1.0) * H + 0.012 * sin(az * 95.0) * step(0.0, q.y);

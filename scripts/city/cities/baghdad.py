@@ -37,10 +37,11 @@ def ring_part(r0, r1, a, b):
 
 
 # (the mats on posts for the watch, on some of the towers, are a guess)
-def wall_arc(name, r, a, b, h, w, tower=None, merlon='big'):
+# the battlements were great and round (al-Ya'qubi; Le Strange: 'circular'), here on the side of the enemy, a walk behind them
+def wall_arc(name, r, a, b, h, w, tower=None, merlon='round'):
     pts = arc(r, a, b)
     x, y = pol(r, (a + b) / 2)
-    C.mark(name, (x, y), 0, [dict(t='wall', pts=[[round(q - y, 2), round(p - x, 2)] for p, q in pts], h=h, w=w, merlon=merlon, **({'tower': tower} if tower else {}))], h, c=BRICK, on='low')
+    C.mark(name, (x, y), 0, [dict(t='wall', pts=[[round(q - y, 2), round(p - x, 2)] for p, q in pts], h=h, w=w, merlon=merlon, merlonSide=-1, **({'tower': tower} if tower else {}))], h, c=BRICK, on='low')
 
 
 gates = {'Kufa Gate': 225, 'Basra Gate': 135, 'Khorasan Gate': 45, 'Sham Gate': 315}
@@ -52,16 +53,16 @@ for name, g in gates.items():
         a2, b2 = ends(half_at(R_MAIN, 28.5))
         near = min(abs((a + b) / 2 - KUFA) % 360, 360 - abs((a + b) / 2 - KUFA) % 360) < 40
         wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, joints=True, size=21, h=16.5, round=True, n=16, side=-1, shed=0.4))
-        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12, merlon='big')
+        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12)
         wall_arc(f'Inner wall {name} {k + 1}', R_IN, g + 1.6 + (90 - 3.2) * k / 3, g + 1.6 + (90 - 3.2) * (k + 1) / 3, 9, 4, merlon=None)
     # the gate: an outer gatehouse and, behind a small court, the main one under its cupola
     x, y = pol(R_MAIN + 6, g)
     dome = '#ecd6ac'
     C.mark(name, (x, y), g, [
-        dict(t='iwan', a=62, la=16, lb=46, y0=0, y1=17, w=9, h=12, face=[1, 3], frame=DARK, fw=1.2, merlon='step'),
-        dict(t='box', a=62, b=-29, la=14, lb=14, y0=0, y1=15, merlon='step'), dict(t='box', a=62, b=29, la=14, lb=14, y0=0, y1=15, merlon='step'),
+        dict(t='gateway', a=62, la=16, lb=46, y0=0, y1=17, w=10, h=13, frame=DARK, fw=1.3, merlon='round'),
+        dict(t='box', a=62, b=-29, la=14, lb=14, y0=0, y1=15, merlon='round'), dict(t='box', a=62, b=29, la=14, lb=14, y0=0, y1=15, merlon='round'),
         dict(t='box', a=32, b=-20, la=46, lb=4, y0=0, y1=11), dict(t='box', a=32, b=20, la=46, lb=4, y0=0, y1=11),
-        dict(t='iwan', la=30, lb=54, y0=0, y1=24, w=11, h=16, face=[1, 3], frame=DARK, fw=1.4, merlon='step'),
+        dict(t='gateway', la=30, lb=54, y0=0, y1=24, w=11, h=16.5, frame=DARK, fw=1.4, merlon='round'),
         dict(t='box', a=0, b=0, la=24, lb=26, y0=24, y1=27, merlon='step'),
         dict(t='cyl', r=10, n=16, y0=27, y1=31, win=dict(w=1.5, h=2.6, step=7, y=27.8, shape='pointed'), c=PALE),
         dict(t='dome', r=10.3, y0=31, h=11, n=16, m=6, shape='pointed', ribs=8, c=dome, finial=3),
@@ -145,20 +146,64 @@ C.quarters(sector, 2600, w=4.2, tilt=14, dead_ends=0.3)
 C.add(unary_union([sector, ring]), kind='extent')
 C.block(LineString(ax).buffer(26), floors_min=1, floors_max=1, shops=True)
 C.block(unary_union([sector, ring]), floors_min=1, floors_max=1, shops=False)
-# the open middle on the side of the Khorasan Gate: the road to the palace, and round it the offices of state and the houses of the
-# caliph's younger sons and servants (Le Strange, chapter 2); that they stood here, and how, is a guess
+# the open middle: the road from the Khorasan Gate to the palace, kept clear of houses as the writers say
 C.street([pol(840, 45), pol(168, 45)], 'main', 16)
 C.square(rect(*pol(137, 45), 66, 176, 45), 'Before the palace')
-offices = Polygon([pol(178, a) for a in range(10, 81, 5)] + [pol(470, a) for a in range(76, 13, -3)])
-C.quarters(offices, 3000, w=4.6, tilt=4, dead_ends=0.2)
-C.add(offices, kind='extent')
-C.block(offices, floors_min=1, floors_max=1, shops=False)
+# 'Beyond the space kept clear all round the palace and mosque' stood the palaces of the caliph's younger children and the public offices, as the
+# treasury and the armoury (Le Strange, chapter 3, after al-Ya'qubi). How many, where and how they looked is a guess: courts behind plain walls, a hall on the court
+CLEAR = 425
+court = random.Random(12)
+houses = []
+for q, g0 in enumerate((45, 135, 225, 315)):
+    for k, off in enumerate((11.5, 25, 38.5, 52, 65.5, 78.5)):
+        g, rr = (g0 + off + court.uniform(-0.8, 0.8)) % 360, 505 + court.uniform(-14, 22)
+        la, lb, h, c = court.uniform(74, 100), court.uniform(78, 98), court.choice((6, 7, 8)), court.choice((BRICK, PALE, '#f2d3a8', '#f6e3c2'))
+        at = pol(rr, g)
+        office = (q * 6 + k) % 4 == 2
+        wn2 = dict(w=1.5, h=2.6, step=court.choice((7, 8.5)), y=3, shape='pointed')
+        m = 'step' if (q + k) % 3 == 0 else None
+        d = 11
+        parts = [dict(t='box', b=s_ * (lb - d) / 2, la=la, lb=d, y0=0, y1=h, merlon=m, win=wn2) for s_ in (-1, 1)] + [dict(t='box', a=s_ * (la - d) / 2, la=d, lb=lb - 2 * d, y0=0, y1=h, merlon=m, win=wn2) for s_ in (-1, 1)]
+        if office:                                      # a long hall across the court, a row of small domes over it
+            parts += [dict(t='box', la=13, lb=lb - 2 * d, y0=0, y1=h + 1.5)] + [dict(t='dome', a=0, b=(u - 2) * (lb - 2 * d) / 5, r=5, y0=h + 1.5, h=4.2, n=10, m=4, shape='pointed', c='#ecd6ac') for u in range(5)]
+        else:                                           # the hall of state on the side of the caliph's palace, its dome behind it
+            parts += [dict(t='iwan', a=-(la - d) / 2 + 3, la=16, lb=19, y0=0, y1=h + 6, w=9, h=h + 2, face=[1], frame=DARK, fw=1, merlon='step')]
+            if court.random() < 0.6:
+                parts += [dict(t='cyl', a=-(la - d) / 2 + 3, r=6.6, n=12, y0=h + 6, y1=h + 8, c=PALE), dict(t='dome', a=-(la - d) / 2 + 3, r=6.8, y0=h + 8, h=6.5, n=12, m=4, shape='pointed', c=court.choice(('#ecd6ac', '#ecd6ac', '#8fb9a0')))]
+        parts += [dict(t='iwan', a=(la - d) / 2 + 1.5, la=12, lb=15, y0=0, y1=h + 2.5, w=5, h=6.4, face=[1], frame=DARK, fw=0.8, merlon='step')]
+        at2 = lambda a, b_: (at[0] + pol(a, g)[0] + pol(b_, g + 90)[0], at[1] + pol(a, g)[1] + pol(b_, g + 90)[1])
+        outer = rect(*at, la, lb, g).union(rect(*at2((la - d) / 2 + 1.5, 0), 12, 15, g)) if not office else rect(*at, la, lb, g)
+        line = outer if office else outer.difference(rect(*at, la - 2 * d - 1, lb - 2 * d - 1, g)).difference(rect(*at2(la * 0.2, lb / 2), 0.8, 2.4 * d, g))
+        C.mark(f'{"Office of state" if office else "House of a prince"} {q * 6 + k + 1}', at, g, parts, h + 8, c=c, on='low', outline=line)
+        houses.append(rect(*at, la + 16, lb + 12, g))
+        if not office:
+            C.garden(rect(*at2(4, 0), la - 2 * d - 20, lb - 2 * d - 14, g), 'court of a prince')
+            for s_ in (-1, 1):
+                C.row([at2(-la / 2 + d + 16, s_ * (lb / 2 - d - 6)), at2(la / 2 - d - 5, s_ * (lb / 2 - d - 6))], 9, 'palm', 9, 1.2)
+houses = unary_union(houses)
+# between them and the inner wall the households and servants: close rows of houses, the four great roads left open
+axes = unary_union([LineString([pol(150, g), pol(R_IN, g)]).buffer(15) for g in (45, 135, 225, 315)])
+served = Polygon(circle(0, 0, R_IN - 14, 120).exterior, [circle(0, 0, 590, 120).exterior.coords]).difference(axes).difference(houses)
+for p in served.geoms if hasattr(served, 'geoms') else [served]:
+    if p.area > 400:
+        C.add(p, kind='quarter')
+for a0, a1 in ((138, 222), (228, 312), (48, 132), (318, 402)):
+    r = 604
+    while r < R_IN - 24:                                # lanes round the court, and others across them
+        C.add(LineString([pol(r + 2.2 * math.sin(k * 0.7 + r), a0 + (a1 - a0) * k / 40) for k in range(41)]), kind='road', quarter=True, width_m=court.choice((3.4, 4, 5)))
+        r += court.uniform(29, 36)
+    t = a0 + 4
+    while t < a1 - 2:
+        C.add(LineString([pol(594, t), pol(715, t + court.uniform(-0.9, 0.9)), pol(R_IN - 16, t + court.uniform(-0.9, 0.9))]), kind='road', quarter=True, width_m=court.choice((3, 4, 5)))
+        t += court.uniform(5.5, 9)
+for g in (135, 315):
+    C.street([pol(840, g), pol(190, g)], 'main', 14)
 for r in range(190, 460, 22):
     for s in (-1, 1):
         if (r // 22 + s) % 3:
             x, y = pol(r, 45)
             C.tree(x + s * 10 * math.cos(math.radians(45)), y - s * 10 * math.sin(math.radians(45)), 'palm', 11 + r % 3)
-C.add(circle(0, 0, 838).difference(offices), kind='clear')
+C.add(circle(0, 0, 592), kind='clear')
 # the ring between the walls was built over all round: beyond the planned houses rows of them along lanes (far-roofs.js insulaRows), on the far side looser ones
 near_ring = [ring_part(R_IN + 6, R_MAIN - 15, a, b) for a, b in ((143, 204.4), (245.6, 307))]
 for q in near_ring:
@@ -178,7 +223,7 @@ for a, b in ((143, 204.4), (245.6, 307)):
         t += wide.uniform(4.2, 6.4)
 C.add(ring_part(R_IN + 8, R_MAIN - 18, 309, 501), kind='dense')
 C.add(Polygon(circle(0, 0, R_OUT + 26, 120).exterior, [circle(0, 0, R_MAIN - 14, 120).exterior.coords]), kind='clear')
-C.add(circle(0, 0, R_IN + 4).difference(offices), kind='trodden')   # the open ground round the palace: bare earth
+C.add(circle(0, 0, R_IN + 4).difference(served), kind='trodden')   # the open ground round the palace: bare earth
 C.add(Polygon(circle(0, 0, R_OUT - 5, 120).exterior, [circle(0, 0, R_MAIN + 7, 120).exterior.coords]), kind='trodden')   # and between the two walls
 for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -1), (1405, -1), (1385, 1), (1450, 1), (1700, 1), (1725, 1)):
     x, y = way(d - 1352)

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MAT } from './wash-material.js';
-import { createSolid, wallFrame, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
+import { createSolid, wallFrame, openingShape, paintOpening, ink3, dim, UP, DOWN } from './solid.js';
 import { slopeFrame } from './pieces/roofs.js';
 import { clothUv, tileUv } from './piece-look.js';
 import { hash01 } from './hand.js';
@@ -82,7 +82,8 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
   };
   const merlons = (w, y, kind, c, th2 = 0.6) => {
     // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
-    const pitch = kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, h0 = kind === 'big' ? 1.9 : 1.1, plain = kind === 'big' || kind === 'square';
+    const pitch = kind === 'round' ? 5.4 : kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, great = kind === 'round', h0 = great ? 2.9 : kind === 'big' ? 1.9 : 1.1, plain = great || kind === 'big' || kind === 'square';
+    if (great) th2 = Math.max(th2, 1.5);   // great round battlements (Baghdad): blocks one sees the thickness of
     if (detail) S.ink(w.at(0, y, -th2), w.at(w.len, y, -th2), 'fine');   // their foot, seen from the roof side: without it the teeth were loose marks
     for (let i = 0; i < n; i++) {
       // laid by hand: a tooth stands a little lower or off its place, one in twenty-five has crumbled to half
@@ -90,11 +91,18 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       const s = p * (i + 0.5) + (plain ? (r2 - 0.5) * p * 0.12 : 0), h = !plain ? h0 : h0 * (r1 > 0.96 ? 0.5 : 0.88 + 0.16 * r2);
       const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
         : kind === 'swallow' ? [[-tw / 2, 0], [-tw / 2, h * 1.2], [0, h * 0.75], [tw / 2, h * 1.2], [tw / 2, 0]]
-          : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
+          : great ? [[-tw / 2, 0], [-tw / 2, h * 0.5], ...(detail ? [[-tw * 0.43, h * 0.75], [-tw * 0.25, h * 0.93], [0, h], [tw * 0.25, h * 0.93], [tw * 0.43, h * 0.75]] : [[-tw * 0.3, h * 0.92], [tw * 0.3, h * 0.92]]), [tw / 2, h * 0.5], [tw / 2, 0]]
+            : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
       const front = prof.map(([u, v]) => w.at(s + u, y + v, 0)), back = prof.map(([u, v]) => w.at(s + u, y + v, -th2));
       const mid = w.at(s, y, 0), midB = w.at(s, y, -th2);
       S.fan([mid, ...front], w.out, c, w.sh);
       S.fan([midB, ...back], w.out.map((v) => -v), c, 0.3);
+      if (great) {   // all the way round: a light top, a side in the shade, the far edge in pen too
+        for (let k = 0; k + 1 < prof.length; k++) { const du = prof[k + 1][0] - prof[k][0], dv = prof[k + 1][1] - prof[k][1], l = Math.hypot(du, dv) || 1, side = Math.abs(dv) / l; S.quad(front[k], front[k + 1], back[k + 1], back[k], [(-dv / l) * w.dir[0], du / l, (-dv / l) * w.dir[2]], dim(c, side > 0.8 ? 0.8 : 1.03), side > 0.8 ? 0.55 : 0); }
+        S.loop(front, 'side', false); S.loop(back, 'fine', false);
+        for (const k of [1, prof.length - 2]) S.ink(front[k], back[k], 'fine');
+        continue;
+      }
       if (detail) for (let k = 1; k + 2 < prof.length; k++) if (Math.abs(prof[k][1] - prof[k + 1][1]) < 0.01 || kind === 'swallow') S.quad(front[k], front[k + 1], back[k + 1], back[k], UP, c, 0);
       if (detail && kind !== 'swallow') for (let k = 0; k + 1 < prof.length; k++) if (Math.abs(prof[k][0] - prof[k + 1][0]) < 0.01) S.quad(front[k], front[k + 1], back[k + 1], back[k], w.dir.map((v) => v * Math.sign(prof[k][0])), c, 0.15);   // their sides: seen along the wall a tooth was an empty outline
       if (detail || i % 2 === 0) S.loop(detail ? front : [front[1], front[front.length - 2]], 'fine', false);
@@ -390,7 +398,7 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
           S.quad(w.at(0, S.y0), w.at(w.len, S.y0), w.at(w.len, groundY + h), w.at(0, groundY + h), w.out, o.c, 0, stuff(o.c));
           S.ink(w.at(0, groundY + h), w.at(w.len, groundY + h), 'side');
           if (o.bands) for (let y2 = o.bands.step; y2 < h - 0.4; y2 += o.bands.step) S.quad(w.at(0, groundY + y2, 0.03), w.at(w.len, groundY + y2, 0.03), w.at(w.len, groundY + y2 + o.bands.h, 0.03), w.at(0, groundY + y2 + o.bands.h, 0.03), w.out, o.bands.c, 0);
-          if (o.merlon) merlons(w, groundY + h, o.merlon === true ? 'big' : o.merlon, dim(o.c, 1.02), 0.7);
+          if (o.merlon && (!o.merlonSide || o.merlonSide === (x === 0 ? 1 : -1))) merlons(w, groundY + h, o.merlon === true ? 'big' : o.merlon, dim(o.c, 1.02), 0.7);   // merlonSide: on the outside alone, along the walk
         }
         S.fan(ring.map((r) => P(r[0], r[1], h)), UP, dim(o.c, o.merlon ? 0.88 : 1.04), 0, MAT.stone);
         if (T) {
@@ -694,6 +702,34 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
     },
     rope(o) { S.ink(P(o.a0, o.b0, o.y0), P(o.a1, o.b1, o.y1), o.cls ?? 'fine'); },
     // a tall pointed or round gateway recess drawn on a box's face (an iwan): the frame box carries it
+    /** A gate that stands open: a vaulted way right through the block (along a), its two leaves swung inward. a b la lb y0 y1 w h [frame] [fw] [merlon] [leaf: colour] */
+    gateway(o) {
+      const r = rect(o.a, o.b, o.la, o.lb, o.turn), c0 = P2(o.a, o.b), t = ((o.turn ?? 0) * Math.PI) / 180, ux = Math.cos(t), uz = Math.sin(t), y0 = groundY + o.y0, top = groundY + o.y1, lo = groundY + foot(o.y0);
+      const Q = (s, v, y) => P(o.a + ux * s - uz * v, o.b + uz * s + ux * v, o.y0 + y), N = (s, v, y = 0) => { const a = ux * s - uz * v, b = uz * s + ux * v; return [fa[0] * a + fb[0] * b, y, fa[1] * a + fb[1] * b]; };
+      const arch = openingShape('pointed', o.w, o.h, detail ? 12 : 6), L = o.la / 2;
+      for (let f = 0; f < 4; f++) {
+        const w = wallFrame(P2(...r[f]), P2(...r[(f + 1) % 4]), c0), m = w.len / 2;
+        if (f % 2) {
+          for (const [x0, x1] of [[0, m - o.w / 2], [m + o.w / 2, w.len]]) S.quad(w.at(x0, lo), w.at(x1, lo), w.at(x1, top), w.at(x0, top), w.out, o.c, 0, stuff(o.c));
+          for (let i = 0; i + 1 < arch.length; i++) { const [p, q] = [arch[i], arch[i + 1]]; if (q[0] - p[0] > 1e-3) S.quad(w.at(m + p[0], y0 + p[1]), w.at(m + q[0], y0 + q[1]), w.at(m + q[0], top), w.at(m + p[0], top), w.out, o.c, 0, stuff(o.c)); }
+          if (o.frame) { const fw = o.fw ?? 0.9, k = (o.w + 2 * fw) / o.w, kh = (o.h + fw) / o.h, at = ([u, v], e) => w.at(m + u * (e ? k : 1), y0 + v * (e ? kh : 1), 0.08); for (let i = 0; i + 1 < arch.length; i++) { S.quad(at(arch[i], 0), at(arch[i + 1], 0), at(arch[i + 1], 1), at(arch[i], 1), w.out, o.frame, 0); S.ink(at(arch[i], 1), at(arch[i + 1], 1), 'fine'); } }
+          S.loop(arch.map(([u, v]) => w.at(m + u, y0 + v, 0.1)), 'side', false);
+        } else S.quad(w.at(0, lo), w.at(w.len, lo), w.at(w.len, top), w.at(0, top), w.out, o.c, 0, stuff(o.c));
+        S.ink(w.at(0, y0), w.at(0, top), 'corner'); S.ink(w.at(0, top), w.at(w.len, top), 'side');
+        if (o.merlon) merlons(w, top, o.merlon, dim(o.c, 1.02));
+      }
+      S.fan(r.map((p) => P(p[0], p[1], o.y1)), UP, dim(o.c, 0.88), 0, MAT.stone);
+      // the way through: its walls and its vault, in the shade
+      for (let i = 0; i + 1 < arch.length; i++) { const [p, q] = [arch[i], arch[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; S.quad(Q(-L, p[0], p[1]), Q(-L, q[0], q[1]), Q(L, q[0], q[1]), Q(L, p[0], p[1]), N(0, (q[1] - p[1]) / l, -(q[0] - p[0]) / l), dim(o.c, 0.7), 0.6, MAT.stone); }
+      // iron leaves, swung inward against its sides
+      const hw = o.w / 2, lh = arch[1][1], lc = o.leaf ?? '#77695f', e = (o.out ?? 1) * (L - 1.2), cs = Math.cos(1.25) * hw, sn = Math.sin(1.25) * hw * (o.out ?? 1);
+      for (const sg of [-1, 1]) {
+        const p = (u, y) => Q(e - sn * u, sg * (hw - 0.1 - cs * u), y), n = N(Math.cos(1.25) * (o.out ?? 1), -sg * Math.sin(1.25));
+        for (const k of [1, -1]) S.quad(p(0, 0.1), p(0.96, 0.1), p(0.96, lh), p(0, lh), n.map((v) => v * k), lc, k > 0 ? 0 : 0.5, MAT.stone);
+        S.loop([p(0, 0.1), p(0.96, 0.1), p(0.96, lh), p(0, lh)], 'fine');
+        if (detail) for (let y = lh * 0.2; y < lh; y += lh * 0.2) S.ink(p(0, y), p(0.96, y), 'hair');
+      }
+    },
     iwan(o) {
       block(rect(o.a, o.b, o.la, o.lb, o.turn), o.y0, o.y1, o.c, { ...o, faces: o.face ?? [1], hole: [(o.w ?? 0) / 2 + (o.fw ?? 0.9), (o.h ?? (o.y1 - o.y0) * 0.82) + (o.fw ?? 0.9)] });   // hole: no window in the opening
       const r = rect(o.a, o.b, o.la, o.lb, o.turn), c0 = P2(o.a, o.b);
@@ -730,4 +766,4 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
 }
 
 /** The parts a monument may be made of (for scripts/city checks). */
-export const PART_KINDS = ['box', 'ramp', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'model', 'plate', 'pane', 'turned', 'wreath', 'capital'];
+export const PART_KINDS = ['box', 'ramp', 'poly', 'cyl', 'dome', 'cone', 'arcade', 'cols', 'wall', 'bridge', 'gallery', 'stairs', 'flat', 'rope', 'iwan', 'gateway', 'model', 'plate', 'pane', 'turned', 'wreath', 'capital'];
