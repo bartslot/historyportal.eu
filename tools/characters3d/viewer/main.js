@@ -91,7 +91,7 @@ const paint = new THREE.ShaderMaterial({
       vec3 C=vec3(${f(meta.eyes.c[0][0])},${f(F_.eye.y)}*s,${f(F_.eye.z)}),rd=normalize(vL-vE),oc=vE-C;float bb=dot(oc,rd),h=bb*bb-dot(oc,oc)+${f(meta.eyes.r ** 2)};     // does the eye sit behind this spot? if not, this is the soft corner
       if(h<0.){base=shade=base*vec3(1.,.93,.89);}else{if(hole>fwidth(z)*1.2)discard;base=mix(base,vec3(.9,.9,.91),.6);shade=base;}}
     float ea=clamp(e,-1.02,1.14),kk=max(1.-ea*ea,0.);float uu=tilt-.0006+${f(F_.eye.open)}*op*pow(kk,.62)-.0030*(1.-min(op,1.))*kk;uu=max(uu,tilt-.0008-.0036*pow(kk,.8));if(e>1.)uu+=(e-1.)*-.004;
-    if(e>-1.04&&e<1.16)ink=max(ink,pen(abs(z-uu-.0002),.00058*(1.+.5*side)*(.5+.6*smoothstep(-1.,.4,e))*smoothstep(1.16,.8,e)));
+    if(e>-1.04&&e<1.16)ink=max(ink,pen(abs(z-uu-.0002),.00058*(1.+.5*side)*(.5+.6*smoothstep(-1.,.4,e))*smoothstep(1.16,.8,e)*smoothstep(-1.,-.84,e)));
     if(abs(e-.15)<.62)ink=max(ink,.75*pen(abs(z-(tilt-.0010-.0036*pow(max(k,0.),.8))),.00015*(1.-abs(e-.15)/.62)));
     // nose
     float zn=q.z-${f(F_.nose.z)};vec2 a=vec2(y-${f(F_.nose.y)},zn);float arc=.0010*(1.-pow(a.x/.0027,2.));if(abs(a.x)<.0029)ink=max(ink,pen(abs(a.y-arc),.00058*(1.-.6*abs(a.x)/.0029)));
@@ -107,11 +107,11 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
     vec3 P=vP*(c==0?vec3(1.15,1.15,.38):vec3(1.));float big=fbm(P*26.),mid=fbm(P*70.+5.),fine=n3(P*700.);
     float d=dot(n,light)+(big-.5)*.22+(mid-.5)*.12;              // light falls smoothly; the noise only frays the edge of a wash
     vec3 base,shade;float cut=.12,ink=0.,gran=.05,soft=.07,hat=0.;
-    if(c==0){base=${col('cloth', 0)};shade=${col('cloth', 1)};cut=.16;gran=.02;ink=smoothstep(.60,.40,lum)*.9*(1.-smoothstep(.245,.255,vP.z)*step(length(vP.xy+vec2(.01,0.)),.085));soft=.10;
+    if(c==0){base=${col('cloth', 0)};shade=${col('cloth', 1)};cut=.16;gran=.02;ink=smoothstep(.60,.40,lum)*.9*(1.-smoothstep(.245,.255,vP.z)*step(length(vP.xy+vec2(.01,0.)),.085));soft=.10;if(vP.z>.262){ink=max(ink,pen(abs(vB-.0062-(mid-.5)*.0008),.00028)*.85);ink=max(ink,pen(vB,.00035));}      // the collar: its edge and the seam along it
       float a=vP.z<.08&&abs(vP.y)<.17?atan(vP.y,vP.x)*.085:dot(vP,vec3(.5,.62,.6));float cell=a*330.+n3(vP*40.)*1.6;hat=smoothstep(.30,.16,abs(fract(cell)-.5)*1.6)*smoothstep(.50,.62,n3(vec3(floor(cell)*7.3,vP.z*26.,2.)))*smoothstep(.02,-.22,d-cut);}
-    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut-.24,mix(-.10,.55,smoothstep(.343,.361,vP.z))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095)*smoothstep(.3875,.3835,vP.z))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
-      if(c==1&&vB>8.){vec2 p=vec2((vP.x-(${f(F_.ear?.x ?? 0)})),vP.z-${f(F_.ear?.z ?? 0)})/${f(F_.ear?.height ?? 1)};cut=-9.;      // the ear: the fold along the rim and the shell
-        vec2 a=(p-vec2(.01,.06))/vec2(.16,.27),b=(p-vec2(.03,-.04))/vec2(.11,.16);ink=max(ink,pen(max(abs(length(a)-1.)*.18,max(.05-p.y,p.x-.13)),.011));ink=max(ink,pen(max(abs(length(b)-1.)*.12,p.x-.03),.011));
+    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut-.24,mix(-.10,.55,smoothstep(.343,.361,vP.z+(big-.5)*.030+(mid-.5)*.010))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095)*smoothstep(.3875,.3835,vP.z))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
+      if(c==1&&vB>8.){vec2 p=vec2((vP.x-(${f(F_.ear?.x ?? 0)})),vP.z-${f(F_.ear?.z ?? 0)})/${f(F_.ear?.height ?? 1)};cut=-9.;float ew=smoothstep(.25,.5,abs(vW.y));      // the ear: the fold along the rim and the shell
+        vec2 a=(p-vec2(.01,.06))/vec2(.16,.27),b=(p-vec2(.03,-.04))/vec2(.11,.16);ink=max(ink,pen(max(abs(length(a)-1.)*.18,max(.05-p.y,p.x-.13)),.011)*ew);ink=max(ink,pen(max(abs(length(b)-1.)*.12,p.x-.03),.011)*ew);
         base=mix(base,shade,.55*smoothstep(.17,.05,length((p-vec2(.03,-.05))*vec2(1.3,1.))));shade=base;}
       if(c==1&&vB<8.)ink=smoothstep(.50,.34,lum)*(vP.z>.29?0.:1.)*.9;
       if(c==1&&vP.x>.015&&vP.z>.362&&vP.z<.440&&abs(vP.y)<.0365){ink=0.;face(vP,base,shade,ink,n);}
@@ -120,11 +120,11 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
         if(vP.x>-.01&&vP.z<.3385&&vP.z>.322)ink=max(ink,.85*pen(seg(vec2(abs(vP.y),vP.z),vec2(.0140,.3375),vec2(.0098,.3245)),.00020));}        // two strokes on the neck
     }
     else if(c==2){base=${col('hair', 0)};shade=${col('hair', 1)};cut=.16;gran=.07;soft=.12;
-      float gv=vB+(mid-.5)*.5,groove=smoothstep(.15,1.3,gv);d-=groove*.55-.12*smoothstep(-.2,-1.2,gv);     // paint gathers in the grooves between the locks
+      float gv=vB+(mid-.5)*.5,groove=.35*smoothstep(.15,1.3,gv)+.65*smoothstep(.62,.80,gv);d-=groove*.55-.12*smoothstep(-.2,-1.2,gv);     // paint gathers in the grooves between the locks
       float gl=max(length(vec2(length(dFdx(vS)),length(dFdy(vS)))),1e-5),far=length(vS)/gl,deep=smoothstep(.0,.55,vB+(n3(vP*24.+3.)-.5)*.35);          // one stroke along the bottom of a groove, thicker where it is deep
       float w1=penW*(.16+.46*deep);ink=smoothstep(w1+.6,w1-.6,far)*smoothstep(.02,.16,deep)*smoothstep(.0,.0016,gl/max(penW,1.))*.94;
       float v=big+.25*(mid-.5);base=mix(base,${col('hair', 2)},smoothstep(.46,.60,v)*.8);base=mix(base,${col('hair', 3)},smoothstep(.42,.32,v)*.5);
-      shade=mix(shade,${col('hair', 4)},smoothstep(.5,1.5,gv)*.9);float inner=smoothstep(.051,.045,length(vP.xy+vec2(.018,0.))+(mid-.5)*.012+(big-.5)*.014-clamp(vB,-1.,2.)*.004)*smoothstep(.412,.398,vP.z);base=mix(base,${col('hair', 4)}*1.35,inner*.85);shade=mix(shade,${col('hair', 4)},inner);      /* the hair against the neck lies in the dark */
+      shade=mix(shade,${col('hair', 4)},(.35*smoothstep(.5,1.5,gv)+.55*smoothstep(1.02,1.18,gv)));float inner=smoothstep(.0492,.0472,length(vP.xy+vec2(.018,0.))+(mid-.5)*.012+(big-.5)*.014-clamp(vB,-1.,2.)*.004)*smoothstep(.412,.398,vP.z);base=mix(base,${col('hair', 4)}*1.35,inner*.85);shade=mix(shade,${col('hair', 4)},inner);      /* the hair against the neck lies in the dark */
       if(back>0.){base=mix(base,${col('hair', 4)}*1.25,back);shade=mix(shade,${col('hair', 4)},back);ink*=1.-back;}}      // the inside of the hair
     else if(c==7){eyeball(base,shade,ink);cut=-9.;gran=0.;n=vec3(0.,.3,.95);}
     else if(c==3){base=${col('belt', 0)};shade=${col('belt', 1)};gran=.08;if(lum>.5)base=${col('buckle')};}
@@ -144,6 +144,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
       float v=min(seg(p,vec2(-.0095,.3),vec2(.0012,.246)),seg(p,vec2(.012,.3),vec2(.0012,.246)));
       ink=max(smoothstep(.00072,.00048,s),smoothstep(.00045,.00022,v));}
     o0=vec4(col,1.-ink);if(c==1)n=normalize(mix(n,vec3(0.,0.,1.),smoothstep(.386,.380,vP.z)*smoothstep(.016,.010,vP.x)*smoothstep(.318,.326,vP.z)));      // the neck stays one surface: no line inside it
+    if(c==1)calm=max(calm,vB>8.?1.:smoothstep(.040,.012,vP.x)*smoothstep(.366,.380,vP.z)*smoothstep(.440,.418,vP.z));      // the ear grows out of the cheek: no seam
     n=normalize(mix(n,vec3(0.,0.,1.),calm));
     o1=vec4(n.xy*.5+.5,(c==7||c==1?1.:vC)/8.+.0625,1.);}`,
 })

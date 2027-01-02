@@ -68,7 +68,7 @@ if SP.get('sideburn'):                                 # what was hair there lie
 if SP.get('temple'):                                   # skin that flares out beside the eye, under the hair, is laid flat
     sk=np.zeros(N,bool);sk[t[cls==1].ravel()]=1;q=SP['temple'];y_=np.abs(v[:,1]);k=ss((.024-v[:,0])/.006)*ss((v[:,2]-.402)/.006)*ss((.432-v[:,2])/.006)*sk;v=v.copy();v[:,1]-=np.sign(v[:,1])*np.maximum(y_-q,0)*.85*k
 if SP.get('hair_fuller'):                              # more hair at the sides and at the back, as far as it stands off the head
-    hh=np.zeros(N,bool);hh[t[cls==2].ravel()]=1;hh[t[cls!=2].ravel()]=0;q=SP['hair_fuller'];k=ss((np.abs(v[:,1])-.038)/.022)*ss((v[:,2]-.345)/.03)*ss((.468-v[:,2])/.03);b_=ss((-.030-v[:,0])/.03)*ss((.480-v[:,2])/.03);v=v.copy();v[hh,1]+=(np.sign(v[:,1])*k*q['sides'])[hh];v[hh,0]-=(b_*q['back'])[hh]
+    hh=np.zeros(N,bool);hh[t[cls==2].ravel()]=1;hh[t[cls!=2].ravel()]=0;q=SP['hair_fuller'];k=ss((np.abs(v[:,1])-.038)/.022)*ss((v[:,2]-.345)/.03)*ss((.468-v[:,2])/.03);b_=ss((-.030-v[:,0])/.03)*ss((.450-v[:,2])/.035);v=v.copy();v[hh,1]+=(np.sign(v[:,1])*k*q['sides'])[hh];v[hh,0]-=(b_*q['back'])[hh]
 relax(cls==0,40)
 eA=Es[1:][same];be=eA[(cls[A]!=cls[B])&((cls[A]==2)|(cls[B]==2)|((np.minimum(cls[A],cls[B])==0)&(np.maximum(cls[A],cls[B])==1)&(v[eA[:,0],2]>.30)))]
 bs=np.zeros(N,bool);bs[be.ravel()]=1;v0=v.copy();M_=coo_matrix((np.ones(2*len(be)),(np.r_[be[:,0],be[:,1]],np.r_[be[:,1],be[:,0]])),shape=(N,N)).tocsr();g_=np.asarray(M_.sum(1)).ravel()
@@ -217,7 +217,7 @@ ER=CFG['face'].get('ear') or {};ev=np.zeros((0,3));en=ev;et_=np.zeros((0,3),int)
 if 'height' in ER:
     h_=ER['height'];o_=np.hypot((v[:,0]-ER['x']+.001)/(h_*.46),(v[:,2]-ER['z'])/(h_*.58));m_=np.zeros(N,bool);m_[np.r_[si,hi_]]=1;flat=ER['y']-.004+.16*(v[:,0]-ER['x']);y_=np.abs(v[:,1])
     sk_=np.isin(np.arange(N),si);m_&=(y_>flat)&(y_<ER['y']+.45*h_)&(o_<1.5);k_=ss((1.5-o_)/.35)*m_*np.where(sk_,1,o_<1.05);v=v.copy();v[:,1]-=np.sign(v[:,1])*(y_-flat)*k_;print('old ear pressed flat',int((k_>.5).sum()))
-    Q=np.load('ear.npz');q=Q['v']*h_;fl=np.radians(ER.get('flare',20));hx=.30*h_;x_=q[:,0]-hx;q=np.stack([hx+x_*np.cos(fl)+q[:,1]*np.sin(fl),q[:,1]*np.cos(fl)-x_*np.sin(fl),q[:,2]],1)+[ER['x'],ER['y'],ER['z']];rm_=Q['rim']**2;q[:,1]=q[:,1]*(1-rm_)+rm_*(ER['y']-.008)
+    Q=np.load('ear.npz');q=Q['v']*h_*[ER.get('wide',1),1,1];fl=np.radians(ER.get('flare',20));hx=.30*h_*ER.get('wide',1);x_=q[:,0]-hx;q=np.stack([hx+x_*np.cos(fl)+q[:,1]*np.sin(fl),q[:,1]*np.cos(fl)-x_*np.sin(fl),q[:,2]],1)+[ER['x'],ER['y'],ER['z']];rm_=Q['rim']**2;q[:,1]=q[:,1]*(1-rm_)+rm_*(ER['y']-.008)
     et_=Q['t'];en=np.zeros_like(q);g_=np.cross(q[et_[:,1]]-q[et_[:,0]],q[et_[:,2]]-q[et_[:,0]]);[np.add.at(en,et_[:,k_],g_) for k_ in range(3)];en/=np.maximum(np.linalg.norm(en,axis=1),1e-12)[:,None]
     ev=np.r_[q,q*[1,-1,1]];en=np.r_[en,en*[1,-1,1]];et_=np.r_[et_,et_[:,::-1]+len(q)]
 # two loose eyeballs behind the lids; the skin round the opening is laid over the ball
@@ -235,7 +235,8 @@ bv=np.concatenate([EB['v']*Rb+c_ for c_ in ec]);bn_=np.concatenate([EB['v']]*2);
 v=np.r_[v,cav,hv0,hR,bv,nv,ev];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],bn_,nn,en];b5=len(v)-len(ev);b3=b5-len(nv);b4=b3-len(bv);n2=len(v)-N
 nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,bt+b4,et_+b5,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht),5),np.full(len(bt),7),np.full(len(et_),1),np.full(len(ntk),1)]
 t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)];ct_=(cls==1)&(np.abs(v[t].mean(1)[:,2]-.345)<.02);uv[-len(ntk)-len(et_):]=uv[np.where(ct_)[0][0]].mean(0)
-idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[b5:]=9;border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
+idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[b5:]=9;ce_=np.unique(t[:len(t)-len(nt)][cls[:len(t)-len(nt)]==0]);rb_=np.intersect1d(ce_,np.unique(t[:len(t)-len(nt)][cls[:len(t)-len(nt)]==1]));rb_=rb_[(v[rb_,2]>.262)&(np.abs(v[rb_,1])<.09)];border[ce_]=np.minimum(1,cKDTree(v[rb_]).query(v[ce_])[0])*(1 if len(rb_) else 9);      # for cloth: the way to the neckline
+border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
 fi0,Dm=FC['fi'],FD;loc=-np.ones(len(v),int);loc[fi0]=np.arange(len(fi0));mu,ml=Dm[:,loc[seam[:,0]]],Dm[:,loc[seam[:,1]]]
 Dm=np.concatenate([Dm]+[mu*(1-x)+ml*x for x in k],1);loc[base:b1]=len(fi0)+np.arange(b1-base)
 # unindex by (vertex, uv, class)
