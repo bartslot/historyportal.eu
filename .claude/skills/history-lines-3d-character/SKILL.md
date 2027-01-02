@@ -102,7 +102,8 @@ Look at `review/beside-the-sheet.jpg` first, then the expressions, then wind, ha
 **The list loop** (bart's way of working, 2 Jan): send ChatGPT the picture with the drawing above and ours below, and ask for
 50 to 100 exact changes, each with place, what is wrong, direction and amount, plus a score for likeness and drawn look.
 Tell it what is already decided, or it will undo it. Check every item against the picture, do the right ones, send the
-new picture in a fresh conversation, and repeat until the list is under 10. Marco: 66, 15, 22, 10, 11. The
+new picture in a fresh conversation, and repeat until the list is under 10. Marco: 66, 15, 22, 10, 11, 17, 11; of the last
+two lists 3 and 0 were right. Lay the ink of the drawing over our picture to check: when nothing on the list survives that, stop. The
 number goes up and down and about half the items are wrong, so measure each one and also look for what it missed.
 
 **Stray black marks.** Paint each kind of line its own colour for one picture (the last lines of `viewer/main.js`: `inn`,
