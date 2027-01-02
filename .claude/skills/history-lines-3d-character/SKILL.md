@@ -62,7 +62,8 @@ facing +X. Every other number is in those units, so most of Marco's values are a
 6. `face`: eyes, brows, nose, mouth, ear curl (`ear`) and the height of the pen line under the jaw (`jaw_line`).
    `eye.radius` sizes the loose eyeball. `split.sideburn` is where the hair ends at the ear.
    `ear` with a `height` swaps Tripo's ears, which are half hair, for the MakeHuman pair: `x`, `y`, `z` is the middle, `flare`
-   how far it stands out in degrees. `split.front_lock` lays a lock that stands off the forehead closer to it,
+   how far it stands out in degrees, `wide` its width from the side. Hair that runs through the shell is left out and the
+   hair behind it lies in shade. `split.front_lock` lays a lock that stands off the forehead closer to it,
    `temple` flattens skin that sticks out beside the eye, `hair_fuller` adds hair at the sides and the back.
 7. `compare`: squares on the sheet and matching cameras. Put the camera far away with a small `fov`, as a drawing has no
    perspective, and give the head the same size as in the drawing. A wrong scale here makes every comparison wrong.
@@ -101,8 +102,12 @@ Look at `review/beside-the-sheet.jpg` first, then the expressions, then wind, ha
 **The list loop** (bart's way of working, 2 Jan): send ChatGPT the picture with the drawing above and ours below, and ask for
 50 to 100 exact changes, each with place, what is wrong, direction and amount, plus a score for likeness and drawn look.
 Tell it what is already decided, or it will undo it. Check every item against the picture, do the right ones, send the
-new picture in a fresh conversation, and repeat until the list is under 10. Marco: 66, 15, 22, 10. The
+new picture in a fresh conversation, and repeat until the list is under 10. Marco: 66, 15, 22, 10, 11. The
 number goes up and down and about half the items are wrong, so measure each one and also look for what it missed.
+
+**Stray black marks.** Paint each kind of line its own colour for one picture (the last lines of `viewer/main.js`: `inn`,
+`conc`, `chin`, `drawn`) before you change anything; it shows at once which rule draws the mark. The neck line came from the
+jaw rule, the mark by the eye was a gap beside the eyeball. Look close up, in wind, from both sides: the still views hide them.
 
 ### 7. Finish
 
