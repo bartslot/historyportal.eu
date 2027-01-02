@@ -43,6 +43,57 @@ Best: the composition from the air, the warm restrained colours, the line work o
 - The named view `court` still ends up inside a wall when I set it from the plan's numbers. It may be my way of setting it.
 - Numbers before this check were from Chrome; these are from Brave.
 
+# Check 70, the rest (65a92878c)
+
+Brave, on the charger, headless and muted. Pictures: `sheet-rest.webp`.
+
+## Right
+- **Venice's colour:** the sea is one colour at 200 and 400 m, in four directions, and the same by all three routes (far map, Florence, Venice to Rome and back). The layer colours are identical too.
+- **The line in the sea at Constantinople is gone.** None in Carthage, Alexandria, Hormuz or Venice either, from 300 m. Shores, ships and houses stand right on the rebuilt ground.
+- **Babylon's court from 30 m:** the washes are round now.
+- **Baghdad's towers:** the mats read as cloth on posts now, not as tables.
+- **Walls and towers** in Constantinople, Carthage, Cairo, Cordoba and Babylon, 36 usable pictures of 40: no floating tower, no gap, no loose battlement. (Baghdad has one gap, see above.)
+- **All 13 towns:** nothing missing in the start views, one stack each, no page errors. Chrome could not be checked: it is no longer on this Mac.
+- **Rome over a slow line:** longest stop 43 to 45 ms in four runs. The second pause did not come, so there is no trace of it. It came on battery before.
+
+## Wrong
+1. **Babylon's start view, the right wall:** the pen lines of the battlements run down into the wall below them, and the wall's top edge has no line (1180 to 1672, 185 to 370).
+2. **A needle on Carthage's horizon,** seen from the harbour wall looking west: one steep smooth spike. It is not a mountain shape.
+3. **Cairo's citadel:** the stones in the walls are higher than wide, as if the pattern were turned a quarter. The ground there is a smooth wash without any pen.
+
+## Could be better
+- **Fields from 30 m** (Baghdad, Cordoba, Carthage, Babylon): one flat colour with almost no pen, and the houses between them are blocks without doors. From 90 and 200 m they work and I saw no repeat.
+- **Venice from 400 m, west and east:** the land turns from cream to yellow along a straight line, where the town's box ends.
+- **From 300 m the painted hills float:** between the ground and the hills lies a plain band with two hard edges, in all five towns with rebuilt terrain.
+- **Cairo:** a lone tree in the fields is bigger than the houses next to it.
+- Three towns log "a bad ground height", cut to 60 m: Constantinople, Cairo, Florence. I saw nothing wrong in the pictures.
+
+## Frame time at the start view (ms, middle / p95, Brave)
+rome 14.0/16.0, paris 14.0/14.3, venice 12.8/13.3, alexandria 11.9/14.6, babylon 12.1/12.5, **baghdad 17.3/18.0**, cairo 12.8/13.5, carthage 12.4/14.6, constantinople 14.7/15.7, cordoba 13.8/16.2, florence 13.5/13.7, hormuz 12.7/13.1, isfahan 13.8/14.1.
+Check 65 was Chrome, mostly 1 to 2 ms lower, so do not compare them directly. Baghdad stands out by 2.6 ms.
+
+## Memory (MB, all processes that count; Brave)
+| flight | at rest | highest | after |
+|---|---|---|---|
+| Rome to Paris | 3156, 2841, 3234 | 4743, 4232, 4666 | 3919, 3025, 3497 |
+| Rome to Baghdad | 2871 | 4521 | 3104 |
+
+Middle 4666, against one Brave run of 4010 in check 68. That may be the newer Brave or the freshly started Mac; I have not compared with the old build.
+
+## Astra, one picture at a time (start views)
+| town | mark | three places that look most computer-made |
+|---|---|---|
+| Cairo | 8 | (814, 391) the mosque's arches and battlements too even; (1125, 616) wooden windows all alike; (790, 773) camel and figures look pasted in |
+| Constantinople | 7 | (1430, 720) roof tiles; (930, 650) paving too regular; (1190, 300) cypresses alike |
+| Venice | 7 | (1325, 430) windows and shutters; (575, 375) the bridge's railings; (1200, 690) paving and figures |
+| Babylon | 6 | (1270, 520) brick courses of the right wall; (780, 300) gate too symmetrical; (1030, 700) stall and figures |
+| Carthage | 6 | (780, 330) the roofs in a band, all alike; (1120, 620) the water's streaks; (850, 120) clouds too smooth |
+
+Her marks move by about a point between runs.
+
+## Uncertain
+- Four wall pictures came out from 1.7 km up. At those spots I jumped before the ground height had loaded. I take it as a fault of my way of jumping, and left them out.
+
 ---
 
 ## Check 70 of the 3D cities: first part
