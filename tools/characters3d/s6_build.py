@@ -5,6 +5,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra,connected_components
 FC=np.load('face.npz');d=FC;v,t,uv=d['v'].astype('f8'),d['t'],d['uv'];T=cv2.imread('tex.png')[:,:,::-1].astype('f4');Tb=cv2.medianBlur(T.astype('u1'),9).astype('f4')
 H,W=T.shape[:2];N=len(v)
+ss=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
 def samp(c):return Tb[np.clip(((1-c[:,1])*H).astype(int),0,H-1),np.clip((c[:,0]*W).astype(int),0,W-1)]
 col=np.median([samp(uv.mean(1))]+[samp((uv.mean(1)+uv[:,k])/2) for k in range(3)],0)
 c=v[t].mean(1);mx=col.max(1);sat=(mx-col.min(1))/np.maximum(mx,1)
@@ -42,8 +43,12 @@ for k in range(5):  # specks take the class around them
 print('classes',np.bincount(cls,minlength=6))
 col3=(cls==2)&(zc<SP['hair_ends'])&(c[:,0]>.0);cls[col3]=0
 vz=np.clip((zc-.246)/.054,0,1);lc=SP['lacing']&(np.abs(c[:,1])<.022)&(zc<.300)&(zc>.240)&(c[:,0]>.0);cls[lc]=np.where((c[lc,1]>.0012-.0107*vz[lc])&(c[lc,1]<.0012+.0108*vz[lc])&(zc[lc]>.2465),1,0)
+if SP.get('front_lock'):                               # a lock that stands off the forehead is laid closer to it
+    q=SP['front_lock'];k=np.clip((v[:,2]-q['above'])/.012,0,1)*(1-q['keep']);v=v.copy();v[:,0]-=np.maximum(v[:,0]-q['from'],0)*k
 if SP.get('sideburn'):                                 # the hair before the ear ends in a point instead of a block
     q=np.array(SP['sideburn']);c_=v[t].mean(1);sbn=((cls==2)&(c_[:,0]>q[0][0])&(c_[:,0]<q[1][0]+.004)&(np.abs(c_[:,1])<.042)&(c_[:,2]>q[0][1]-.008)&(c_[:,2]<np.interp(c_[:,0],q[:,0],q[:,1])));cls[sbn]=1
+if 'height' in (CFG['face'].get('ear') or {}):         # bits of hair before the ear are cheek, bits of skin behind it are hair
+    q=CFG['face']['ear'];c_=v[t].mean(1);y_=np.abs(c_[:,1]);h_=q['height'];cls[(cls==2)&(c_[:,0]>q['x']-.1*h_)&(np.abs(c_[:,2]-q['z']+.12*h_)<.42*h_)&(y_<q['y']+.25*h_)]=1;cls[(cls==1)&(c_[:,0]<q['x']-.3*h_)&(c_[:,2]>q['z']-.4*h_)&(c_[:,2]<q['z']+h_)&(y_>.03)]=2
 rag=(cls==2)&(zc<.3385-.35*np.maximum(.012-c[:,0],0))&(c[:,0]>-.012);from scipy.spatial import cKDTree as KT_
 lum_=col.mean(1);oth=(cls<2)&(zc>.29)&(zc<.37);ni_=np.where(oth&~rag&(lum_>150))[0];ni_=ni_[KT_(c[ni_]).query(c[rag])[1]];cls[rag]=cls[ni_];uv=uv.copy();uv[rag]=uv[ni_];print('collar',rag.sum())
 # Tripo raised the drawn outline into a rim: relax cloth and hands (Taubin, keeps the volume)
@@ -133,13 +138,16 @@ gr=Xa*(gr*Xa).sum(1)[:,None];gr=sm(gr,2)*.01        # points to the groove from 
 from scipy.spatial import cKDTree
 border[~hv]=np.minimum(1,cKDTree(v[hd]).query(v[~hv])[0])
 print('groove',np.round(np.percentile(cav_,[5,25,50,75,90,97])*1000,2))
-strand=np.zeros((N,3));strand[hd]=gr;border[hd]=cav_*1000
+kt_=cKDTree(v);vh_=Nh;oc_=np.mean([kt_.query(v[hd]+vh_*r_)[0]<.5*r_ for r_ in(.007,.011,.016,.023)],0)      # how deep a spot lies under other hair
+m_=coo_matrix((np.ones(2*len(eu)),(np.r_[eu[:,0],eu[:,1]],np.r_[eu[:,1],eu[:,0]])),shape=(N,N)).tocsr()[hd][:,hd];g_=np.maximum(np.asarray(m_.sum(1)).ravel(),1)
+for _ in range(12):oc_=.4*oc_+.6*(m_@oc_)/g_
+print('under other hair',np.percentile(oc_,[25,50,75,90,97]).round(2))
+strand=np.zeros((N,3));strand[hd]=gr;border[hd]=cav_*1000+1.7*ss((oc_-.45)/.4)
 # skin each hair vertex to the four nearest lock segments; roots and the skin edge stay put
 idx=np.zeros((N,4),int);w=np.zeros((N,4));hid=np.where(hv)[0];P=v[hid]
 S=chains[:,:-1].reshape(-1,3);D=(chains[:,1:]-chains[:,:-1]).reshape(-1,3)
 u=np.clip(((P[:,None]-S)*D).sum(2)/(D**2).sum(1),0,1);dist=np.linalg.norm(P[:,None]-(S+u[...,None]*D),axis=2)
 near=np.argsort(dist,1)[:,:4];dd=np.take_along_axis(dist,near,1);ww=1/(dd+.004)**3;ww/=ww.sum(1,keepdims=True)
-ss=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
 gg=np.where(np.isfinite(g[hid]),g[hid],0);free=ss((gg-.035)/.09)*ss(ge[hid]/.012+.0)
 idx[hid]=near;w[hid]=ww*free[:,None]
 # smooth weights over the surface so locks do not tear
@@ -200,6 +208,14 @@ vn[si]=vn[si]*(1-aw[:,None])+ur*aw[:,None];vn[si]/=np.linalg.norm(vn[si],axis=1)
 print('neck joined',int((aw>.5).sum()),'moved at most',round(float(np.abs(q_).max()),4))
 nv=np.stack([-.02+nr*np.cos(ang),nr*np.sin(ang),np.repeat(nz[:,None],na,1)],-1).reshape(-1,3);nn=np.stack([np.cos(ang),np.sin(ang),0*ang],1);nn=np.tile(nn,(len(nz),1))
 q0=(np.arange(len(nz)-1)[:,None]*na+np.arange(na)).ravel();q1=(np.arange(len(nz)-1)[:,None]*na+(np.arange(na)+1)%na).ravel();ntk=np.r_[np.c_[q0,q1,q1+na],np.c_[q0,q1+na,q0+na]]
+# ears: Tripo's are half hair. They are pressed flat and a well formed pair (MakeHuman, CC0) takes their place
+ER=CFG['face'].get('ear') or {};ev=np.zeros((0,3));en=ev;et_=np.zeros((0,3),int)
+if 'height' in ER:
+    h_=ER['height'];o_=np.hypot((v[:,0]-ER['x']+.001)/(h_*.46),(v[:,2]-ER['z'])/(h_*.58));m_=np.zeros(N,bool);m_[np.r_[si,hi_]]=1;flat=ER['y']-.004+.16*(v[:,0]-ER['x']);y_=np.abs(v[:,1])
+    sk_=np.isin(np.arange(N),si);m_&=(y_>flat)&(y_<ER['y']+.45*h_)&(o_<1.5);k_=ss((1.5-o_)/.35)*m_*np.where(sk_,1,o_<1.05);v=v.copy();v[:,1]-=np.sign(v[:,1])*(y_-flat)*k_;print('old ear pressed flat',int((k_>.5).sum()))
+    Q=np.load('ear.npz');q=Q['v']*h_;fl=np.radians(ER.get('flare',20));hx=.30*h_;x_=q[:,0]-hx;q=np.stack([hx+x_*np.cos(fl)+q[:,1]*np.sin(fl),q[:,1]*np.cos(fl)-x_*np.sin(fl),q[:,2]],1)+[ER['x'],ER['y'],ER['z']];rm_=Q['rim']**2;q[:,1]=q[:,1]*(1-rm_)+rm_*(ER['y']-.008)
+    et_=Q['t'];en=np.zeros_like(q);g_=np.cross(q[et_[:,1]]-q[et_[:,0]],q[et_[:,2]]-q[et_[:,0]]);[np.add.at(en,et_[:,k_],g_) for k_ in range(3)];en/=np.maximum(np.linalg.norm(en,axis=1),1e-12)[:,None]
+    ev=np.r_[q,q*[1,-1,1]];en=np.r_[en,en*[1,-1,1]];et_=np.r_[et_,et_[:,::-1]+len(q)]
 # two loose eyeballs behind the lids; the skin round the opening is laid over the ball
 E=CFG['face']['eye'];EB=np.load('eyeball.npz');Rb=E['radius'];zone=np.zeros(N);ec=[]
 for s_ in(1,-1):
@@ -212,10 +228,10 @@ for s_ in(1,-1):
     v=ce+dv/dl[:,None]*nl[:,None];vn=vn*(1-.8*ww[:,None])+.8*ww[:,None]*dv/dl[:,None];zone=np.maximum(zone,ww);print('eye',s_,'centre',ce.round(4),'lids moved at most',round(float(np.abs(nl-dl).max()),4))
 vn/=np.maximum(np.linalg.norm(vn,axis=1),1e-9)[:,None];FD=FC['D']*(1-zone[FC['fi']])[None,:,None] if len(FC['fi'])<=N else FC['D']
 bv=np.concatenate([EB['v']*Rb+c_ for c_ in ec]);bn_=np.concatenate([EB['v']]*2);bt=np.r_[EB['t'],EB['t']+len(EB['v'])]
-v=np.r_[v,cav,hv0,hR,bv,nv];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],bn_,nn];b4=len(v)-len(nv)-len(bv);n2=len(v)-N;b3=len(v)-len(nv)
-nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,bt+b4,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht),5),np.full(len(bt),7),np.full(len(ntk),1)]
-t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)];ct_=(cls==1)&(np.abs(v[t].mean(1)[:,2]-.345)<.02);uv[-len(ntk):]=uv[np.where(ct_)[0][0]].mean(0)
-idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
+v=np.r_[v,cav,hv0,hR,bv,nv,ev];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],bn_,nn,en];b5=len(v)-len(ev);b3=b5-len(nv);b4=b3-len(bv);n2=len(v)-N
+nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,bt+b4,et_+b5,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht),5),np.full(len(bt),7),np.full(len(et_),1),np.full(len(ntk),1)]
+t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)];ct_=(cls==1)&(np.abs(v[t].mean(1)[:,2]-.345)<.02);uv[-len(ntk)-len(et_):]=uv[np.where(ct_)[0][0]].mean(0)
+idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[b5:]=9;border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
 fi0,Dm=FC['fi'],FD;loc=-np.ones(len(v),int);loc[fi0]=np.arange(len(fi0));mu,ml=Dm[:,loc[seam[:,0]]],Dm[:,loc[seam[:,1]]]
 Dm=np.concatenate([Dm]+[mu*(1-x)+ml*x for x in k],1);loc[base:b1]=len(fi0)+np.arange(b1-base)
 # unindex by (vertex, uv, class)

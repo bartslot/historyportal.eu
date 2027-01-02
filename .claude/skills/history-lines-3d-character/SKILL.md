@@ -61,6 +61,8 @@ facing +X. Every other number is in those units, so most of Marco's values are a
    prints how far the profile is still off.
 6. `face`: eyes, brows, nose, mouth, ear curl (`ear`) and the height of the pen line under the jaw (`jaw_line`).
    `eye.radius` sizes the loose eyeball. `split.sideburn` is where the hair ends at the ear.
+   `ear` with a `height` swaps Tripo's ears, which are half hair, for the MakeHuman pair: `x`, `y`, `z` is the middle, `flare`
+   how far it stands out in degrees. `split.front_lock` lays a lock that stands off the forehead closer to it.
 7. `compare`: squares on the sheet and matching cameras. Put the camera far away with a small `fov`, as a drawing has no
    perspective, and give the head the same size as in the drawing. A wrong scale here makes every comparison wrong.
 

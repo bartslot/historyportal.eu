@@ -77,23 +77,25 @@ const paint = new THREE.ShaderMaterial({
     base=mix(vec3(.995,.99,.98),vec3(.80,.83,.88),smoothstep(.0022,.0006,up-(vL.z-${f(F_.eye.z)}))*.75);
     float d=acos(clamp(q.x,-1.,1.))*${f(meta.eyes.r)},R=${f(F_.iris)};float iris=pen(d,R);base=mix(base,mix(${col('iris', 0)},${col('iris', 1)},smoothstep(-.2,.2,q.z)),iris);
     ink=max(pen(d,R*.5),pen(abs(d-R+.0002),.0003));float hi=pen(length((w.yz-vec2(-.0012*s,.0013)/${f(meta.eyes.r)}))*${f(meta.eyes.r)},.00085);base=mix(base,vec3(1.),hi);shade=base;ink*=1.-hi;}
+  float calm=0.;
   void face(vec3 q,inout vec3 base,inout vec3 shade,inout float ink,inout vec3 n){
     float s=q.y<0.?-1.:1.,y=q.y*s,z=q.z-${f(F_.eye.z)};vec2 j=vec2(n3(q*300.)-.5,n3(q*300.+5.)-.5)*.00035;j*=1.-.65*smoothstep(.0085,.0065,abs(z+.0005));y+=j.x;z+=j.y;
-    float u=(y-${f(F_.eye.y)});                                              // from the pupil, outwards
+    float side=smoothstep(.72,.98,cdir.y*s);float u=(y-${f(F_.eye.y)});u*=u>0.?1.-.33*side:1.;z*=1.-.2*side;   /* from the side the opening reads wider and taller, as it is drawn */                                             // from the pupil, outwards
     // brow: blunt near the nose, thin at the temple
-    float t=(u-(${f(F_.brow.start)}))/${f(F_.brow.length)};if(t>-.02&&t<1.){float top=mix(${f(F_.brow.top[0])},${f(F_.brow.top[1])},pow(max(t,0.),4.6))+${f(F_.brow.arch[0])}*sin(t*2.7),bot=mix(${f(F_.brow.bottom[0])},${f(F_.brow.bottom[1])},pow(max(t,0.),2.2))+${f(F_.brow.arch[1])}*sin(t*2.55);
+    float t=(u-(${f(F_.brow.start)}))/(${f(F_.brow.length)}*(1.-.2*side));if(t>-.02&&t<1.){float top=mix(${f(F_.brow.top[0])},${f(F_.brow.top[1])},pow(max(t,0.),4.6))+${f(F_.brow.arch[0])}*sin(t*2.7),bot=mix(${f(F_.brow.bottom[0])},${f(F_.brow.bottom[1])},pow(max(t,0.),2.2))+${f(F_.brow.arch[1])}*sin(t*2.55);
       ink=max(ink,pen(max(z-top,bot-z),0.)*step(0.,t+.01));}
-    float so=smoothstep(2.3,1.5,length(vec2(u/${f(F_.eye.half)},z/.0065)));n=normalize(mix(n,normalize(vec3(n.x*.2,n.y*.2+.25,1.)),.85*so));shade=mix(shade,base,so);      // no shadows pooled in the eye socket
+    calm=side*smoothstep(3.4,2.6,length(vec2(u/${f(F_.eye.half)},z/.0065)));float so=smoothstep(mix(2.3,3.6,side),1.5,length(vec2(u/${f(F_.eye.half)},z/.0065)));n=normalize(mix(n,normalize(vec3(n.x*.2,n.y*.2+.25,1.)),.85*so));shade=mix(shade,base,so);      // no shadows pooled in the eye socket
     // eye: an opening in the skin between the lids; the eyeball is a loose ball behind it
     float op=s>0.?lid.x:lid.y,e=u/${f(F_.eye.half)};float k=1.-e*e;float tilt=.0005*e;
     float up,lo;lids(e,op,up,lo);float hole=min(up-z,z-lo);if(abs(e)<1.&&hole>0.&&up-lo>.0002){
       vec3 C=vec3(${f(meta.eyes.c[0][0])},${f(F_.eye.y)}*s,${f(F_.eye.z)}),rd=normalize(vL-vE),oc=vE-C;float bb=dot(oc,rd),h=bb*bb-dot(oc,oc)+${f(meta.eyes.r ** 2)};     // does the eye sit behind this spot? if not, this is the soft corner
       if(h<0.){base=shade=base*vec3(1.,.93,.89);}else{if(hole>fwidth(z)*1.2)discard;base=mix(base,vec3(.9,.9,.91),.6);shade=base;}}
     float ea=clamp(e,-1.02,1.14),kk=max(1.-ea*ea,0.);float uu=tilt-.0006+${f(F_.eye.open)}*op*pow(kk,.62)-.0030*(1.-min(op,1.))*kk;uu=max(uu,tilt-.0008-.0036*pow(kk,.8));if(e>1.)uu+=(e-1.)*-.004;
-    if(e>-1.04&&e<1.16)ink=max(ink,pen(abs(z-uu-.0002),.00058*(.5+.6*smoothstep(-1.,.4,e))*smoothstep(1.16,.8,e)));
+    if(e>-1.04&&e<1.16)ink=max(ink,pen(abs(z-uu-.0002),.00058*(1.+.5*side)*(.5+.6*smoothstep(-1.,.4,e))*smoothstep(1.16,.8,e)));
     if(abs(e-.15)<.62)ink=max(ink,.75*pen(abs(z-(tilt-.0010-.0036*pow(max(k,0.),.8))),.00015*(1.-abs(e-.15)/.62)));
     // nose
     float zn=q.z-${f(F_.nose.z)};vec2 a=vec2(y-${f(F_.nose.y)},zn);float arc=.0010*(1.-pow(a.x/.0027,2.));if(abs(a.x)<.0029)ink=max(ink,pen(abs(a.y-arc),.00058*(1.-.6*abs(a.x)/.0029)));
+    if(q.y>0.){float m=min(seg(vec2(q.y,q.z),vec2(.0092,.4178),vec2(.0076,.4120)),min(seg(vec2(q.y,q.z),vec2(.0076,.4120),vec2(.0078,.4060)),seg(vec2(q.y,q.z),vec2(.0078,.4060),vec2(.0084,.4035))));ink=max(ink,pen(m,.00022*smoothstep(.4180,.4120,q.z)*smoothstep(.4030,.4080,q.z))*smoothstep(.20,.08,abs(cdir.y)));}      // one side of the nose, seen from the front
     // mouth: the line sits on the cut between the lips
     float my=q.y/${f(F_.mouth.half)},zm=q.z-(${f(F_.mouth.z)}+.0005*exp(-my*my*9.)*(1.-.9*exp(-my*my*90.))-.0009*my*my);if(abs(my)<1.02)ink=max(ink,pen(abs(zm),.00026+.0002*max(1.-my*my,0.))*smoothstep(1.02,.98,abs(my)));
     if(abs(q.y)<.0046)ink=max(ink,pen(abs(q.z-${f(F_.mouth.z - .0065)}+.0003*my),.00028*(1.-abs(q.y)/.0050)));
@@ -105,11 +107,13 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
     vec3 P=vP*(c==0?vec3(1.15,1.15,.38):vec3(1.));float big=fbm(P*26.),mid=fbm(P*70.+5.),fine=n3(P*700.);
     float d=dot(n,light)+(big-.5)*.22+(mid-.5)*.12;              // light falls smoothly; the noise only frays the edge of a wash
     vec3 base,shade;float cut=.12,ink=0.,gran=.05,soft=.07,hat=0.;
-    if(c==0){base=${col('cloth', 0)};shade=${col('cloth', 1)};cut=.16;gran=.02;ink=smoothstep(.60,.40,lum)*.9;soft=.10;
+    if(c==0){base=${col('cloth', 0)};shade=${col('cloth', 1)};cut=.16;gran=.02;ink=smoothstep(.60,.40,lum)*.9*(1.-smoothstep(.245,.255,vP.z)*step(length(vP.xy+vec2(.01,0.)),.085));soft=.10;
       float a=vP.z<.08&&abs(vP.y)<.17?atan(vP.y,vP.x)*.085:dot(vP,vec3(.5,.62,.6));float cell=a*330.+n3(vP*40.)*1.6;hat=smoothstep(.30,.16,abs(fract(cell)-.5)*1.6)*smoothstep(.50,.62,n3(vec3(floor(cell)*7.3,vP.z*26.,2.)))*smoothstep(.02,-.22,d-cut);}
-    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut,mix(-.10,.55,smoothstep(.333,.353,vP.z))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
-      if(c==1)ink=smoothstep(.50,.34,lum)*(vP.z>.33?0.:1.)*.9;
-      if(c==1&&${!!F_.ear}&&abs(vP.y)>.026&&vP.x<.004){vec2 p=vP.xz-vec2(${f(F_.ear?.x ?? 0)},${f(F_.ear?.z ?? 0)});ink=max(ink,.9*pen(min(min(seg(p,vec2(.0034,.0052),vec2(-.0004,.0058)),seg(p,vec2(-.0004,.0058),vec2(-.0026,.0024))),min(seg(p,vec2(-.0026,.0024),vec2(-.0010,-.0016)),seg(p,vec2(-.0010,-.0016),vec2(.0016,-.0030)))),.00028));}
+    else if(c==1||c==5){base=${col('skin', 0)};shade=${col('skin', 1)};cut=-.34;gran=.03;soft=.17;d-=(big-.5)*.17;if(c==1)cut=mix(cut-.24,mix(-.10,.55,smoothstep(.333,.353,vP.z))+.9*smoothstep(.352,.366,vP.z),${F_.jaw_line ? `max(smoothstep(.0,.0016,jawz(vP.x)-vP.z+(mid-.5)*.002),step(abs(vP.y),.0325)*step(vP.x,.0095)*smoothstep(.3875,.3835,vP.z))*smoothstep(.058,.046,vP.x)` : `smoothstep(.366,.350,vP.z)*smoothstep(.052,.036,vP.x)`});
+      if(c==1&&vB>8.){vec2 p=vec2((vP.x-(${f(F_.ear?.x ?? 0)})),vP.z-${f(F_.ear?.z ?? 0)})/${f(F_.ear?.height ?? 1)};cut=-9.;      // the ear: the fold along the rim and the shell
+        vec2 a=(p-vec2(.01,.06))/vec2(.16,.27),b=(p-vec2(.03,-.04))/vec2(.11,.16);ink=max(ink,pen(max(abs(length(a)-1.)*.18,max(.05-p.y,p.x-.13)),.011));ink=max(ink,pen(max(abs(length(b)-1.)*.12,p.x-.03),.011));
+        base=mix(base,shade,.55*smoothstep(.17,.05,length((p-vec2(.03,-.05))*vec2(1.3,1.))));shade=base;}
+      if(c==1&&vB<8.)ink=smoothstep(.50,.34,lum)*(vP.z>.29?0.:1.)*.9;
       if(c==1&&vP.x>.015&&vP.z>.362&&vP.z<.440&&abs(vP.y)<.0365){ink=0.;face(vP,base,shade,ink,n);}
       if(c==1){float jl=1.,jn=0.;${(F_.jaw_line || []).slice(1).map((b, i) => `{float d=seg(vP.xz,vec2(${f(F_.jaw_line[i][0])},${f(F_.jaw_line[i][1])}),vec2(${f(b[0])},${f(b[1])}));jl=min(jl,d);}`).join('')}
         if(abs(vP.y)>.010&&jl<.01)ink=max(ink,pen(jl,mix(.00022,.00085,smoothstep(.006,.045,vP.x))*smoothstep(.010,.016,abs(vP.y))*smoothstep(.12,.35,cdir.y*sign(vP.y))-.0002*(1.-smoothstep(.12,.35,cdir.y*sign(vP.y)))));      // the jaw, up to the ear
@@ -117,7 +121,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
     }
     else if(c==2){base=${col('hair', 0)};shade=${col('hair', 1)};cut=.16;gran=.07;soft=.12;
       float gv=vB+(mid-.5)*.5,groove=smoothstep(.15,1.3,gv);d-=groove*.55-.12*smoothstep(-.2,-1.2,gv);     // paint gathers in the grooves between the locks
-      float gl=max(length(vec2(length(dFdx(vS)),length(dFdy(vS)))),1e-5),far=length(vS)/gl,deep=smoothstep(.06,.70,vB+(n3(vP*24.+3.)-.5)*.35);          // one stroke along the bottom of a groove, thicker where it is deep
+      float gl=max(length(vec2(length(dFdx(vS)),length(dFdy(vS)))),1e-5),far=length(vS)/gl,deep=smoothstep(.0,.55,vB+(n3(vP*24.+3.)-.5)*.35);          // one stroke along the bottom of a groove, thicker where it is deep
       float w1=penW*(.16+.46*deep);ink=smoothstep(w1+.6,w1-.6,far)*smoothstep(.02,.16,deep)*smoothstep(.0,.0016,gl/max(penW,1.))*.94;
       float v=big+.25*(mid-.5);base=mix(base,${col('hair', 2)},smoothstep(.46,.60,v)*.8);base=mix(base,${col('hair', 3)},smoothstep(.42,.32,v)*.5);
       shade=mix(shade,${col('hair', 4)},smoothstep(.5,1.5,gv)*.9);if(back>0.){base=mix(base,${col('hair', 4)}*1.25,back);shade=mix(shade,${col('hair', 4)},back);ink*=1.-back;}}      // the inside of the hair
@@ -139,6 +143,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
       float v=min(seg(p,vec2(-.0095,.3),vec2(.0012,.246)),seg(p,vec2(.012,.3),vec2(.0012,.246)));
       ink=max(smoothstep(.00072,.00048,s),smoothstep(.00045,.00022,v));}
     o0=vec4(col,1.-ink);if(c==1)n=normalize(mix(n,vec3(0.,0.,1.),smoothstep(.386,.380,vP.z)*smoothstep(.016,.010,vP.x)*smoothstep(.318,.326,vP.z)));      // the neck stays one surface: no line inside it
+    n=normalize(mix(n,vec3(0.,0.,1.),calm));
     o1=vec4(n.xy*.5+.5,(c==7||c==1?1.:vC)/8.+.0625,1.);}`,
 })
 const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false
