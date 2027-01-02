@@ -5,7 +5,7 @@ description: Make a 3D character in the History Lines look (thin pen lines, wate
 
 # A 3D character in the History Lines look
 
-Worked out on Marco Polo, 25 to 30 December 2026. Everything that differs per character is in one settings file,
+Worked out on Marco Polo, 25 December 2026 to 2 January 2027. Everything that differs per character is in one settings file,
 `tools/characters3d/characters/<name>.json`. The scripts do the rest and are the same for everyone.
 
 **Tried so far:** Marco, and a copy of him at another size, direction and in other colours. Not tried yet: a beard,
@@ -56,8 +56,13 @@ facing +X. Every other number is in those units, so most of Marco's values are a
    Hair has five: base, shadow, pale patch, darker patch, deep groove.
 4. `landmarks`: run `python3 landmarks.py model.blend` in the work folder and click the listed points on the two pictures,
    in the order of `standard-head.json` (run it on `mpfb.blend` to see them there). These decide whether expressions land.
-5. `sculpt`: profile and jaw width **measured** on the large head drawing, not judged by eye.
-6. `face`: place and size of the drawn eyes, brows, nose and mouth. `compare`: squares on the sheet and matching cameras.
+5. `sculpt`: the profile line and the jaw width at each height, **traced** on the large head drawing, not judged by eye.
+   `jaw_soft` rounds the jaw without shrinking it, `face_width` and `neck_width` narrow the whole face or neck. The step
+   prints how far the profile is still off.
+6. `face`: eyes, brows, nose, mouth, ear curl (`ear`) and the height of the pen line under the jaw (`jaw_line`).
+   `eye.radius` sizes the loose eyeball. `split.sideburn` is where the hair ends at the ear.
+7. `compare`: squares on the sheet and matching cameras. Put the camera far away with a small `fov`, as a drawing has no
+   perspective, and give the head the same size as in the drawing. A wrong scale here makes every comparison wrong.
 
 ### 5. Run it
 
@@ -81,9 +86,19 @@ Look at `review/beside-the-sheet.jpg` first, then the expressions, then wind, ha
   of the figure. Never thicker than on `history-lines-references/approved-ship-spyglass.png`.
 - **Shading.** One soft second wash, pigment in the grooves, light hatching. Blotches of noise look like a computer.
   Hair: few long strokes that follow the lock. Many even strokes look like wood.
-- **Eyes** have whites, in every view, also from the side.
+- **No line may cut the face** (bart, 2 Jan: "it's cut"). Face and neck are one surface with one shading. Turn him in the wind
+  and look at the throat and behind the ear.
+- **Eyes** are open lids with a separate eyeball behind them (bart, 2 Jan), never an eye painted on the face. They have
+  whites in every view, also from the side.
+- **Hair lines** only run in the grooves between locks, never across a lock.
+- **Jaw soft, nose, upper lip and chin with real curves**, as on the sheet.
 - Measure before you change a face. ChatGPT's advice on proportions was wrong half the time (it said to narrow a jaw that
   was already too narrow); its eye for what looks odd is good. Have it look before bart does.
+
+**The list loop** (bart's way of working, 2 Jan): send ChatGPT the picture with the drawing above and ours below, and ask for
+50 to 100 exact changes, each with place, what is wrong, direction and amount, plus a score for likeness and drawn look.
+Tell it what is already decided, or it will undo it. Check every item against the picture, do the right ones, send the
+new picture in a fresh conversation, and repeat until the list is under 10. Marco: 66, then 15.
 
 ### 7. Finish
 

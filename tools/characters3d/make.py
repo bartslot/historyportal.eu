@@ -51,8 +51,8 @@ def ok_expr():
 
 def ok_build():
     m = json.load(open(W / 'model.json'))
-    n = np.bincount(np.frombuffer(open(W / 'model.bin', 'rb').read(), 'u1', m['at']['cls'][1], m['at']['cls'][0]), minlength=7)
-    names = ['cloth', 'skin', 'hair', 'belt', 'leather', 'hands', 'mouth']; print('             ', dict(zip(names, n.tolist())))
+    n = np.bincount(np.frombuffer(open(W / 'model.bin', 'rb').read(), 'u1', m['at']['cls'][1], m['at']['cls'][0]), minlength=8)
+    names = ['cloth', 'skin', 'hair', 'belt', 'leather', 'hands', 'mouth', 'eyeballs']; print('             ', dict(zip(names, n.tolist())))
     if n[2] < 3000: stop('almost no hair found: check split.rules')
     if not 12 <= len(m['chains']) <= 60: stop(f"{len(m['chains'])} locks of hair; expected 12 to 60")
 
@@ -60,7 +60,7 @@ def ok_build():
 py = sys.executable
 fit = W / 'import-settings.json'; now = json.dumps({'fit': C['fit'], 'triangles': C['triangles']}, sort_keys=True)
 if not fit.exists() or fit.read_text() != now: fit.write_text(now)       # the slow import runs again only when these change
-step('body', [py, HERE / 'standard_body.py', BODY], [BODY], ['mpfb.blend', 'mpfb.npz'])
+step('body', [py, HERE / 'standard_body.py', BODY], [BODY], ['mpfb.blend', 'mpfb.npz', 'eyeball.npz'])
 step('import', [py, HERE / 's2_import.py', MODEL], [MODEL, fit, HERE / 's2_import.py'], ['model.blend', 'mesh0.npz', 'tex.png'], ok_import)
 step('sculpt', [py, HERE / 's3_sculpt.py'], ['mesh0.npz', CH, HERE / 's3_sculpt.py'], ['mesh.npz', 'sculpted.blend'])
 step('expressions', [py, HERE / 's4_expressions.py'], ['mesh.npz', 'mpfb.npz', HERE / 's4_expressions.py', HERE / 'standard-head.json'], ['face.npz'], ok_expr)
@@ -90,7 +90,7 @@ one = one.replace('<script type="module">', f'<script type="text/plain" id="b">{
 R = W / 'review'; R.mkdir(exist_ok=True); T = W / 'shots'; shutil.rmtree(T, ignore_errors=True); T.mkdir()
 face = [[.44, .12, .375], [0, 0, .375]]; J = [dict(at=[.1], wind=0, w=560, h=560, cam=face, face=e, out=f'{T}/e{k}') for k, e in enumerate(['calm', 'joy', 'wonder', 'fear', 'sadness', 'anger'])]
 J += [dict(at=[1.2, 2.6], dir=172, wind=.9, w=560, h=560, shot='bust', out=f'{T}/w'), dict(at=[0], wind=0, w=560, h=560, shot='hand', out=f'{T}/hand'), dict(at=[0], wind=0, w=560, h=560, shot='full', out=f'{T}/full')]
-pairs = C['compare']['pairs']; J += [dict(at=[0], wind=0, w=560, h=560, cam=p['camera'], face='calm', out=f'{T}/c{k}') for k, p in enumerate(pairs)]
+pairs = C['compare']['pairs']; J += [dict(at=[0], wind=0, w=560, h=560, cam=p['camera'], fov=p.get('fov', 24), face='calm', out=f'{T}/c{k}') for k, p in enumerate(pairs)]
 P = [subprocess.Popen(['node', 'shot.cjs', json.dumps(J[k::3])], cwd=V, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for k in range(3)]
 bad = [l for p in P for l in p.communicate()[0].split('\n') if l and 'ms/frame' not in l and 'Driver' not in l]
 if bad: stop('the drawing code complains: ' + bad[0])

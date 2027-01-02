@@ -42,6 +42,8 @@ for k in range(5):  # specks take the class around them
 print('classes',np.bincount(cls,minlength=6))
 col3=(cls==2)&(zc<SP['hair_ends'])&(c[:,0]>.0);cls[col3]=0
 vz=np.clip((zc-.246)/.054,0,1);lc=SP['lacing']&(np.abs(c[:,1])<.022)&(zc<.300)&(zc>.240)&(c[:,0]>.0);cls[lc]=np.where((c[lc,1]>.0012-.0107*vz[lc])&(c[lc,1]<.0012+.0108*vz[lc])&(zc[lc]>.2465),1,0)
+if SP.get('sideburn'):                                 # the hair before the ear ends in a point instead of a block
+    q=np.array(SP['sideburn']);c_=v[t].mean(1);sbn=((cls==2)&(c_[:,0]>q[0][0])&(c_[:,0]<q[1][0]+.004)&(np.abs(c_[:,1])<.042)&(c_[:,2]>q[0][1]-.008)&(c_[:,2]<np.interp(c_[:,0],q[:,0],q[:,1])));cls[sbn]=1
 rag=(cls==2)&(zc<.3385-.35*np.maximum(.012-c[:,0],0))&(c[:,0]>-.012);from scipy.spatial import cKDTree as KT_
 lum_=col.mean(1);oth=(cls<2)&(zc>.29)&(zc<.37);ni_=np.where(oth&~rag&(lum_>150))[0];ni_=ni_[KT_(c[ni_]).query(c[rag])[1]];cls[rag]=cls[ni_];uv=uv.copy();uv[rag]=uv[ni_];print('collar',rag.sum())
 # Tripo raised the drawn outline into a rim: relax cloth and hands (Taubin, keeps the volume)
@@ -52,6 +54,12 @@ def relax(sel,it):
     for _ in range(it):
         for lam in(.6,-.62):
             q=v+lam*((M@v)/np.maximum(dg,1)-v);v=np.where(vs[:,None],q,v)
+if SP.get('sideburn'):                                 # what was hair there lies flat on the cheek
+    ee=np.unique(Es,axis=0);M=coo_matrix((np.ones(2*len(ee)),(np.r_[ee[:,0],ee[:,1]],np.r_[ee[:,1],ee[:,0]])),shape=(N,N)).tocsr();dg=np.asarray(M.sum(1)).ravel()[:,None]
+    sk=np.zeros(N,bool);sk[t[cls==1].ravel()]=1;sk[t[cls!=1].ravel()]=0;wb=np.zeros(N);wb[t[sbn].ravel()]=1
+    for _ in range(6):wb=np.maximum(wb,.85*(M@wb)/dg[:,0])
+    wb=(np.clip(wb*2.2,0,1)*sk)[:,None]
+    for _ in range(60):v=v+.7*wb*((M@v)/np.maximum(dg,1)-v)
 relax(cls==0,40)
 eA=Es[1:][same];be=eA[(cls[A]!=cls[B])&((cls[A]==2)|(cls[B]==2)|((np.minimum(cls[A],cls[B])==0)&(np.maximum(cls[A],cls[B])==1)&(v[eA[:,0],2]>.30)))]
 bs=np.zeros(N,bool);bs[be.ravel()]=1;v0=v.copy();M_=coo_matrix((np.ones(2*len(be)),(np.r_[be[:,0],be[:,1]],np.r_[be[:,1],be[:,0]])),shape=(N,N)).tocsr();g_=np.asarray(M_.sum(1)).ravel()
@@ -99,29 +107,33 @@ q2=np.sort(dl,1);border=np.full(N,1.);border[hd]=np.where(g[hd]>.085,(q2[:,1]-q2
 Q=v[hd];A_,B_=paths[:,:-1],paths[:,1:];dv_=B_-A_;tt=np.clip(((Q[:,None,None]-A_[None])*dv_[None]).sum(-1)/((dv_**2).sum(-1)[None]+1e-12),0,1);dd_=np.linalg.norm(Q[:,None,None]-(A_[None]+dv_[None]*tt[...,None]),axis=-1)
 lk=dl.argmin(1);ds=dd_[np.arange(len(Q)),lk];sg_=ds.argmin(1);ta=tt[np.arange(len(Q)),lk,sg_];T_=dv_[lk,sg_];T_/=np.linalg.norm(T_,axis=1)[:,None]+1e-12
 pp=A_[lk,sg_]+dv_[lk,sg_]*ta[:,None];O_=pp-np.array([-.02,0,.385]);O_-=T_*(O_*T_).sum(1)[:,None];O_/=np.linalg.norm(O_,axis=1)[:,None]+1e-9;Bn=np.cross(T_,O_);off=((Q-pp)*Bn).sum(1);al=(sg_+ta)/23
-# pen strokes that follow the hair: a stripe pattern on the surface (Knoeppel et al. 2015), one phase per vertex
-from scipy.sparse import diags,csr_matrix
-from scipy.sparse.linalg import eigsh
+# pen strokes that follow the hair: they run along the bottom of the grooves between the locks, so they can only go where the shape goes
+from scipy.sparse import csr_matrix
 loc_=-np.ones(N,int);loc_[hd]=np.arange(len(hd));he=e[hv[e[:,0]]&hv[e[:,1]]];a_,b_=loc_[he[:,0]],loc_[he[:,1]];nh=len(hd)
 W=csr_matrix((np.ones(2*len(a_)),(np.r_[a_,b_],np.r_[b_,a_])),shape=(nh,nh));dg=np.maximum(np.asarray(W.sum(1)).ravel(),1)
 fn_=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]);vn_=np.zeros((N,3));[np.add.at(vn_,t[:,k],fn_) for k in range(3)];Nh=vn_[hd];Nh/=np.linalg.norm(Nh,axis=1)[:,None]+1e-15;Tt=T_.copy()
-for _ in range(14):
-    Tt=.4*Tt+.6*(W@Tt)/dg[:,None];Tt-=Nh*(Tt*Nh).sum(1)[:,None];Tt/=np.linalg.norm(Tt,axis=1)[:,None]+1e-9
-Bn=np.cross(Nh,Tt);E_=Q[b_]-Q[a_];PER=.0125;om=2*np.pi/PER*.5*((Bn[a_]*E_).sum(1)+(Bn[b_]*E_).sum(1));we=1/(np.linalg.norm(E_,axis=1)+1e-4)*1e-3
-print('hair edge',np.median(np.linalg.norm(E_,axis=1)),'max phase step',np.percentile(np.abs(om),99))
-C_=csr_matrix((np.r_[-we*np.exp(1j*om),-we*np.exp(-1j*om)],(np.r_[b_,a_],np.r_[a_,b_])),shape=(nh,nh));A_=C_+diags(np.bincount(np.r_[a_,b_],np.r_[we,we],nh)+1e-9)
-lam,X=eigsh(A_.tocsc(),k=1,sigma=-1e-4,v0=np.ones(nh,complex));zz=X[:,0]
-for _ in range(40):                                   # spread it evenly, so no region is left without strokes
-    zz=zz/(np.abs(zz)+1e-9);zz=-(C_@zz)
-zz/=np.abs(zz)+1e-12
-from scipy.spatial import cKDTree
-border[~hv]=np.minimum(1,cKDTree(v[hd]).query(v[~hv])[0])
+# which way the hair runs is read off its own shape: a lock is a ridge, bent across and straight along
 S_=Q.copy()                                          # how deep a point lies in the groove between two locks
 for _ in range(22):S_=.3*S_+.7*(W@S_)/dg[:,None]
 cav_=((S_-Q)*Nh).sum(1)
 for _ in range(2):cav_=.5*cav_+.5*(W@cav_)/dg
+Ns=Nh.copy()
+for _ in range(3):Ns=.5*Ns+.5*(W@Ns)/dg[:,None]
+Ns/=np.linalg.norm(Ns,axis=1)[:,None]+1e-12;ed_=Q[b_]-Q[a_];el_=np.linalg.norm(ed_,axis=1)+1e-9;ed_/=el_[:,None];kp=((Ns[b_]-Ns[a_])*ed_).sum(1)/el_
+Kt=np.zeros((nh,3,3));o3=(ed_[:,:,None]*ed_[:,None])*kp[:,None,None];np.add.at(Kt,a_,o3);np.add.at(Kt,b_,o3);Kt/=dg[:,None,None]
+sm=lambda X,n:[X:=.4*X+.6*(W@X.reshape(nh,-1)).reshape(X.shape)/dg.reshape(-1,*[1]*(X.ndim-1)) for _ in range(n)][-1]
+Kt=sm(Kt,3);X1=np.cross(Ns,T_);X1/=np.linalg.norm(X1,axis=1)[:,None]+1e-9;X2=np.cross(Ns,X1)
+ka=np.einsum('ni,nij,nj->n',X1,Kt,X1);kb=np.einsum('ni,nij,nj->n',X1,Kt,X2);kc=np.einsum('ni,nij,nj->n',X2,Kt,X2);th=.5*np.arctan2(2*kb,ka-kc);h_=np.sqrt(((ka-kc)/2)**2+kb**2);m_=(ka+kc)/2
+al_=np.where(np.abs(m_+h_)>=np.abs(m_-h_),th+np.pi/2,th);run=X1*np.cos(al_)[:,None]+X2*np.sin(al_)[:,None];cf=np.clip(np.abs(np.abs(m_+h_)-np.abs(m_-h_))/40,0,1)
+St=(run[:,:,None]*run[:,None])*cf[:,None,None]+(T_[:,:,None]*T_[:,None])*.05;St=sm(St,10);_,ev_=np.linalg.eigh(St);Tt=ev_[:,:,2];Tt-=Ns*(Tt*Ns).sum(1)[:,None];Tt/=np.linalg.norm(Tt,axis=1)[:,None]+1e-9
+Xa=np.cross(Ns,Tt)                                   # across the lock
+for _ in range(7):cav_=.5*cav_+.5*(W@cav_)/dg
+dc=(cav_[b_]-cav_[a_])*1000/el_;gr=np.zeros((nh,3));np.add.at(gr,a_,ed_*dc[:,None]);np.add.at(gr,b_,ed_*dc[:,None]);gr*=2/dg[:,None]
+gr=Xa*(gr*Xa).sum(1)[:,None];gr=sm(gr,2)*.01        # points to the groove from both sides, nothing at its bottom
+from scipy.spatial import cKDTree
+border[~hv]=np.minimum(1,cKDTree(v[hd]).query(v[~hv])[0])
 print('groove',np.round(np.percentile(cav_,[5,25,50,75,90,97])*1000,2))
-strand=np.zeros((N,3));strand[hd]=np.c_[zz.real,zz.imag,cav_*1000]
+strand=np.zeros((N,3));strand[hd]=gr;border[hd]=cav_*1000
 # skin each hair vertex to the four nearest lock segments; roots and the skin edge stay put
 idx=np.zeros((N,4),int);w=np.zeros((N,4));hid=np.where(hv)[0];P=v[hid]
 S=chains[:,:-1].reshape(-1,3);D=(chains[:,1:]-chains[:,:-1]).reshape(-1,3)
@@ -159,21 +171,52 @@ for r in range(R-1):
         a0,b0=base+r*ns+i,base+(r+1)*ns+i;ct+=[[a0,b0,a0+1],[a0+1,b0,b0+1]]
 hv0,ht=HN['v'],HN['t'];hR=hv0*[1,-1,1];hn=np.zeros_like(hv0);q=np.cross(hv0[ht[:,1]]-hv0[ht[:,0]],hv0[ht[:,2]]-hv0[ht[:,0]]);[np.add.at(hn,ht[:,k_],q) for k_ in range(3)];hn/=np.maximum(np.linalg.norm(hn,axis=1),1e-12)[:,None]
 b1=base+len(cav);b2=b1+len(hv0)
-# a neck under the hair, so the hair can lift off it
-nz,na=np.linspace(.322,.402,15),48;ang=np.arange(na)*2*np.pi/na;sk=np.unique(t[cls<=1]);sk=v[sk];sr=np.hypot(sk[:,0]+.02,sk[:,1]);sa=np.arctan2(sk[:,1],sk[:,0]+.02)
-nr=np.repeat(np.interp(nz,[.318,.332,.36,.402],[.037,.031,.030,.029])[:,None],na,1)
+# a neck under the hair, so the hair can lift off it. It takes over the skin where Tripo's neck stops at the hair:
+# same width, same surface, so no edge shows
+nz,na=np.linspace(.322,.402,21),64;ang=np.arange(na)*2*np.pi/na;rad=lambda p:np.hypot(p[:,0]+.02,p[:,1]);th_=lambda p:np.arctan2(p[:,1],p[:,0]+.02)
+si=np.unique(t[cls==1]);hi_=np.unique(t[cls==2]);ci=np.unique(t[cls==0]);rim=np.intersect1d(si,hi_);rim=rim[v[rim,2]<.385];dr=cKDTree(v[rim]).query(v[si])[0]
+inn=v[si[dr>.009]];ins=v[np.r_[ci,hi_]];nr=np.zeros((len(nz),na));back=np.interp(nz,[.322,.34,.37,.402],[.036,.032,.031,.030])*CFG["sculpt"].get("neck_width",1)
+near=lambda p,z_,a_,da,dz=.004:(np.abs(p[:,2]-z_)<dz)&(np.abs((th_(p)-a_+np.pi)%(2*np.pi)-np.pi)<da)
+for i_,z_ in enumerate(nz):
+    kn=[(np.pi,back[i_])]
+    for a_ in ang:
+        q_=near(inn,z_,a_,.09)
+        if q_.any() and z_<.366:kn.append((a_,np.median(rad(inn[q_]))))
+    kn=np.array(sorted(kn));nr[i_]=np.interp(ang,kn[:,0],kn[:,1],period=2*np.pi) if z_<.366 else back[i_]
+for _ in range(6):
+    nr=.5*nr+.25*(np.roll(nr,1,1)+np.roll(nr,-1,1));nr[1:-1]=.5*nr[1:-1]+.25*(nr[2:]+nr[:-2])
 for i_,z_ in enumerate(nz):
     for k_,a_ in enumerate(ang):
-        q_=(np.abs(sk[:,2]-z_)<.004)&(np.abs((sa-a_+np.pi)%(2*np.pi)-np.pi)<.16)
-        if q_.any():nr[i_,k_]=min(nr[i_,k_],sr[q_].min()-.0008)
-for _ in range(2):nr=np.minimum(nr,.5*nr+.25*(np.roll(nr,1,1)+np.roll(nr,-1,1)))
+        q_=near(ins,z_,a_,.07) if z_>.338 else near(ins,z_,a_,.17,.007)
+        if q_.any():nr[i_,k_]=min(nr[i_,k_],max(.024 if z_>.338 else .012,rad(ins[q_]).min()-(.0008 if z_>.338 else .0025)))
+from scipy.interpolate import RegularGridInterpolator
+NR=RegularGridInterpolator((nz,np.r_[ang,2*np.pi]),np.c_[nr,nr[:,:1]],bounds_error=False,fill_value=None)
+sv=v[si];aw=ss((.020-dr)/.014)*ss((.368-sv[:,2])/.010)*ss((sv[:,2]-.318)/.006);r0=rad(sv);r1=NR(np.c_[np.clip(sv[:,2],nz[0],nz[-1]),th_(sv)%(2*np.pi)])+.0003
+zw=ss((.372-sv[:,2])/.010)*ss((sv[:,2]-.318)/.006)*ss((.022-sv[:,0])/.010);q_=np.clip(r1-r0,-.016,.0015)*aw;q_=np.where(r1-r0-q_>0,q_+(r1-r0-q_)*zw*(r1-r0<.012),q_);aw=np.maximum(aw,zw*ss(1.5-np.abs(r1-r0-q_)/.004));ur=np.c_[np.cos(th_(sv)),np.sin(th_(sv)),0*r0];v=v.copy();v[si]=sv+ur*q_[:,None];vn=vn.copy();vn[si]=vn[si]*(1-aw[:,None])+ur*aw[:,None];vn[si]/=np.linalg.norm(vn[si],axis=1)[:,None]
+nk=np.zeros(N,bool);nk[si]=1;nw=np.zeros(N);nw[si]=np.maximum(ss((.366-sv[:,2])/.012)*ss((sv[:,2]-.316)/.01),ss((sv[:,2]-.366)/.008)*ss((.43-sv[:,2])/.008)*ss((np.abs(sv[:,1])-.021)/.006)*ss((sv[:,0]-.004)/.006));Mn=coo_matrix((np.ones(2*len(eu)),(np.r_[eu[:,0],eu[:,1]],np.r_[eu[:,1],eu[:,0]])),shape=(N,N)).tocsr().multiply(nk[None]).tocsr();gn=np.maximum(np.asarray(Mn.sum(1)).ravel(),1)
+for _ in range(70):                                      # one calm wash over the joined neck
+    q0=vn*(1-.7*nw[:,None])+.7*nw[:,None]*(Mn@vn)/gn[:,None];vn=q0/np.maximum(np.linalg.norm(q0,axis=1),1e-9)[:,None]
+vn[si]=vn[si]*(1-aw[:,None])+ur*aw[:,None];vn[si]/=np.linalg.norm(vn[si],axis=1)[:,None]
+print('neck joined',int((aw>.5).sum()),'moved at most',round(float(np.abs(q_).max()),4))
 nv=np.stack([-.02+nr*np.cos(ang),nr*np.sin(ang),np.repeat(nz[:,None],na,1)],-1).reshape(-1,3);nn=np.stack([np.cos(ang),np.sin(ang),0*ang],1);nn=np.tile(nn,(len(nz),1))
 q0=(np.arange(len(nz)-1)[:,None]*na+np.arange(na)).ravel();q1=(np.arange(len(nz)-1)[:,None]*na+(np.arange(na)+1)%na).ravel();ntk=np.r_[np.c_[q0,q1,q1+na],np.c_[q0,q1+na,q0+na]]
-v=np.r_[v,cav,hv0,hR,nv];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],nn];n2=len(v)-N;b3=len(v)-len(nv)
-nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht)+len(ntk),5)]
-t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)]
+# two loose eyeballs behind the lids; the skin round the opening is laid over the ball
+E=CFG['face']['eye'];EB=np.load('eyeball.npz');Rb=E['radius'];zone=np.zeros(N);ec=[]
+for s_ in(1,-1):
+    u_,z_=v[:,1]*s_-E['y'],v[:,2]-E['z'];el=np.hypot(u_/E['half'],z_/.0062);face_=np.isin(np.arange(N),si)&(v[:,0]>.01)
+    # first a calm surface where Tripo modelled an eye, then the lids on the ball
+    fit_=face_&(el>1.15)&(el<2.1)&(u_>-.0125);B_=lambda a,b:np.stack([a*0+1,a,b,a*a,a*b,b*b,a**3,b**3],1);co=np.linalg.lstsq(B_(u_[fit_]*100,z_[fit_]*100),v[fit_,0],rcond=None)[0]
+    calm=face_&(el<1.5);xf=B_(u_[calm]*100,z_[calm]*100)@co;v=v.copy();q=ss((1.5-el[calm])/.45);dx=(xf-v[calm,0])*q;v[calm,0]+=dx
+    on=face_&(el<1.9);rim_=on&(el>.8)&(el<1.1);cx=np.percentile(v[rim_,0]-np.sqrt(np.maximum(Rb**2-u_[rim_]**2-z_[rim_]**2,0)),E.get('seat',50))-E.get('deep',.0006);ce=np.array([cx,E['y']*s_,E['z']]);ec.append(ce)
+    print('calm',np.abs(dx).max().round(4),end=' ');dv=v-ce;dl=np.linalg.norm(dv,axis=1);ww=np.where(on,ss((1.9-el)/.8),0);lid_=Rb+.0005;out_=np.where(on,np.maximum(dl,lid_),dl);nl=np.where(on,np.maximum(out_+np.clip(lid_-out_,-.007,0)*ww,lid_),dl)
+    v=ce+dv/dl[:,None]*nl[:,None];vn=vn*(1-.8*ww[:,None])+.8*ww[:,None]*dv/dl[:,None];zone=np.maximum(zone,ww);print('eye',s_,'centre',ce.round(4),'lids moved at most',round(float(np.abs(nl-dl).max()),4))
+vn/=np.maximum(np.linalg.norm(vn,axis=1),1e-9)[:,None];FD=FC['D']*(1-zone[FC['fi']])[None,:,None] if len(FC['fi'])<=N else FC['D']
+bv=np.concatenate([EB['v']*Rb+c_ for c_ in ec]);bn_=np.concatenate([EB['v']]*2);bt=np.r_[EB['t'],EB['t']+len(EB['v'])]
+v=np.r_[v,cav,hv0,hR,bv,nv];vn=np.r_[vn,cvn,hn,hn*[1,-1,1],bn_,nn];b4=len(v)-len(nv)-len(bv);n2=len(v)-N;b3=len(v)-len(nv)
+nt=np.r_[np.array(ct),ht+b1,ht[:,::-1]+b2,bt+b4,ntk+b3];ncl=np.r_[np.full(len(ct),6),np.full(2*len(ht),5),np.full(len(bt),7),np.full(len(ntk),1)]
+t=np.r_[t,nt];cls=np.r_[cls,ncl];uv=np.r_[uv,np.full((len(nt),3,2),.0)];ct_=(cls==1)&(np.abs(v[t].mean(1)[:,2]-.345)<.02);uv[-len(ntk):]=uv[np.where(ct_)[0][0]].mean(0)
 idx=np.r_[idx,np.zeros((n2,4),int)];w=np.r_[w,np.zeros((n2,4))];border=np.r_[border,np.ones(n2)];border[base:b1]=np.repeat(k,ns);strand=np.r_[strand,np.zeros((n2,3))]
-fi0,Dm=FC['fi'],FC['D'];loc=-np.ones(len(v),int);loc[fi0]=np.arange(len(fi0));mu,ml=Dm[:,loc[seam[:,0]]],Dm[:,loc[seam[:,1]]]
+fi0,Dm=FC['fi'],FD;loc=-np.ones(len(v),int);loc[fi0]=np.arange(len(fi0));mu,ml=Dm[:,loc[seam[:,0]]],Dm[:,loc[seam[:,1]]]
 Dm=np.concatenate([Dm]+[mu*(1-x)+ml*x for x in k],1);loc[base:b1]=len(fi0)+np.arange(b1-base)
 # unindex by (vertex, uv, class)
 key=np.c_[t.ravel(),np.round(uv.reshape(-1,2)*8192).astype(int),np.repeat(cls,3)];_,fi,ii=np.unique(key,axis=0,return_index=True,return_inverse=True);vi=t.ravel()[fi]
@@ -188,6 +231,6 @@ print('morph verts',len(mm),'tris',int(ftri.sum()))
 blob=b'';out['at']={}
 for n,a in bufs:
     blob+=b'\0'*(-len(blob)%4);out['at'][n]=[len(blob),int(a.size)];blob+=a.tobytes()
-open('model.bin','wb').write(blob);out.update(name=CFG['name'],paint=CFG['paint'],face=CFG['face'],views=CFG['views'],lacing=SP['lacing'],bytes=len(blob));json.dump(out,open('model.json','w'));print(out['n'],len(blob)/1e6)
+open('model.bin','wb').write(blob);out.update(name=CFG['name'],paint=CFG['paint'],face=CFG['face'],views=CFG['views'],eyes=dict(c=np.round(ec,5).tolist(),r=Rb),lacing=SP['lacing'],bytes=len(blob));json.dump(out,open('model.json','w'));print(out['n'],len(blob)/1e6)
 import os
 cv2.imwrite('tex.webp',T[:,:,::-1],[cv2.IMWRITE_WEBP_QUALITY,88]);print(os.path.getsize('tex.webp')/1e6)
