@@ -80,31 +80,35 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
       }
     }
   };
-  const merlons = (w, y, kind, c, th2 = 0.6) => {
+  const merlons = (w, y, type, c, th2 = 0.6) => {
+    // 'round-far': round close by, out of sight of the start view; from afar four points and no thickness (Baghdad's were 83,000 triangles)
+    const cheap = type === 'round-far' && !detail, kind = type === 'round-far' ? 'round' : type;
     // teeth along a parapet: a box each near (four faces), step: Mesopotamian and Mamluk stepped teeth, swallow: Ghibelline, else square
-    const pitch = kind === 'round' ? 5.4 : kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw = p * 0.55, great = kind === 'round', h0 = great ? 2.9 : kind === 'big' ? 1.9 : 1.1, plain = great || kind === 'big' || kind === 'square';
+    const pitch = kind === 'round' ? 5.4 : kind === 'big' ? 5 : 2.4, n = Math.max(1, Math.round(w.len / pitch)), p = w.len / n, tw0 = p * 0.55, great = kind === 'round', h0 = great ? 2.9 : kind === 'big' ? 1.9 : 1.1, great0 = great && !cheap, plain = great || kind === 'big' || kind === 'square';
     if (great) th2 = Math.max(th2, 1.5);   // great round battlements (Baghdad): blocks one sees the thickness of
     if (detail) S.ink(w.at(0, y, -th2), w.at(w.len, y, -th2), 'fine');   // their foot, seen from the roof side: without it the teeth were loose marks
     for (let i = 0; i < n; i++) {
       // laid by hand: a tooth stands a little lower or off its place, one in twenty-five has crumbled to half
       const at0 = w.at(p * (i + 0.5), 0), r1 = hash01(at0[0], at0[2], 61), r2 = hash01(at0[2], at0[0], 67);
-      const s = p * (i + 0.5) + (plain ? (r2 - 0.5) * p * 0.12 : 0), h = !plain ? h0 : h0 * (r1 > 0.96 ? 0.5 : 0.88 + 0.16 * r2);
+      const s = p * (i + 0.5) + (plain ? (r2 - 0.5) * p * (great ? 0.2 : 0.12) : 0), tw = tw0 * (great ? 0.88 + 0.26 * hash01(at0[0], at0[2], 71) : 1), h = !plain ? h0 : h0 * (r1 > 0.96 ? 0.5 : 0.88 + 0.16 * r2);
       const prof = kind === 'step' ? [[-tw / 2, 0], [-tw / 2, h * 0.5], [-tw / 5, h * 0.5], [-tw / 5, h], [tw / 5, h], [tw / 5, h * 0.5], [tw / 2, h * 0.5], [tw / 2, 0]]
         : kind === 'swallow' ? [[-tw / 2, 0], [-tw / 2, h * 1.2], [0, h * 0.75], [tw / 2, h * 1.2], [tw / 2, 0]]
-          : great ? [[-tw / 2, 0], [-tw / 2, h * 0.5], ...(detail ? [[-tw * 0.43, h * 0.75], [-tw * 0.25, h * 0.93], [0, h], [tw * 0.25, h * 0.93], [tw * 0.43, h * 0.75]] : [[-tw * 0.3, h * 0.92], [tw * 0.3, h * 0.92]]), [tw / 2, h * 0.5], [tw / 2, 0]]
-            : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
+          : great0 ? [[-tw / 2, 0], [-tw / 2, h * 0.5], ...(detail ? [[-tw * 0.43, h * 0.75], [-tw * 0.25, h * 0.93], [0, h], [tw * 0.25, h * 0.93], [tw * 0.43, h * 0.75]] : [[-tw * 0.32, h * 0.88], [0, h], [tw * 0.32, h * 0.88]]), [tw / 2, h * 0.5], [tw / 2, 0]]
+            : cheap ? [[-tw / 2, 0], [-tw * 0.36, h * 0.95], [tw * 0.36, h * 0.95], [tw / 2, 0]] : [[-tw / 2, 0], [-tw / 2, h], [tw / 2, h], [tw / 2, 0]];
       const front = prof.map(([u, v]) => w.at(s + u, y + v, 0)), back = prof.map(([u, v]) => w.at(s + u, y + v, -th2));
       const mid = w.at(s, y, 0), midB = w.at(s, y, -th2);
       S.fan([mid, ...front], w.out, c, w.sh);
       S.fan([midB, ...back], w.out.map((v) => -v), c, 0.3);
-      if (great) {   // all the way round: a light top, a side in the shade, the far edge in pen too
+      if (great0) {   // all the way round: a light top, a side in the shade, the far edge in pen too
         for (let k = 0; k + 1 < prof.length; k++) { const du = prof[k + 1][0] - prof[k][0], dv = prof[k + 1][1] - prof[k][1], l = Math.hypot(du, dv) || 1, side = Math.abs(dv) / l; S.quad(front[k], front[k + 1], back[k + 1], back[k], [(-dv / l) * w.dir[0], du / l, (-dv / l) * w.dir[2]], dim(c, side > 0.8 ? 0.8 : 1.03), side > 0.8 ? 0.55 : 0); }
-        S.loop(front, 'side', false); S.loop(back, 'fine', false);
-        for (const k of [1, prof.length - 2]) S.ink(front[k], back[k], 'fine');
+        S.loop(front, 'side', false);
+        if (detail) S.loop(back, 'fine', false);
+        if (detail) for (const k of [1, prof.length - 2]) S.ink(front[k], back[k], 'fine');
         continue;
       }
       if (detail) for (let k = 1; k + 2 < prof.length; k++) if (Math.abs(prof[k][1] - prof[k + 1][1]) < 0.01 || kind === 'swallow') S.quad(front[k], front[k + 1], back[k + 1], back[k], UP, c, 0);
       if (detail && kind !== 'swallow') for (let k = 0; k + 1 < prof.length; k++) if (Math.abs(prof[k][0] - prof[k + 1][0]) < 0.01) S.quad(front[k], front[k + 1], back[k + 1], back[k], w.dir.map((v) => v * Math.sign(prof[k][0])), c, 0.15);   // their sides: seen along the wall a tooth was an empty outline
+      if (detail) { const up = h * 0.12; front[0][1] += up; front[front.length - 1][1] += up; }   // the pen starts a little over the foot: it ran on down into the wall (Babylon; Mac, check 70)
       if (detail || i % 2 === 0) S.loop(detail ? front : [front[1], front[front.length - 2]], 'fine', false);
     }
   };
@@ -396,7 +400,8 @@ export function buildMonument(mon, groundY, { podium = 0, deep = 0, origin = [0,
         for (const [x, y] of [[0, 1], [2, 3]]) {
           const w = wallFrame(P2(...ring[x]), P2(...ring[y]), c0);
           S.quad(w.at(0, S.y0), w.at(w.len, S.y0), w.at(w.len, groundY + h), w.at(0, groundY + h), w.out, o.c, 0, stuff(o.c));
-          S.ink(w.at(0, groundY + h), w.at(w.len, groundY + h), 'side');
+          // in pieces: a line with one end far behind the eye was not drawn at all (Babylon's street walls, 180 m; Mac, check 70)
+          for (let k = Math.ceil(w.len / 30), e = 0; e < k; e++) S.ink(w.at((w.len * e) / k, groundY + h), w.at((w.len * (e + 1)) / k, groundY + h), 'side', (e ? 1 : 0) + (e < k - 1 ? 2 : 0));
           if (o.bands) for (let y2 = o.bands.step; y2 < h - 0.4; y2 += o.bands.step) S.quad(w.at(0, groundY + y2, 0.03), w.at(w.len, groundY + y2, 0.03), w.at(w.len, groundY + y2 + o.bands.h, 0.03), w.at(0, groundY + y2 + o.bands.h, 0.03), w.out, o.bands.c, 0);
           if (o.merlon && (!o.merlonSide || o.merlonSide === (x === 0 ? 1 : -1))) merlons(w, groundY + h, o.merlon === true ? 'big' : o.merlon, dim(o.c, 1.02), 0.7);   // merlonSide: on the outside alone, along the walk
         }

@@ -80,8 +80,13 @@ void main() {
   vec4 b = projectionMatrix * modelViewMatrix * vec4(s1, 1.0);
   float eps = 1e-3;
   if (a.w < eps && b.w < eps) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
-  if (a.w < eps) a = mix(a, b, (eps - a.w) / (b.w - a.w));
-  if (b.w < eps) b = mix(b, a, (eps - b.w) / (a.w - b.w));
+  // cut where the picture begins (the near plane), not right at the eye: there an end came out a hundred thousand pixels away, and
+  // the line that passes one by was not drawn at all (the top of Babylon's street walls; Mac, check 70)
+  float da = a.z + a.w, db = b.z + b.w;
+  if (da < 0.0 && db < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
+  if (da < 0.0) a = mix(a, b, da / (da - db));
+  if (db < 0.0) b = mix(b, a, db / (db - da));
+  if (a.w < eps || b.w < eps) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vFade = 0.0; vW = 1.0; return; }
   vec2 sa = a.xy / a.w * 0.5 * uResolution;
   vec2 sb = b.xy / b.w * 0.5 * uResolution;
   vec2 dir = sb - sa;

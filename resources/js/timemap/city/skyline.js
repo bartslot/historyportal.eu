@@ -81,5 +81,7 @@ export function skylineOf(city) {
     const s = row.replace(/(.)\((\d+)\)/g, (_, c, n) => c.repeat(+n));
     for (let i = 0; i < 360; i++) out[i * 4 + k] = CODE.indexOf(s[i]) * 0.05;
   });
+  // a mountain is wider than one degree at these distances: a single high reading was a needle (Carthage, 306; Mac, check 70)
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 360; i++) out[i * 4 + k] = Math.min(out[i * 4 + k], Math.max(out[((i + 359) % 360) * 4 + k], out[((i + 1) % 360) * 4 + k]) + 0.25);
   return out;
 }

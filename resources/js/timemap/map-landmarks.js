@@ -18,7 +18,7 @@ import { styleOf } from './city/styles.js';
 import { buildPartsFar } from './city/monument-icon.js';
 import { loadDemSampler } from './city/dem-sampler.js';
 import { createCityUniforms, createWashMaterial, fadeRanges, shadeMultiplier } from './city/wash-material.js';
-import { createCloudFlight } from './city/cloud-flight.js';
+import { createCloudFlight, takeOff } from './city/cloud-flight.js';
 import { createHorizonHills, createClouds, createFarPlain, plainDepth } from './city/horizon.js';
 import { buildAmphitheatre, buildAmphitheatreFar } from './city/amphitheatre.js';
 import { amphitheatreFootprint, mapLocal } from './city/no-overlap.js';
@@ -1438,9 +1438,9 @@ export function addMapLandmarks(map, { beforeId, year: startYear } = {}) {
     /** Back up out of a town to a camera of the far map, through the clouds again. */
     flyOut(camera) {
       const me = ++flight, mine = touched;
-      map.flyTo({ pitch: 0, bearing: 0, ...camera, duration: flightMs(), essential: true });
+      map.flyTo({ pitch: 0, bearing: 0, ...camera, duration: flightMs(), easing: takeOff, essential: true });
       clouds?.fly(() => flight === me && touched === mine && map.isMoving());
-      easeFov(DEFAULT_FOV, 1500, () => flight === me);
+      easeFov(DEFAULT_FOV, 2500, () => flight === me);
     },
     destroy() {
       endLevel?.(); clouds?.destroy();

@@ -154,9 +154,9 @@ export const STYLES = {
     shop: { shape: 'pointed', w: 2.6, h: 2.95, c: '#8a705a', awning: ['#fbf3e2', '#e9e2d2', '#cfdcd2'], share: 1 },
     court: { share: 0.95, min: 85, floor: '#f6e8ca', tree: 0.75, open: [0.46, 0.6] },
     extras: { mat: 0.15, windcatch: 0.05, dome: 0.03, pots: 0.4, beams: 0.35 },
-    far: { dense: 0.6, roof: 'flat', walls: ['#f5dfb8', '#efd0a0'], roofs: ['#f7e9cb', '#f3e2bf'] },
-    hills: { near: '#b9c78c', far: '#ddd8c2', low: 'palms', open: [54.5, 5], plain: '#dbd9b0', haze: '#eae2c8' }, clear: 2.3,   // watered farmland to the horizon: the Sawad, canals and palm groves
-    ground: { fields: 0.72, earth: true, paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba', court: '#ecd8b2' },
+    far: { dense: 0.6, roof: 'flat', walls: ['#f7e5c4', '#f2d9b0'], roofs: ['#fff8e9', '#fdf1da'] },
+    hills: { near: '#b9c78c', far: '#ddd8c2', low: 'palms', open: [54.5, 5], foot: '#e4e6cd', plain: '#d6d9aa', haze: '#dfe2c1' }, clear: 2.3,   // watered farmland to the horizon: the Sawad, canals and palm groves
+    ground: { fields: 0.72, earth: true, paving: '#fdf5e6', worn: '#fffaf0', dirt: '#f3e2bf', garden: '#c9d8a2', yard: '#f1dfba', court: '#f8ecd3' },
     banks: { beach: 4, green: 0.7, grass: '#bfcb86', sand: '#ecd3a4' },
     water: '#8fbdb6', wash: { lift: 0.2, sat: 1.15 },
     trees: { palm: 9, broadleaf: 1 },

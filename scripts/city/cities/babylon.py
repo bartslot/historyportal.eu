@@ -110,7 +110,7 @@ for sg in (-1, 1):
     beasts(-16.1, sg * 12, -sg * 90, (-3.6, 0, 3.6), rows + [14.25, 17.45, 19.75], 0)     # and the side to the town
 C.mark('Ishtar Gate', at(207, 800), T, ish, 29, c=BLUE, on='low')
 for sg in (-1, 1):
-    C.wall_line('Processional wall', LineString([at(207 + sg * 13, 828), at(207 + sg * 13, 1010)]), 9, 5, dict(every=26, size=7, h=10.5), 'step', seg=200, c=BLUE, bands=dict(step=3.4, h=0.5, c=GOLD))
+    C.wall_line('Processional wall', LineString([at(207 + sg * 13, 828), at(207 + sg * 13, 1010)]), 8.5, 5, dict(every=26, size=7, h=10.5), 'step', seg=200, c=BLUE, bands=dict(step=3.4, h=0.5, c=GOLD))
 # the striding lions along the way, some sixty to a side (Koldewey), yellow and white by turns, walking out of the town to meet whoever comes; ours stand a little larger, one row
 LION = soft([[-1.45, 0], [-0.95, 0], [-1.05, 0.2], [-0.72, 0.72], [0.25, 0.7], [0.3, 0.2], [0.12, 0], [0.62, 0], [0.6, 0.6], [0.95, 0.62], [1.15, 0.2], [1.1, 0], [1.6, 0], [1.42, 0.25], [1.3, 0.95], [1.5, 1.2], [1.3, 2.0], [0.6, 1.75], [0.2, 1.5],
         [-0.8, 1.42], [-1.3, 1.36], [-1.8, 1.0], [-2.25, 0.7], [-2.5, 0.78], [-2.55, 0.62], [-2.2, 0.5], [-1.7, 0.75], [-1.45, 0.8], [-1.6, 0.45], [-1.35, 0.2]])

@@ -34,6 +34,9 @@ export const emptyPieces = () => ({ eave: [], imbrex: [], antefix: [], box: [], 
 export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {}) {
   const pos = [], nor = [], col = [], hgt = [], shd = [], mts = [], ruv = [], edges = [];
   const yFoot = groundY - skirt - podium, y0 = yFoot - deep;
+  // on a slope the heights the wash reads count from the lowest ground: counted from the middle, the courses of a wall whose foot lies
+  // 10 m lower were drawn out over it, stones taller than wide (Cairo's citadel; Mac, check 70)
+  const level = podium > 2 ? groundY - podium : groundY;
   let tris = 0;
   const tri = (a, b, c, hint, colour, shade = 0, mat = MAT.plaster, uv = null, round = null) => {   // round: (p) => the normal at a corner, for what turns (a dome)
     let n = cross(sub(b, a), sub(c, a));
@@ -52,7 +55,7 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
       const q = round ? round(p) : n;
       nor.push(q[0], q[1], q[2]);
       col.push(k.r, k.g, k.b);
-      hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - groundY));
+      hgt.push(deep > 0 && p[1] < yFoot - 1e-4 ? p[1] - yFoot : Math.max(0, p[1] - level));
       shd.push(shade);
       mts.push(mat);
       ruv.push(t ? t[0] : 0, t ? t[1] : 0);
@@ -60,6 +63,13 @@ export function createSolid(groundY, { podium = 0, deep = 0, skirt = 1.5 } = {})
     tris++;
   };
   const quad = (a, b, c, d, hint, colour, shade = 0, mat = MAT.plaster, uv = mat === MAT.timber ? grainUv(a, b, c) : null, round = null) => {
+    // a wall that runs on deep under the ground (negative heights) is cut at its foot: the height the courses are laid by is nought all the way
+    // down there, and over one face from foot to top they came out four times as tall (Cairo's citadel on its spur; Mac, check 70)
+    if (deep > 0 && !uv && !round && a[1] < yFoot - 0.5 && b[1] === a[1] && c[1] === d[1] && c[1] > yFoot + 0.5 && a[0] === d[0] && a[2] === d[2] && b[0] === c[0] && b[2] === c[2]) {
+      const p = [a[0], yFoot, a[2]], q = [b[0], yFoot, b[2]];
+      quad(a, b, q, p, hint, colour, shade, mat); quad(p, q, c, d, hint, colour, shade, mat);
+      return;
+    }
     tri(a, b, c, hint, colour, shade, mat, uv && [uv[0], uv[1], uv[2]], round);
     tri(a, c, d, hint, colour, shade, mat, uv && [uv[0], uv[2], uv[3]], round);
   };

@@ -9,7 +9,7 @@ import { CLOUD_WHITE } from './palette.js';
 const smoothstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Zooms between which the clouds hang, and how far one deck is from the next. */
-export const DECKS = { from: 6.65, to: 13.85, step: 0.45 };
+export const DECKS = { from: 6.65, to: 14.3, step: 0.45 };
 const ART = [
   // file, width in the window's larger side when it is right at its zoom, how often
   { src: '/stage25d/clouds/cloud-cumulus-large-01.webp', size: 0.5, share: 0.5 },
@@ -20,7 +20,10 @@ const CELL = 0.52;        // a deck has one cloud to a square of this (the windo
 const SECONDS = 0.45;     // they come and clear in this
 
 /** How white the mist is at a zoom, 0..1. */
-export const mistAt = (zoom) => 0.94 * smoothstep(7.6, 10.4, zoom) * (1 - smoothstep(13.2, 15, zoom));
+export const mistAt = (zoom) => 0.94 * smoothstep(7.6, 10.4, zoom) * (1 - smoothstep(13.9, 15.5, zoom));
+/** The pace of the way up: it gathers speed and loses it again over a quarter of the time each. (The map's own sets off at full speed at
+ *  once: among the roofs that was a jerk; Mac, 01-02.) */
+export const takeOff = (t) => { const r = 0.25, v = 1 / (1 - r); return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) ** 2) / (2 * r) : v * (t - r / 2); };
 /** How much of a cloud is there when it is drawn at this scale: it comes up small, and thins out once the eye is in it. */
 export const shareAt = (scale) => smoothstep(0.15, 0.32, scale) * (1 - smoothstep(2, 3.5, scale));
 /** How far its pen and its wash have gone over into plain white: paler the further below, and white by the time the eye is in it

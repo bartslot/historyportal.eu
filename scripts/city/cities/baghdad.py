@@ -49,11 +49,11 @@ half_at = lambda r, w: math.degrees(w / r)             # degrees each side of a 
 for name, g in gates.items():
     for k in range(3):
         ends = lambda h: (g + h + (90 - 2 * h) * k / 3, g + h + (90 - 2 * h) * (k + 1) / 3)
-        a, b = ends(half_at(R_OUT, 38))
-        a2, b2 = ends(half_at(R_MAIN, 28.5))
+        a, b = ends(half_at(R_OUT, 35.5))
+        a2, b2 = ends(half_at(R_MAIN, 24.5))
         near = min(abs((a + b) / 2 - KUFA) % 360, 360 - abs((a + b) / 2 - KUFA) % 360) < 40
-        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, joints=True, size=21, h=16.5, round=True, n=16, side=-1, shed=0.4))
-        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12)
+        wall_arc(f'Outer wall {name} {k + 1}', R_OUT, a, b, 13, 9, dict(every=46, joints=True, size=21, h=16.5, round=True, n=16, side=-1, shed=0.4), merlon='round' if near else 'round-far')
+        wall_arc(f'Main wall {name} {k + 1}', R_MAIN, a2, b2, 21, 12, merlon='round' if near else 'round-far')
         wall_arc(f'Inner wall {name} {k + 1}', R_IN, g + 1.6 + (90 - 3.2) * k / 3, g + 1.6 + (90 - 3.2) * (k + 1) / 3, 9, 4, merlon=None)
     # the gate: an outer gatehouse and, behind a small court, the main one under its cupola
     x, y = pol(R_MAIN + 6, g)
@@ -177,9 +177,9 @@ for q, g0 in enumerate((45, 135, 225, 315)):
         C.mark(f'{"Office of state" if office else "House of a prince"} {q * 6 + k + 1}', at, g, parts, h + 8, c=c, on='low', outline=line)
         houses.append(rect(*at, la + 16, lb + 12, g))
         if not office:
-            C.garden(rect(*at2(4, 0), la - 2 * d - 20, lb - 2 * d - 14, g), 'court of a prince')
+            C.garden(rect(*at2(6, 0), (la - 2 * d) * 0.36, (lb - 2 * d) * 0.5, g), 'court of a prince')   # (small beds: full ones held 870 trees, a fifth of a frame)
             for s_ in (-1, 1):
-                C.row([at2(-la / 2 + d + 16, s_ * (lb / 2 - d - 6)), at2(la / 2 - d - 5, s_ * (lb / 2 - d - 6))], 9, 'palm', 9, 1.2)
+                C.row([at2(-la / 2 + d + 16, s_ * (lb / 2 - d - 6)), at2(la / 2 - d - 5, s_ * (lb / 2 - d - 6))], 17, 'palm', 9, 1.2)
 houses = unary_union(houses)
 # between them and the inner wall the households and servants: close rows of houses, the four great roads left open
 axes = unary_union([LineString([pol(150, g), pol(R_IN, g)]).buffer(15) for g in (45, 135, 225, 315)])
@@ -230,7 +230,7 @@ for d, s in ((1500, -1), (1515, -1), (1531, -1), (1560, -1), (1640, 1), (1395, -
     C.tree(x + s * 33 * math.cos(math.radians(58)), y - s * 33 * math.sin(math.radians(58)), 'palm', 13)
 C.row([pol(1555, 204.4), pol(1700, 215.2), pol(1830, 227.4)], 24, 'palm', 13, 3)
 for g0, g1 in ((214, 223.4), (226.6, 236)):            # date palms along the bank, in loose groups
-    C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 3.2)
+    C.row([pol(R_OUT + 78, g0 + (g1 - g0) * k / 6) for k in range(7)], 11, 'palm', 13, 4, uneven=1.0, gap=4)
 C.lot_scale = [1.25, 1.1]
 C.trees = dict(palm=8, broadleaf=2)
 C.ships = [dict(model='river-boat', at=C.ll(pol(r, g)), bearing=(g + t) % 360, size=[1.2] * 3) for r, g, t in ((1337, 220.4, 88), (1326, 227.6, 268), (1346, 231, 80), (1330, 240, 95), (1337, 205, 90), (1322, 218.9, 262), (1343, 223.3, 90), (1328, 229.6, 86), (1338, 235, 270))]   # boats on the moat: a guess

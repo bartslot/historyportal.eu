@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DECKS, cloudsAt, createCloudFlight, mistAt, shareAt, whiteAt } from '../city/cloud-flight.js'
+import { DECKS, cloudsAt, createCloudFlight, mistAt, shareAt, takeOff, whiteAt } from '../city/cloud-flight.js'
 
 const at = (zoom, more = {}) => ({ zoom, x: 0.64, y: 0.41, bearing: 0, ...more })
 
@@ -8,7 +8,7 @@ describe('the clouds a flight goes through', () => {
     for (const z of [2, 3.6, 16.5, 18]) { expect(cloudsAt(at(z), 1440, 800)).toEqual([]); expect(mistAt(z)).toBe(0) }
   })
   it('has clouds all the way between, and the whitest mist in the middle', () => {
-    for (let z = 5; z <= 14.5; z += 0.25) expect(cloudsAt(at(z), 1440, 800).length, `zoom ${z}`).toBeGreaterThan(2)
+    for (let z = 5; z <= 15; z += 0.25) expect(cloudsAt(at(z), 1440, 800).length, `zoom ${z}`).toBeGreaterThan(2)
     expect(mistAt(11.5)).toBeGreaterThan(0.9)
   })
   it('lets nothing appear or go at once', () => {
@@ -22,8 +22,13 @@ describe('the clouds a flight goes through', () => {
     expect(b.some((c) => Math.abs(c.x - (720 + (p.x - 720) * k)) < 0.5 && Math.abs(c.y - (400 + (p.y - 400) * k)) < 0.5 && Math.abs(c.w - p.w * k) < 0.5)).toBe(true)
     expect(cloudsAt(at(10), 1440, 800)).toEqual(a)
   })
+  it('sets off and lands gently on the way up', () => {
+    expect([takeOff(0), takeOff(1)]).toEqual([0, 1])
+    expect(takeOff(0.01)).toBeLessThan(0.001); expect(1 - takeOff(0.99)).toBeLessThan(0.001)
+    for (let t = 0; t < 1; t += 0.01) { const d = takeOff(t + 0.01) - takeOff(t); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(0.0134) }
+  })
   it('stays within a number a school computer draws', () => {
-    for (let z = 5; z <= 15; z += 0.25) expect(cloudsAt(at(z), 1920, 1080).length, `zoom ${z}`).toBeLessThan(260)
+    for (let z = 5; z <= 15.5; z += 0.25) expect(cloudsAt(at(z), 1920, 1080).length, `zoom ${z}`).toBeLessThan(260)
   })
   it('does nothing for who asked for less motion', () => {
     const map = { on: vi.fn() }
