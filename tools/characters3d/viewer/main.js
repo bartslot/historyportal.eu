@@ -143,7 +143,7 @@ ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { cons
       float s=min(min(seg(p,vec2(-.015,.2972),vec2(.0172,.2806)),seg(p,vec2(.0174,.2972),vec2(-.0142,.2806))),min(seg(p,vec2(.0142,.2806),vec2(-.0105,.2645)),seg(p,vec2(-.0118,.2806),vec2(.0128,.2645))));
       float v=min(seg(p,vec2(-.0095,.3),vec2(.0012,.246)),seg(p,vec2(.012,.3),vec2(.0012,.246)));
       ink=max(smoothstep(.00072,.00048,s),smoothstep(.00045,.00022,v));}
-    o0=vec4(col,1.-ink);if(c==1)n=normalize(mix(n,vec3(0.,0.,1.),smoothstep(.386,.380,vP.z)*smoothstep(.016,.010,vP.x)*smoothstep(.318,.326,vP.z)));      // the neck stays one surface: no line inside it
+    o0=vec4(col,1.-ink);if(c==1)n=normalize(mix(n,vec3(0.,0.,1.),smoothstep(.386,.380,vP.z)*smoothstep(.030,.022,vP.x)*smoothstep(.290,.296,vP.z)));      // the neck stays one surface: no line inside it
     if(c==1)calm=max(calm,vB>8.?1.:smoothstep(.040,.012,vP.x)*smoothstep(.366,.380,vP.z)*smoothstep(.440,.418,vP.z));      // the ear grows out of the cheek: no seam
     n=normalize(mix(n,vec3(0.,0.,1.),calm));
     o1=vec4(n.xy*.5+.5,(c==7||c==1?1.:vC)/8.+.0625,1.);}`,
@@ -168,9 +168,9 @@ const post = new THREE.ShaderMaterial({
     float con=0.,inn=0.,conc=0.,chin=0.;const int K=16;
     for(int i=0;i<K;i++){float t=float(i)/float(K)*6.28318;vec2 s=vec2(cos(t),sin(t));
       vec4 F=texture(b,u+s*R*px);con+=abs(F.a-cov);
-      if(C==1.&&s.y>.75){vec4 J=texture(b,u+s*w*vec2(.6,1.5)*px);if(J.a>.5&&floor(J.z*8.)==1.&&dz(u+s*w*vec2(.6,1.5)*px)-D<-.009)chin=1.;}
+      if(C==1.&&s.y>.75){vec4 J=texture(b,u+s*w*vec2(.6,1.5)*px);if(J.a>.5&&floor(J.z*8.)==1.&&dz(u+s*w*vec2(.6,1.5)*px)-D<-.009&&(N.z<.998||nn(J).z<.998))chin=1.;}      // the jaw over the neck, not the neck over itself
       vec2 p=u+s*r*px;vec4 G=texture(b,p);if(G.a>.5&&cov>.5){float g=dz(p)-D;                // only the nearer side carries the line
-        float cl=floor(G.z*8.);float jump=C==1.&&cl==1.?smoothstep(.009,.014,g):smoothstep(.006,.012,g);if(cl!=C&&!(C+cl==7.))jump=max(jump,step(C,cl)*.9);
+        float cl=floor(G.z*8.);float jump=C==1.&&cl==1.?smoothstep(.009,.014,g):smoothstep(.006,.012,g);if(cl!=C&&!(C+cl==7.))jump=max(jump,step(C,cl)*.9);if(C==1.&&cl==1.&&N.z>.998&&nn(G).z>.998)jump=0.;      // two bits of the same neck or ear: never a line between them
         inn=max(inn,jump);
         vec3 M=nn(G);conc=max(conc,(1.-dot(M,N))*step(0.,dot(M-N,vec3(-s,0.)))*step(g,.006));}}
     float line=smoothstep(.6,4.5,con);

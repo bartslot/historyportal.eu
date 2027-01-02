@@ -16,6 +16,8 @@ MODEL, BODY = Path(a.model).resolve(), Path(a.body).resolve()
 C = json.load(open(CH)); W.mkdir(parents=True, exist_ok=True)
 ENV = {**os.environ, 'CHARACTER': str(CH)}
 forced = False
+USED = W / 'character-used.json'                                      # what the results in this folder were made with
+other = not USED.exists() or USED.read_bytes() != CH.read_bytes()    # file times alone miss a switch to an older character file
 
 
 def stop(msg): sys.exit(f'STOP: {msg}')
@@ -25,7 +27,7 @@ def step(name, cmd, reads, writes, check=None):
     global forced
     forced = forced or a.start == name
     outs = [W / f for f in writes]; ins = [Path(r) if os.path.isabs(str(r)) else W / r for r in reads]
-    if not forced and all(o.exists() for o in outs) and min(o.stat().st_mtime for o in outs) >= max(i.stat().st_mtime for i in ins):
+    if not forced and not (other and CH in ins) and all(o.exists() for o in outs) and min(o.stat().st_mtime for o in outs) >= max(i.stat().st_mtime for i in ins):
         if check: check()                                            # a result that was refused before is refused again
         print(f'{name:12} up to date'); return
     t = time.time(); r = subprocess.run([str(x) for x in cmd], cwd=W, env=ENV, capture_output=True, text=True)
@@ -66,6 +68,7 @@ step('sculpt', [py, HERE / 's3_sculpt.py'], ['mesh0.npz', CH, HERE / 's3_sculpt.
 step('expressions', [py, HERE / 's4_expressions.py'], ['mesh.npz', 'mpfb.npz', HERE / 's4_expressions.py', HERE / 'standard-head.json'], ['face.npz'], ok_expr)
 step('hands', [py, HERE / 's5_hands.py'], ['mpfb.npz', CH, HERE / 's5_hands.py'], ['hand.npz'])
 step('build', [py, HERE / 's6_build.py'], ['face.npz', 'hand.npz', CH, HERE / 's6_build.py'], ['model.bin', 'model.json', 'tex.webp'], ok_build)
+shutil.copyfile(CH, USED)
 
 # the page, and the same page as one file that opens without a server
 V, S = W / 'viewer', W / 'site'; V.mkdir(exist_ok=True); S.mkdir(exist_ok=True)
