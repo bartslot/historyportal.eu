@@ -18,7 +18,8 @@ ENV = {**os.environ, 'CHARACTER': str(CH)}
 forced = False
 USED = W / 'inputs.json'                                            # which files the results in this folder came from
 given = {k: hashlib.sha256(f.read_bytes()).hexdigest() for k, f in (('character', CH), ('model', MODEL), ('body', BODY))}
-other = not USED.exists() or json.load(open(USED)) != given           # file times alone miss a switch to an older file
+was = json.load(open(USED)) if USED.exists() else {}                 # file times alone miss a switch to an older file
+other = {f for k, f in (('character', CH), ('model', MODEL), ('body', BODY)) if was.get(k) != given[k]}
 if other: USED.unlink(missing_ok=True)                              # written again once the build is through
 
 
@@ -29,7 +30,7 @@ def step(name, cmd, reads, writes, check=None):
     global forced
     forced = forced or a.start == name
     outs = [W / f for f in writes]; ins = [Path(r) if os.path.isabs(str(r)) else W / r for r in reads]
-    if not forced and not (other and {CH, MODEL, BODY} & set(ins)) and all(o.exists() for o in outs) and min(o.stat().st_mtime for o in outs) >= max(i.stat().st_mtime for i in ins):
+    if not forced and not (other & set(ins)) and all(o.exists() for o in outs) and min(o.stat().st_mtime for o in outs) >= max(i.stat().st_mtime for i in ins):
         if check: check()                                            # a result that was refused before is refused again
         print(f'{name:12} up to date'); return
     t = time.time(); r = subprocess.run([str(x) for x in cmd], cwd=W, env=ENV, capture_output=True, text=True)

@@ -20,7 +20,7 @@
     "sideburn": [[0.0, 0.4025], [0.0186, 0.4185]],
     "front_lock": { "from": 0.051, "above": 0.428, "keep": 0.85 },
     "temple": 0.0372,
-    "hair_fuller": { "sides": 0.006, "back": 0.011 },
+    "hair_fuller": {"sides": 0.002, "back": 0.006},
     "lacing": true
   },
 

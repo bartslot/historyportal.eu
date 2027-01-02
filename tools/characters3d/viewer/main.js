@@ -101,7 +101,7 @@ const paint = new THREE.ShaderMaterial({
     if(abs(q.y)<.0046)ink=max(ink,pen(abs(q.z-${f(F_.mouth.z - .0065)}+.0003*my),.00028*(1.-abs(q.y)/.0050)));
     // a little warmth in the cheeks and the tip of the nose
     float w=exp(-pow(length(vec2(y-.0215,q.z-.3985)/vec2(.0115,.0075)),2.))+.8*exp(-pow(length(vec2(y,q.z-.3975)/vec2(.006,.005)),2.));w*=.55+.6*fbm(q*120.);
-    base=mix(base,base*vec3(1.,.90,.85),clamp(w,0.,1.)*.75);}
+    base=mix(base,base*vec3(1.,.90,.85),clamp(w,0.,1.)*.6);}
 ${F_.jaw_line ? `float jawz(float x){${F_.jaw_line.slice(1).map((b, i) => { const a = F_.jaw_line[i]; return `if(x>${f(b[0])})return mix(${f(b[1])},${f(a[1])},clamp((x-${f(b[0])})/${f(a[0] - b[0])},0.,1.));` }).join('')}return ${f(F_.jaw_line.at(-1)[1])};}` : ''}
   void main(){vec3 n=normalize(vN);float back=smoothstep(-.12,-.35,dot(n,normalize(vV)));if(dot(n,vV)<0.)n=-n;int c=int(vC+.5);vec3 t=texture(map,vUv).rgb;float lum=dot(t,vec3(.3,.59,.11));
     vec3 P=vP*(c==0?vec3(1.15,1.15,.38):vec3(1.));float big=fbm(P*26.),mid=fbm(P*70.+5.),fine=n3(P*700.);
